@@ -73,15 +73,15 @@ ShellRoot {
             focusWindow(window);
     }
 
-    function isAvailable(window: HyprlandToplevel): bool {
+    function isMinimized(window: HyprlandToplevel): bool {
         const info = window.lastIpcObject;
         const workspace = info?.workspace?.name ?? window.workspace?.name ?? "";
-        return info?.mapped === true && info.minimized !== true && !window.wayland?.minimized
-            && !workspace.startsWith("special:minimized-");
+        return info?.minimized === true || window.wayland?.minimized === true
+            || workspace.startsWith("special:minimized-");
     }
 
     function focusWindow(window: HyprlandToplevel): void {
-        if (!window || !isAvailable(window))
+        if (!window || !pickerWindows.includes(window))
             return;
 
         const address = (window.address.startsWith("0x") ? "" : "0x") + window.address;
@@ -92,12 +92,18 @@ ShellRoot {
         Quickshell.execDetached(["hyprctl", "eval", `require("window-actions").activate("address:${address}")`]);
     }
 
-    readonly property list<HyprlandToplevel> windows: Hyprland.toplevels.values.filter(window => root.isAvailable(window)).sort((a, b) => {
+    readonly property list<HyprlandToplevel> mappedWindows: Hyprland.toplevels.values.filter(window => window.lastIpcObject?.mapped === true).sort((a, b) => {
         const first = a.lastIpcObject.focusHistoryID ?? -1;
         const second = b.lastIpcObject.focusHistoryID ?? -1;
         return (first < 0 ? Number.MAX_SAFE_INTEGER : first) - (second < 0 ? Number.MAX_SAFE_INTEGER : second);
     })
+    readonly property list<HyprlandToplevel> windows: mappedWindows.filter(window => !root.isMinimized(window))
+    readonly property list<HyprlandToplevel> pickerWindows: cycling ? windows : mappedWindows
     onWindowsChanged: Qt.callLater(root.updateSelection)
+    onMappedWindowsChanged: {
+        if (!cycling && overlay?.visible && !mappedWindows.length)
+            hidePicker();
+    }
 
     Component.onCompleted: Hyprland.refreshToplevels()
 
@@ -113,6 +119,8 @@ ShellRoot {
         target: "windows"
         function prepare(): void { Hyprland.refreshToplevels(); }
         function open(): void {
+            if (!root.mappedWindows.length)
+                return;
             root.cycling = false;
             root.showPicker(true);
         }
@@ -142,7 +150,7 @@ ShellRoot {
             Rectangle {
                 id: backdrop
                 anchors.fill: parent
-                color: root.cycling ? "#49193027" : "#a6193027"
+                color: "#49193027"
 
                 MouseArea {
                     id: dismiss
@@ -157,20 +165,17 @@ ShellRoot {
 
             Rectangle {
                 id: panel
-                readonly property int columns: Math.max(1, Math.min(4, Math.floor((canvas.width - 76) / 258), root.windows.length))
-                readonly property int rows: Math.ceil(root.windows.length / columns)
+                readonly property int columns: Math.max(1, Math.min(4, Math.floor((canvas.width - 76) / 258), grid.count))
+                readonly property int rows: Math.ceil(grid.count / columns)
 
                 anchors.centerIn: parent
                 width: Math.max(1, Math.min(canvas.width - 56, 40 + columns * 306))
                 height: Math.max(1, Math.min(canvas.height - 56, 40 + Math.max(1, rows) * grid.cellHeight))
                 radius: 22
-                color: "#f8f5ed"
-                gradient: root.cycling ? glassSurface : null
-                border.color: root.cycling ? "#d9ffffff" : "#d8dfd3"
+                border.color: "#d9ffffff"
                 transform: Translate { id: panelLift }
 
-                Gradient {
-                    id: glassSurface
+                gradient: Gradient {
                     GradientStop { position: 0; color: "#d9fffdf7" }
                     GradientStop { position: 0.36; color: "#c0f2f5eb" }
                     GradientStop { position: 1; color: "#b2d6e9dd" }
@@ -179,7 +184,6 @@ ShellRoot {
                 Rectangle {
                     anchors.fill: parent
                     anchors.margins: 1
-                    visible: root.cycling
                     radius: panel.radius - 1
                     color: "transparent"
                     border.color: "#4781a491"
@@ -227,7 +231,7 @@ ShellRoot {
 
                 Text {
                     anchors.centerIn: parent
-                    visible: grid.count === 0
+                    visible: root.cycling && grid.count === 0
                     text: "没有未最小化的窗口"
                     color: "#526058"
                     font.pixelSize: 16
@@ -239,14 +243,14 @@ ShellRoot {
                     anchors.margins: 20
                     cellWidth: Math.floor(width / panel.columns)
                     cellHeight: Math.max(124, Math.min(220, Math.round(cellWidth * 0.69)))
-                    model: root.windows
+                    model: root.pickerWindows
                     clip: true
                     cacheBuffer: 0
                     boundsBehavior: Flickable.StopAtBounds
                     focus: true
                     highlightFollowsCurrentItem: false
-                    Keys.onReturnPressed: root.focusWindow(root.windows[currentIndex] ?? null)
-                    Keys.onEnterPressed: root.focusWindow(root.windows[currentIndex] ?? null)
+                    Keys.onReturnPressed: root.focusWindow(root.pickerWindows[currentIndex] ?? null)
+                    Keys.onEnterPressed: root.focusWindow(root.pickerWindows[currentIndex] ?? null)
 
                     delegate: Item {
                         id: tile
@@ -263,9 +267,7 @@ ShellRoot {
                             anchors.fill: parent
                             anchors.margins: 6
                             radius: 12
-                            color: root.cycling
-                                ? (tile.current ? "#95d3eadd" : hit.containsMouse ? "#59ffffff" : "#36fffdf6")
-                                : (tile.current ? "#e2eee5" : hit.containsMouse ? "#eeeee5" : "#f1eee5")
+                            color: tile.current ? "#95d3eadd" : hit.containsMouse ? "#59ffffff" : "#36fffdf6"
                             border.width: 1
                             border.color: tile.current ? "#316b53" : "transparent"
                             scale: hit.containsMouse || tile.current ? 1 : 0.98

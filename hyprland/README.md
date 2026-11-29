@@ -47,8 +47,7 @@
 
 - 普通窗口使用松绿焦点描边 `#316B53` 与灰绿非焦点描边 `#8D978A`。主窗以 16 个逻辑像素的圆角为基准，圆角曲率为 `3.2`，非焦点窗口变暗幅度为 `8%`。窗口打开从 `92%` 尺寸放大并轻微回弹，关闭时缩至 `90%`。窗口样式在 Dux 生成的布局及颜色设置后应用。[`hyprland.lua`](config/hypr/hyprland.lua)
 - Dock 使用任务栏模式，横跨屏幕宽度并贴住下沿，图标居中。图标尺寸为 40 像素，间距为 12 像素，背景不透明度为 90%。Dock 图层以背景模糊呈现磨砂效果，悬停图标按余弦曲线放大到 `112%`。全新安装采用仓库的 Dock 样式。已有 Dock 可在 Dux 的 Dock 外观设置里填入这些数值，沿用自己的固定项目和顺序。[`settings.json`](config/dms/settings.json)
-- 四指上滑和 `Mod+A` 打开暖白色窗口总览。总览上浮 12 像素并淡入，松绿色遮罩压低桌面亮度，选中的缩略图带细描边。标题居中，英文用 Inter，中文回退到 Sarasa UI SC。[`window-thumbnails.qml`](config/hypr/window-thumbnails.qml)
-- `Alt+Tab` 的即时预览参考 Liquid Glass 材质，用暖白半透明渐变、内沿高光和背景模糊构成玻璃面板。Hyprland 图层规则使用 `ignore_alpha = 0.70`，让面板周围较淡的遮罩只压低桌面亮度。松键时立即关闭预览并聚焦选中的窗口。[`window-thumbnails.qml`](config/hypr/window-thumbnails.qml) · [Hyprland 图层规则](https://wiki.hypr.land/0.57.0/configuring/core/rules/layer-rules/) · [Apple 材质设计指南](https://developer.apple.com/design/human-interface-guidelines/materials)
+- 四指上滑、`Mod+A` 和 `Alt+Tab` 共用参考 Liquid Glass 材质的面板。暖白半透明渐变、内沿高光和背景模糊构成玻璃效果，选中的缩略图带松绿细描边。Hyprland 图层规则用 `ignore_alpha = 0.70` 将模糊限定在面板内。四指上滑和 `Mod+A` 的总览上浮 12 个逻辑像素并淡入，`Alt+Tab` 即时显示预览。[`window-thumbnails.qml`](config/hypr/window-thumbnails.qml) · [Hyprland 图层规则](https://wiki.hypr.land/0.57.0/configuring/core/rules/layer-rules/) · [Apple 材质设计指南](https://developer.apple.com/design/human-interface-guidelines/materials)
 
 ### GTK 浮动对话框顶部看起来被裁掉
 
@@ -71,7 +70,7 @@
 
 ### 应用总览、最小化和切换
 
-- [`window-thumbnails.qml`](config/hypr/window-thumbnails.qml) 使用 Quickshell 的 Hyprland 窗口列表和 Wayland `ScreencopyView`。它按焦点历史排序，过滤未映射、Wayland 已最小化和放在 `special:minimized-*` 的窗口。缩略图获取不到内容时使用应用图标。窗口标题居中，英文使用 Inter，简体中文通过 [Fontconfig 回退配置](config/hypr/window-thumbnails-fonts.conf) 使用 Sarasa UI SC。
+- [`window-thumbnails.qml`](config/hypr/window-thumbnails.qml) 使用 Quickshell 的 Hyprland 窗口列表和 Wayland `ScreencopyView`，按焦点历史排列已映射的窗口。`Mod+A` 和四指上滑的总览包含最小化窗口，点击任意缩略图会关闭总览并激活对应窗口，最小化的窗口会先恢复。没有打开的窗口时，这两个操作直接结束。`Alt+Tab` 只在未最小化的窗口间循环。缩略图获取不到内容时显示应用图标。标题居中，英文使用 Inter，简体中文通过 [Fontconfig 回退配置](config/hypr/window-thumbnails-fonts.conf) 使用 Sarasa UI SC。
 - [`open-apps.sh`](config/hypr/open-apps.sh) 在会话启动时预热缩略图服务，以 IPC 执行打开、选择、确认和关闭，使用 `flock` 串行化冷启动期间的按键事件。缩略图进程设置 `QS_DISABLE_DMABUF=1`，这套桌面用共享内存捕获。Lua 同时处理 Alt 和 Tab 的释放顺序，等两键都释放才确认。
 - [`window-actions.lua`](config/hypr/window-actions.lua) 给每个最小化窗口分配独立的特殊工作区。Dock 激活窗口时，Lua 把它移回当前工作区并提升窗口。普通浮窗在聚焦前提升，最大化窗口获得焦点时会把同一工作区里其他未固定的浮窗移到后方，保持目标窗口的最大化状态。
 - Warp 曾出现顶栏显示已聚焦、ChatGPT 窗口却仍盖在前面的现象。浮窗的焦点与叠放顺序是两份状态，给最大化窗口焦点还可能留下普通浮窗压在它上面。窗口缩略图、`Mod+Tab` 和 Dock 最终都使用上述置前逻辑。
