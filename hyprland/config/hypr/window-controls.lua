@@ -31,7 +31,7 @@ hl.window_rule({
 })
 
 local config_home = os.getenv("XDG_CONFIG_HOME") or (os.getenv("HOME") .. "/.config")
-local plugin_path = "'" .. (config_home .. "/hypr/plugins/native-window-controls-0.57.2-v1.11.so"):gsub("'", "'\\''") .. "'"
+local plugin_path = "'" .. (config_home .. "/hypr/plugins/native-window-controls-0.57.2-v1.12.so"):gsub("'", "'\\''") .. "'"
 hl.on("hyprland.start", function()
 	hl.exec_cmd("test ! -f " .. plugin_path .. " || hyprctl plugin load " .. plugin_path)
 end)

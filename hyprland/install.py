@@ -38,7 +38,7 @@ DISPLAY_FIELDS = {
     },
 }
 SCREEN_FIELDS = {"screenPreferences": ["all"], "showOnLastDisplay": True}
-NATIVE_PLUGIN = "hypr/plugins/native-window-controls-0.57.2-v1.11.so"
+NATIVE_PLUGIN = "hypr/plugins/native-window-controls-0.57.2-v1.12.so"
 TRAY = Path("dms/tray-uniform")
 TRAY_LIBRARY = TRAY / "modules/TrayArtwork/libtrayartwork.so"
 TRAY_UNIT = Path("systemd/user/dms.service.d/60-tray-uniform.conf")

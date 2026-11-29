@@ -35,6 +35,7 @@
 - 同屏移动沿用上述可用区域，窗口移动到顶栏、Dock 或屏幕边缘时停止。跨屏键根据显示器的位置、缩放和旋转选择对应方向的最近输出。窗口跨屏从焦点窗口所在屏幕出发，鼠标单独跨屏从指针所在屏幕出发。目标方向没有可用屏幕时不移动。原来的方向式窗口移动还可用 `Mod+Shift+H/J/K/L`，按工作区移动窗口可用 `Mod+Ctrl+U/I`。
 - [原生窗口控件插件](config/hypr/plugins/native-window-controls.cpp) 针对 Hyprland 0.57.2 补齐原生 Wayland 最小化事件和 `xdg_toplevel` 最大化状态同步，让应用自己的按钮继续工作。插件还会为有内嵌几何的客户端同步表面的裁切和点击坐标，并在浮窗超过工作区时按边框占用尺寸约束浮窗。
 - 插件根据 Wayland 父窗口或模态标记，以及 XWayland 的弹窗关系和窗口类型识别独立弹窗。已识别的弹窗带有 `app-popup` 标签，保留应用提供的完整表面。Lua 规则关闭这些窗口的合成器圆角、边框、阴影和背景模糊。应用自身绘制的对话框内容与形状随原始表面显示。
+- Hyprland 0.57.2 会给每个原生 Wayland 窗口报告四条平铺边。GTK 因此按贴边窗口绘制浮动对话框，使顶部圆角和装饰看起来被截平。插件 1.12 在已识别的浮动弹窗上清除平铺边状态并发送新的配置，GTK 3、GTK 4 和 libadwaita 由各自的工具包绘制对话框边缘。主窗口、真正平铺和全屏的窗口继续使用原有状态。
 - Hylki 欢迎弹窗的 Wayland 表面比内容框四边各多 20 个逻辑像素。Hyprland 原先将表面限制在内容框内，截断了右上角关闭按钮。插件按 `xdg_surface` 声明的内容原点放置完整表面，保留应用绘制的边缘与阴影，并用同一个偏移校正点击位置。
 - SCX Manager 的 Wayland 主窗虽然声明为模态，但没有父窗口，因此继续应用主窗口的裁剪、圆角和焦点边框。它的子对话框仍按弹窗处理。
 - Synology Drive Client 的 XWayland 主窗声明为对话框，实际父窗口是未映射的 Qt 客户端管理窗口。插件按主窗的 `cloud-drive-ui` 类、初始标题及父窗口映射状态加例外，恢复主窗口的圆角、焦点边框和几何记忆。
@@ -235,9 +236,9 @@ build_dir=$(mktemp -d)
 
 g++ -std=c++23 -O2 -fPIC -shared $(pkg-config --cflags hyprland) \
   config/hypr/plugins/native-window-controls.cpp \
-  -o "$build_dir/native-window-controls-0.57.2-v1.11.so"
-install -Dm755 "$build_dir/native-window-controls-0.57.2-v1.11.so" \
-  "$config_home/hypr/plugins/native-window-controls-0.57.2-v1.11.so"
+  -o "$build_dir/native-window-controls-0.57.2-v1.12.so"
+install -Dm755 "$build_dir/native-window-controls-0.57.2-v1.12.so" \
+  "$config_home/hypr/plugins/native-window-controls-0.57.2-v1.12.so"
 
 tray=data/dms/tray-uniform/modules/TrayArtwork
 qt_moc=/usr/lib/qt6/moc
@@ -281,6 +282,7 @@ install -Dm755 "$bin_dir/screenshot-hidpi" "$data_home/dms/screenshot-hidpi"
 - 在 FlClash 的浮动、最大化和还原状态都检查标题栏四边，确认内容贴合窗口边框。
 - 打开 SCX Manager，聚焦主窗时检查裁剪、圆角和焦点描边。其带父窗口的子对话框仍按弹窗规则显示。
 - 在 Hylki 的欢迎弹窗确认右上角关闭按钮完整可见，点击后弹窗正常关闭。
+- 打开 GTK 3 的消息框和 GTK 4 的文件选择器，检查顶部边缘、标题和按钮。在 libadwaita 中确认弹窗边缘完整。用 `hyprctl getprop 'address:窗口地址' rounding` 核对弹窗的合成器圆角仍为 `0`。
 - 用 WPS 编辑临时文档，检查浮动主窗的焦点描边是否贴合窗体，再输入拼音并核对候选框缩放。打开 Synology Drive 检查主窗的边框和界面缩放。用 GenOffice 关闭一份有未保存修改的临时文档，检查确认框上下边缘，再选择取消。
 - 从菜单打开腾讯会议，用 `hyprctl clients -j` 确认 `wemeetapp` 的 `xwayland` 为 `false`，登录窗口大小与当前输出的缩放匹配。用 `xdg-mime query default x-scheme-handler/wemeet` 确认会议链接由同一桌面入口处理。
 - 在微信登录后的主窗中输入拼音并选择中文候选。调整主窗大小，关闭到托盘，再从应用菜单打开，核对窗口是否恢复到上次尺寸。

@@ -50,6 +50,7 @@ std::vector<TrackedWindow> trackedWindows;
 CHyprSignalListener windowOpened;
 CHyprSignalListener windowClosed;
 CHyprSignalListener fullscreenChanged;
+CHyprSignalListener floatingChanged;
 CFunctionHook* geometryUVHook = nullptr;
 CFunctionHook* geometryHitHook = nullptr;
 CFunctionHook* floatingBoundsHook = nullptr;
@@ -368,7 +369,7 @@ void dragMaximizedWpsTitlebar(Vector2D position, Event::SCallbackInfo& info) {
         beginWpsTitlebarDrag(window, press.position);
 }
 
-void reportWaylandMaximized(const PHLWINDOW& window, bool maximized) {
+void reportWaylandWindowState(const PHLWINDOW& window, bool maximized, bool floatingPopup) {
     if (!validMapped(window) || window->backend().isX11())
         return;
 
@@ -376,26 +377,56 @@ void reportWaylandMaximized(const PHLWINDOW& window, bool maximized) {
     if (!surface || !surface->client())
         return;
 
-    struct MaximizeUpdate {
+    struct WindowStateUpdate {
         const PHLWINDOW& window;
         bool maximized;
-    } update{window, maximized};
+        bool floatingPopup;
+    } update{window, maximized, floatingPopup};
 
     wl_client_for_each_resource(surface->client(), [](wl_resource* resource, void* data) {
         if (std::string_view(wl_resource_get_class(resource)) != "xdg_toplevel")
             return WL_ITERATOR_CONTINUE;
         const auto toplevel = CXDGToplevelResource::fromResource(resource);
-        const auto& update = *static_cast<MaximizeUpdate*>(data);
+        const auto& update = *static_cast<WindowStateUpdate*>(data);
         if (!toplevel || toplevel->m_window != update.window)
             return WL_ITERATOR_CONTINUE;
+
+        // Hyprland 0.57.2 starts every xdg_toplevel with all four tiled edges.
+        // GTK treats those edges as flush with the output and suppresses its dialog decorations.
+        if (wl_resource_get_version(resource) >= 2) {
+            constexpr std::array tiledEdges{
+                XDG_TOPLEVEL_STATE_TILED_LEFT, XDG_TOPLEVEL_STATE_TILED_RIGHT,
+                XDG_TOPLEVEL_STATE_TILED_TOP, XDG_TOPLEVEL_STATE_TILED_BOTTOM,
+            };
+            auto& states = toplevel->m_pendingApply.states;
+            const auto previousSize = states.size();
+            if (update.floatingPopup) {
+                std::erase_if(states, [&tiledEdges](auto state) {
+                    return std::ranges::find(tiledEdges, state) != tiledEdges.end();
+                });
+            } else {
+                for (const auto edge : tiledEdges)
+                    if (std::ranges::find(states, edge) == states.end())
+                        states.push_back(edge);
+            }
+            if (states.size() != previousSize)
+                toplevel->setSize(toplevel->m_pendingApply.size);
+        }
         toplevel->setMaximized(update.maximized);
         return WL_ITERATOR_STOP;
     }, &update);
 }
 
-void syncWaylandMaximized(const PHLWINDOW& window) {
+void syncWaylandWindowState(const PHLWINDOW& window) {
+    if (!validMapped(window) || window->backend().isX11())
+        return;
+
     // Hyprland marks every native Wayland toplevel as maximized at map time.
-    reportWaylandMaximized(window, Fullscreen::controller()->isFullscreen(window, Fullscreen::FSMODE_MAXIMIZED));
+    const auto mode = Fullscreen::controller()->getFullscreenModes(window).internal;
+    const bool floatingPopup = mode == Fullscreen::FSMODE_NONE && window->isFloating() &&
+        window->m_ruleApplicator->m_tagKeeper.isTagged(appPopupTag, true);
+    reportWaylandWindowState(window, Fullscreen::controller()->isFullscreen(window, Fullscreen::FSMODE_MAXIMIZED),
+                            floatingPopup);
 }
 
 bool isAppPopup(const PHLWINDOW& window) {
@@ -461,14 +492,16 @@ void trackWindow(const PHLWINDOW& window) {
                 Event::bus()->m_events.window.minimize.emit(target, *request.minimized);
         });
     const auto refreshPopup = [weakWindow](const auto&) {
-        if (const auto target = weakWindow.lock(); validMapped(target))
+        if (const auto target = weakWindow.lock(); validMapped(target)) {
             setAppPopupTag(target, isAppPopup(target));
+            syncWaylandWindowState(target);
+        }
     };
     auto popupTraits = window->backend().m_events.traitsChanged.listen(refreshPopup);
     auto popupMetadata = window->backend().m_events.metadataChanged.listen(refreshPopup);
     trackedWindows.push_back({weakWindow, std::move(stateRequest), std::move(popupTraits), std::move(popupMetadata)});
     setAppPopupTag(window, isAppPopup(window));
-    syncWaylandMaximized(window);
+    syncWaylandWindowState(window);
 }
 
 }
@@ -505,7 +538,8 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
     wpsMouseButton = Event::bus()->m_events.input.mouse.button.listen(trackWpsTitlebarButton);
     wpsMouseMove = Event::bus()->m_events.input.mouse.move.listen(dragMaximizedWpsTitlebar);
     windowOpened = Event::bus()->m_events.window.open.listen(trackWindow);
-    fullscreenChanged = Event::bus()->m_events.window.fullscreen.listen(syncWaylandMaximized);
+    fullscreenChanged = Event::bus()->m_events.window.fullscreen.listen(syncWaylandWindowState);
+    floatingChanged = Event::bus()->m_events.window.floating.listen(syncWaylandWindowState);
     windowClosed = Event::bus()->m_events.window.close.listen([](const PHLWINDOW& window) {
         std::erase_if(trackedWindows, [&window](const TrackedWindow& tracked) {
             return !tracked.window || tracked.window == window;
@@ -514,13 +548,14 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
     for (const auto& window : Desktop::windowState()->windows())
         trackWindow(window);
 
-    return {"native-window-controls", "Native window controls and geometry.", "Local configuration", "1.11"};
+    return {"native-window-controls", "Native window controls and geometry.", "Local configuration", "1.12"};
 }
 
 APICALL EXPORT void PLUGIN_EXIT() {
     windowOpened.reset();
     windowClosed.reset();
     fullscreenChanged.reset();
+    floatingChanged.reset();
     wpsMouseMove.reset();
     wpsMouseButton.reset();
     wpsTitlebarPress.reset();
@@ -536,7 +571,7 @@ APICALL EXPORT void PLUGIN_EXIT() {
         tracked.popupMetadata.reset();
         if (const auto window = tracked.window.lock()) {
             setAppPopupTag(window, false);
-            reportWaylandMaximized(window, true);
+            reportWaylandWindowState(window, true, false);
         }
     }
     trackedWindows.clear();
