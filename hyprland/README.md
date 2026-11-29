@@ -109,10 +109,11 @@
 
 - 普通 GTK 4 应用使用 ZorinBlue-Light。现有会话主题名为 `Adwaita` 时，[用户级主题映射](data/themes/Adwaita) 也会将 `Adwaita/gtk-4.0` 指向 `ZorinBlue-Light/gtk-4.0`。libadwaita 应用在初始化时改用 `Adwaita-empty`，由自己的样式管理器载入外观，继续跟随原有配色和浅色／深色偏好。[libadwaita 样式实现](https://github.com/GNOME/libadwaita/blob/1.10.0/src/adw-style-manager.c#L411-L436)。
 
-### GTK 与 Qt 界面字体和应用入口
+### GTK 与 Qt 界面主题、字体和应用入口
 
 - GTK 3、GTK 4 和 libadwaita 使用会话的 `org.gnome.desktop.interface font-name`。GTK 3 和 GTK 4 的 `settings.ini` 都记录 `Inter 11`，供未提供会话设置的环境使用。
 - [`qt5ct`](config/qt5ct/qt5ct.conf) 和 [`qt6ct`](config/qt6ct/qt6ct.conf) 将通用界面字体设为 `Inter 11`。[`hyprland.lua`](config/hypr/hyprland.lua) 与 [UWSM 环境](config/uwsm/env) 设置 `QT_QPA_PLATFORMTHEME=qt6ct:qt5ct`，让 Qt 5 和 Qt 6 各自找到对应插件。[Fontconfig 回退](config/fontconfig/conf.d/52-qt-ui-fallback.conf) 用 Sarasa UI SC 补齐 Inter 缺少的中文字符，ChatGPT 另有 [CJK 回退配置](config/fontconfig/conf.d/53-chatgpt-cjk.conf)。
+- Qt 5 和 Qt 6 的 Qt Widgets 应用通过 `qt5ct`、`qt6ct` 的 `style=kvantum` 读取默认样式，并共用 [Kvantum 的 KvMojaveMixed 主题](config/Kvantum/kvantum.kvconfig)。应用自行指定的样式继续生效，例如腾讯会议启动器为自带的 Qt 运行时选择 Fusion。
 - [Print Settings 的桌面入口](data/applications/system-config-printer.desktop) 启用 `ZorinBlue-Light`，并通过 `FONTCONFIG_FILE` 为该进程加载[专用字体配置](config/fontconfig/system-config-printer.conf)。它包含系统 Fontconfig 配置，并在应用请求 GTK 的默认 Adwaita Sans 时优先匹配 Inter 和 Sarasa UI SC。
 - [Keyboard Layout](data/applications/kbd-layout-viewer5.desktop) 和 [Fcitx 5 Migration Wizard](data/applications/org.fcitx.fcitx5-migrator.desktop) 的用户级桌面入口设置 `NoDisplay=true`，让应用菜单和 Dux Spotlight 省略这两个项目。原有命令仍可直接调用。
 
@@ -214,9 +215,11 @@ fi
 
 关闭并重开应用以读取主题。音量控制应使用 Zorin 蓝色样式，GNOME 计算器应保留 libadwaita 外观。
 
-### 恢复界面字体和应用入口
+### 恢复界面主题、字体和应用入口
 
 安装 Inter、Sarasa UI SC、Fontconfig 和与系统 Qt 版本匹配的 `qt5ct`、`qt6ct`。Qt 也会搜索用户级 `qt5ct` 插件目录 `${XDG_DATA_HOME:-$HOME/.local/share}/qt5ct/plugins/platformthemes`。Print Settings 还需要 `system-config-printer` 和提供 `ZorinBlue-Light` GTK 3 样式的主题包。
+
+在 CachyOS 上安装 `kvantum` 和 `kvantum-qt5`。前者提供 Qt 6 样式插件和 KvMojaveMixed 主题，后者提供 Qt 5 样式插件。安装器会复制两个 Qt 平台主题的配置和 `Kvantum/kvantum.kvconfig`。手动恢复时，将 `style=kvantum` 合入两个 `qt*ct.conf` 的 `[Appearance]`，并将 `theme=KvMojaveMixed` 合入 `Kvantum/kvantum.kvconfig` 的 `[General]`。重开应用后生效。
 
 先合入 GTK、Qt、Hyprland 和 `config/fontconfig/conf.d/` 的配置，再从 `hyprland` 目录执行以下命令。已有同名桌面入口时，可只合入相关的 `Exec` 或 `NoDisplay` 字段。
 
