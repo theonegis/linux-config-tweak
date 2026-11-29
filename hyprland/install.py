@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Install the Hyprland and Dux stacking configuration for the current user."""
+"""Install or roll back the Hyprland and Dux stacking configuration."""
 
 import argparse
 import filecmp
@@ -20,6 +20,24 @@ import fcntl
 
 ROOT = Path(__file__).resolve().parent
 OUTPUTS = Path("hypr/dms/outputs.lua")
+HYPR_ENTRY = Path("hypr/hyprland.lua")
+DUX_SETTINGS = Path("dms/settings.json")
+DUX_SESSION = Path("dms/session.json")
+BACKUPS = Path("hyprland-stacking/backups")
+DISPLAY_FILES = {OUTPUTS, Path("dms/monitors.json")}
+DISPLAY_FIELDS = {
+    DUX_SETTINGS: {
+        "screenPreferences": {}, "showOnLastDisplay": {}, "displayProfiles": {},
+        "displayPreviousRefreshModes": {}, "displayProfileAutoSelect": False,
+        "displayShowDisconnected": False, "displaySnapToEdge": True,
+    },
+    DUX_SESSION: {
+        "hyprlandOutputSettings": {}, "niriOutputSettings": {},
+        "activeDisplayProfile": {}, "activeDisplayProfileModes": {},
+        "displayGamma": 1, "displayContrast": 1,
+    },
+}
+SCREEN_FIELDS = {"screenPreferences": ["all"], "showOnLastDisplay": True}
 NATIVE_PLUGIN = "hypr/plugins/native-window-controls-0.57.2-v1.9.so"
 TRAY = Path("dms/tray-uniform")
 TRAY_LIBRARY = TRAY / "modules/TrayArtwork/libtrayartwork.so"
@@ -35,6 +53,8 @@ LUA_STATIC_MONITOR = re.compile(
     re.M,
 )
 LUA_DISPLAY_RULE = re.compile(r"\bhl\.(?:monitor|monitor_rule)\b|\bhl\.workspace_rule\s*\(\s*\{[^}]*\bmonitor\s*=", re.S)
+LUA_LINE_COMMENT = re.compile(r"(?m)^[ \t]*--[^\n]*")
+MIGRATED_OUTPUTS_HEADER = "-- Display rules migrated from this machine's Hyprland configuration.\n"
 
 
 def xdg_path(name, default):
@@ -135,7 +155,7 @@ def stage_outputs(config, destination, report=True):
                 continue
             seen.add(path)
             contents = path.read_text(encoding="utf-8")
-            code = re.sub(r"(?m)^[ \t]*--[^\n]*", "", contents)
+            code = LUA_LINE_COMMENT.sub("", contents)
             if re.search(r"\b(?:dofile|loadfile)\s*\(|\bpackage\.path\b|\bhl\s*\[\s*['\"]monitor|\bhyprctl\b[^\n]*\bkeyword\s+monitor\b", code):
                 monitor_error(path)
             if path == entry:
@@ -165,7 +185,7 @@ def stage_outputs(config, destination, report=True):
         if report:
             print(f"保留显示器配置 {current}")
     elif calls:
-        write(destination, "-- Display rules migrated from this machine's Hyprland configuration.\n" + "\n".join(calls) + "\n")
+        write(destination, MIGRATED_OUTPUTS_HEADER + "\n".join(calls) + "\n")
         if report:
             print(f"迁移 {len(calls)} 条本机显示器规则到 {current}")
     else:
@@ -256,7 +276,7 @@ def stage_desktop(stage, homes):
             if not source.is_file() and not source.is_symlink():
                 continue
             relative = source.relative_to(ROOT / bucket)
-            if relative in {OUTPUTS, TRAY_UNIT, Path("dms/settings.json")}:
+            if relative in {OUTPUTS, TRAY_UNIT, DUX_SETTINGS}:
                 continue
             if any(part.startswith(".") or part == "__pycache__" for part in relative.parts) or source.suffix in {".pyc", ".so"}:
                 continue
@@ -290,9 +310,8 @@ def stage_desktop(stage, homes):
     else:
         print("未找到 Colloid-Catppuccin，保留目标机器的图标设置。")
 
-    settings = Path("dms/settings.json")
-    settings_source = json_object(ROOT / "config" / settings)
-    settings_target = homes["config"] / settings
+    settings_source = json_object(ROOT / "config" / DUX_SETTINGS)
+    settings_target = homes["config"] / DUX_SETTINGS
     if theme:
         launcher = homes["data"] / "icons/Colloid-Catppuccin-Uniform/apps/scalable/colloid-applications-nine-dots.svg"
         for dock in settings_source["dockConfigs"]:
@@ -310,7 +329,7 @@ def stage_desktop(stage, homes):
                 settings_source.pop(key)
         existing.update(settings_source)
         settings_source = existing
-    write(conf / settings, json_text(settings_source))
+    write(conf / DUX_SETTINGS, json_text(settings_source))
 
     local_data = homes["data"]
     if (data / TRAY_LIBRARY).is_file() or (local_data / TRAY_LIBRARY).is_file():
@@ -361,6 +380,37 @@ def atomic_copy(source, target):
         staged.replace(target)
 
 
+def snapshot(changed, directory):
+    manifest = []
+    for bucket, relative, _, target, had_file in changed:
+        saved = Path(bucket) / relative
+        if had_file:
+            copy(target, directory / saved)
+        manifest.append({"path": str(target), "backup": str(saved) if had_file else None})
+    write(directory / "manifest.json", json_text(manifest))
+
+
+def change_files(changed, checkpoint):
+    applied = []
+    try:
+        for bucket, relative, source, target, had_file in changed:
+            applied.append((bucket, relative, target, had_file))
+            if source is None:
+                target.unlink(missing_ok=True)
+            else:
+                atomic_copy(source, target)
+    except BaseException:
+        for bucket, relative, target, had_file in reversed(applied):
+            try:
+                if had_file:
+                    atomic_copy(checkpoint / bucket / relative, target)
+                else:
+                    target.unlink(missing_ok=True)
+            except OSError as error:
+                print(f"未能自动复原 {target}，可从 {checkpoint} 恢复。{error}", file=sys.stderr)
+        raise
+
+
 def apply(stage, homes, dry_run):
     changed = []
     for bucket, root in homes.items():
@@ -382,40 +432,175 @@ def apply(stage, homes, dry_run):
             print(f"{'备份并替换' if had_file else '新建'} {target}")
         return
 
-    backups = homes["state"] / "hyprland-stacking/backups"
+    backups = homes["state"] / BACKUPS
     backups.mkdir(mode=0o700, parents=True, exist_ok=True)
     backup = Path(tempfile.mkdtemp(prefix=datetime.now().strftime("%Y%m%d-%H%M%S-"), dir=backups))
-    manifest = []
-    for bucket, relative, _, target, had_file in changed:
-        saved = Path(bucket) / relative
-        if had_file:
-            copy(target, backup / saved)
-        manifest.append({"path": str(target), "backup": str(saved) if had_file else None})
-    write(backup / "manifest.json", json_text(manifest))
+    snapshot(changed, backup)
     print(f"备份目录 {backup}", flush=True)
-
-    applied = []
-    try:
-        for bucket, relative, source, target, had_file in changed:
-            atomic_copy(source, target)
-            applied.append((bucket, relative, target, had_file))
-    except BaseException:
-        for bucket, relative, target, had_file in reversed(applied):
-            try:
-                if had_file:
-                    atomic_copy(backup / bucket / relative, target)
-                else:
-                    target.unlink()
-            except OSError as error:
-                print(f"未能自动恢复 {target}，可从备份还原。{error}", file=sys.stderr)
-        raise
+    change_files(changed, backup)
     print(f"安装完成，共写入 {len(changed)} 个文件。请重新登录 Hyprland。")
+
+
+def latest_backup(state):
+    directory = state / BACKUPS
+    if directory.is_dir():
+        manifests = []
+        for backup in directory.iterdir():
+            manifest = backup / "manifest.json"
+            if not backup.is_symlink() and backup.is_dir() and not manifest.is_symlink() and manifest.is_file():
+                manifests.append(manifest)
+        if manifests:
+            return max(manifests, key=lambda path: (path.stat().st_mtime_ns, path.parent.name)).parent
+    raise ValueError(f"在 {directory} 找不到可回滚的安装备份。")
+
+
+def manifest_entries(backup, homes):
+    manifest = json.loads((backup / "manifest.json").read_text(encoding="utf-8"))
+    if not isinstance(manifest, list):
+        raise ValueError(f"{backup}/manifest.json 需要是安装文件清单。")
+    seen = set()
+    entries = []
+    for row in manifest:
+        if not isinstance(row, dict) or not isinstance(row.get("path"), str) or "backup" not in row:
+            raise ValueError("备份清单包含无效记录。")
+        path = Path(row["path"])
+        saved = row["backup"]
+        choices = [name for name, root in homes.items() if path != root and path.is_relative_to(root)]
+        if saved is not None and isinstance(saved, str):
+            saved = Path(saved)
+            choices = [name for name in choices if saved == Path(name) / path.relative_to(homes[name])]
+        elif saved is not None:
+            raise ValueError(f"无效的备份路径 {saved!r}")
+        if (not choices or ".." in path.parts or path in seen or
+                path.is_relative_to(homes["state"] / BACKUPS.parent)):
+            raise ValueError(f"备份清单中的路径无效或不属于当前 XDG 目录 {path}")
+        bucket = max(choices, key=lambda name: len(homes[name].parts))
+        relative = path.relative_to(homes[bucket])
+        target = target_for(homes[bucket], relative)
+        source = target_for(backup, saved) if saved is not None else None
+        if source is not None and not exists(source):
+            raise ValueError(f"备份缺少 {source}，未开始回滚。")
+        seen.add(path)
+        entries.append((bucket, relative, source, target))
+    return entries
+
+
+def merge_screen_assignments(original, current, key):
+    previous = original.get(key, [])
+    now = current.get(key, [])
+    if not isinstance(previous, list) or not isinstance(now, list):
+        return
+    by_id = {bar["id"]: bar for bar in now if isinstance(bar, dict) and isinstance(bar.get("id"), str)}
+    for bar in previous:
+        if not isinstance(bar, dict) or not isinstance(bar.get("id"), str):
+            continue
+        current_bar = by_id.pop(bar["id"], None)
+        if current_bar is not None:
+            for name in SCREEN_FIELDS:
+                if name in current_bar:
+                    bar[name] = current_bar[name]
+                else:
+                    bar.pop(name, None)
+    for bar in by_id.values():
+        if any(bar.get(name, default) != default for name, default in SCREEN_FIELDS.items()):
+            # Keep the screen allocation without retaining an installed appearance or icon path.
+            keys = (*SCREEN_FIELDS, "id", "name", "enabled", "position")
+            previous.append({k: bar[k] for k in keys if k in bar})
+    if previous:
+        original[key] = previous
+
+
+def restore_dux_file(source, target, relative, staged):
+    if not target.is_file():
+        return source
+    if source is not None and source.is_symlink():
+        print(f"将恢复 {target} 的原有链接，当前设置会保存在回滚前快照中。")
+        return source
+    try:
+        current = json_object(target)
+    except ValueError:
+        print(f"{target} 无法解析。回滚前快照会保存该文件。", file=sys.stderr)
+        return source
+    original = json_object(source) if source is not None else {}
+    for name, default in DISPLAY_FIELDS[relative].items():
+        if name in current and (name in original or current[name] != default):
+            original[name] = current[name]
+        else:
+            original.pop(name, None)
+    if relative == DUX_SETTINGS:
+        for name in ("barConfigs", "dockConfigs"):
+            merge_screen_assignments(original, current, name)
+    if source is not None and original == json_object(source):
+        return source
+    if not original and source is None:
+        return None
+    write(staged, json_text(original))
+    staged.chmod((source or target).stat().st_mode & 0o777)
+    return staged
+
+
+def restore_hypr_entry(source, outputs, staged):
+    # Inline output rules were split out during install. Keep later edits active.
+    if source is None or source.is_symlink() or not outputs.is_file():
+        return source
+    original = source.read_text(encoding="utf-8")
+    code = LUA_LINE_COMMENT.sub("", original)
+    if re.search(r"""\brequire\s*\(?\s*["']dms\.outputs["']""", code):
+        return source
+    calls = [match[0] for match in LUA_STATIC_MONITOR.finditer(code)]
+    previous_layout = (
+        MIGRATED_OUTPUTS_HEADER + "\n".join(calls) + "\n" if calls
+        else (ROOT / "config" / OUTPUTS).read_text(encoding="utf-8")
+    )
+    if outputs.read_text(encoding="utf-8") == previous_layout:
+        return source
+    write(staged, 'require("dms.outputs")\n' + LUA_STATIC_MONITOR.sub("", original))
+    staged.chmod(source.stat().st_mode & 0o777)
+    return staged
+
+
+def rollback(stage, homes, dry_run):
+    backup = latest_backup(homes["state"])
+    marker = backup / "rolled-back"
+    print(f"最近一次安装备份 {backup}")
+    if exists(marker):
+        print("这次安装已经回滚。")
+        return
+    entries = manifest_entries(backup, homes)
+    generated_outputs = any(relative == OUTPUTS and source is None for _, relative, source, _ in entries)
+    config_outputs = homes["config"] / OUTPUTS
+    changed = []
+    for bucket, relative, source, target in entries:
+        if relative in DISPLAY_FILES:
+            print(f"保留显示器配置 {target}")
+            continue
+        if relative in DISPLAY_FIELDS:
+            source = restore_dux_file(source, target, relative, stage / bucket / relative)
+        if relative == HYPR_ENTRY and generated_outputs:
+            source = restore_hypr_entry(source, config_outputs, stage / bucket / relative)
+        had_file = exists(target)
+        if (source is None and had_file) or (source is not None and not unchanged(source, target)):
+            changed.append((bucket, relative, source, target, had_file))
+    if dry_run:
+        for _, _, source, target, _ in changed:
+            print(f"{'恢复' if source else '移除'} {target}")
+        print(f"预计变更 {len(changed)} 个文件。")
+        return
+    if changed:
+        checkpoint = Path(tempfile.mkdtemp(prefix="before-rollback-", dir=backup))
+        snapshot(changed, checkpoint)
+        print(f"回滚前快照 {checkpoint}", flush=True)
+        change_files(changed, checkpoint)
+    marker.touch()
+    print(f"回滚完成，共变更 {len(changed)} 个文件。请重新登录 Hyprland。")
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dry-run", action="store_true", help="预览文件变更，不写入用户配置")
-    parser.add_argument("--config-only", action="store_true", help="只安装配置，不编译插件")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--config-only", action="store_true", help="只安装配置，不编译插件")
+    mode.add_argument("--rollback", action="store_true", help="回滚最近一次安装并保留当前显示器设置")
     args = parser.parse_args()
     if os.geteuid() == 0 and not args.dry_run:
         parser.error("请使用目标桌面的普通用户运行，勿用 sudo。")
@@ -428,24 +613,34 @@ def main():
     with tempfile.TemporaryDirectory(prefix="hyprland-stacking-") as temporary:
         stage = Path(temporary)
         if args.dry_run:
-            stage_desktop(stage, homes)
-            if not args.config_only:
-                print("正式安装还会编译 Qt 6、GTK 3 模块及匹配版本的 Hyprland 插件。")
-            apply(stage, homes, True)
+            if args.rollback:
+                rollback(stage, homes, True)
+            else:
+                stage_desktop(stage, homes)
+                if not args.config_only:
+                    print("正式安装还会编译 Qt 6、GTK 3 模块及匹配版本的 Hyprland 插件。")
+                apply(stage, homes, True)
             return
-        stage_outputs(homes["config"], stage / "config" / OUTPUTS, report=False)
-        if not args.config_only:
-            compile_modules(stage)
-        lock_path = homes["state"] / "hyprland-stacking/.install.lock"
+        if args.rollback:
+            if not (homes["state"] / BACKUPS).is_dir():
+                latest_backup(homes["state"])
+        else:
+            stage_outputs(homes["config"], stage / "config" / OUTPUTS, report=False)
+            if not args.config_only:
+                compile_modules(stage)
+        lock_path = homes["state"] / BACKUPS.parent / ".install.lock"
         lock_path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
         with lock_path.open("a") as lock:
             fcntl.flock(lock, fcntl.LOCK_EX)
-            stage_desktop(stage, homes)
-            apply(stage, homes, False)
+            if args.rollback:
+                rollback(stage, homes, False)
+            else:
+                stage_desktop(stage, homes)
+                apply(stage, homes, False)
 
 
 if __name__ == "__main__":
     try:
         main()
     except (OSError, ValueError, subprocess.CalledProcessError) as error:
-        sys.exit(f"安装未完成。{error}")
+        sys.exit(f"操作未完成。{error}")

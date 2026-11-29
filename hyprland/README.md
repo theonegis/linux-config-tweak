@@ -99,12 +99,25 @@ CachyOS 上的 `wemeet-bin` 3.26.10.401-5 自带 Qt Wayland 插件，但包里�
 ./hyprland/install.py
 ```
 
-- 脚本遵循 XDG 配置、数据和状态目录。它先准备配置和编译插件，再将即将替换的现有文件备份到 `${XDG_STATE_HOME:-$HOME/.local/state}/hyprland-stacking/backups/` 下的时间戳目录。每份备份的 `manifest.json` 列出原路径、备份相对路径和本次新建的文件。恢复时将备份文件复制回原路径，按需移除清单中 `backup` 为 `null` 的文件。
+- 脚本遵循 XDG 配置、数据和状态目录。它先准备配置和编译插件，再将即将替换的现有文件备份到 `${XDG_STATE_HOME:-$HOME/.local/state}/hyprland-stacking/backups/` 下的时间戳目录。每份备份的 `manifest.json` 列出原路径、备份相对路径和本次新建的文件。
 - 已有 `hypr/dms/outputs.lua` 原样保留。独立的静态 `hl.monitor({...})` 调用和常见旧版 `monitor = ...` 行可以迁移到该模块。脚本遇到无法确定的动态规则或自定义布局时会停止。请先把活动的显示器规则集中在 `hypr/dms/outputs.lua`，再运行脚本。
 - 已有的 Dux 显示器配置、顶栏和 Dock 的屏幕分配及当前会话状态保留。新账户会获得仓库的默认顶栏、Dock 和自动匹配的显示器规则。
 - 脚本会将 Dux 加入 Hyprland 会话的用户服务。0.57.2 专用原生窗口插件只在对应版本编译。`--config-only` 仅安装配置及资源，适合已有插件或有意跳过本次构建的机器。发行版包、greetd、Firefox 配置档案及下文的应用专用设置按需配置。
 
 完成后重新登录 Hyprland。若用户的 systemd 实例仍在运行，例如启用了 linger，在登录前运行 `systemctl --user daemon-reload` 以载入新的 Dux 服务覆盖。
+
+### 一键回滚
+
+退出图形桌面后，在仓库根目录用安装时的普通用户运行。自定义 XDG 目录时，沿用安装时的路径。
+
+```bash
+./hyprland/install.py --rollback --dry-run
+./hyprland/install.py --rollback
+```
+
+脚本读取最近一次安装的清单，恢复原文件并清理该次安装新增的文件。当前的 Hyprland 输出规则、Dux 显示器配置和顶栏／Dock 屏幕分配会保留。回到旧版 `hyprland.conf` 时，Hyprland 使用其原有显示器规则，安装后调整的 Lua 输出规则仍保存在 `hypr/dms/outputs.lua`。
+
+回滚前，脚本会把即将变更的当前文件保存到该次备份的 `before-rollback-*` 子目录。如果原有配置是符号链接，脚本会恢复链接并在快照中保留回滚前的版本。重复运行仍指向同一次安装。回滚后重新登录 Hyprland。若 systemd 用户实例仍在运行，可在登录前执行 `systemctl --user daemon-reload`。
 
 ### 手动恢复
 
