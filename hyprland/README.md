@@ -30,6 +30,7 @@
 - [`hyprland.lua`](config/hypr/hyprland.lua) 通过全局窗口规则使新窗口默认浮动，保留 Dwindle 供手动平铺。关闭鼠标跟随焦点和自动移动指针，启用可抓取窗口边缘和 8 个逻辑像素的贴边间距。普通窗口使用圆角、阴影、非活跃窗口变暗和打开、关闭、移动动画，最大化使用方角。
 - [`window-placement.lua`](config/hypr/window-placement.lua) 把浮窗的尺寸与显示器相对坐标按应用的 `initial_class` 存入本机 `window-geometry.tsv`。关闭窗口或退出会话时保存，重开时恢复。它保留旧存档格式的读取，并在显示器布局或顶栏、Dock 的保留区域变化时重新约束窗口边界。该状态文件由会话生成。
 - [原生窗口控件插件](config/hypr/plugins/native-window-controls.cpp) 针对 Hyprland 0.57.2 补齐原生 Wayland 最小化事件和 `xdg_toplevel` 最大化状态同步，让应用自己的按钮继续工作。插件还会为有内嵌几何的客户端同步表面的裁切和点击坐标，并在浮窗超过工作区时按边框占用尺寸约束浮窗。
+- 插件 1.7 根据 Wayland 父窗口或模态标记，以及 XWayland 的弹窗关系和窗口类型识别独立弹窗。已识别的弹窗带有 `app-popup` 标签，绕过窗口纹理裁切和相应的点击坐标校正。Lua 规则关闭这些窗口的合成器圆角、边框、阴影和背景模糊。应用自身绘制的对话框内容与形状随原始表面显示。
 - FlClash 的 Flutter 内容绘制在 Wayland 子表面上。浮动时，GTK 把子表面放在 `xdg_surface` 的内嵌坐标处。Hyprland 0.57.2 又从窗口内容原点应用了这个偏移，在上边和左边露出黑底并裁掉对边。插件 1.4 在计算纹理位置和裁切范围之前，只对 `com.follow.clash` 中恰好处于该偏移的非弹窗子表面归零偏移，保留原生 Wayland 与最大化状态。
 - WPS 在 XWayland 下绘制自己的标题栏，拖动时会发送 `_NET_WM_MOVERESIZE`。Hyprland 0.57.2 已公布该协议，但没有处理其窗口移动请求。插件 1.6 将 WPS 左键发出的移动请求交给 Hyprland 的拖动控制器。最大化时 WPS 可能只发出按下时的移动请求，也可能不发送该请求。插件以标题栏中段的左键按下和后续移动为准。移动达到 8 个逻辑像素时还原浮窗尺寸，并将原标题栏抓取点对准指针，再开始原生拖动。松开左键时先结束拖动，WPS 随后收到对应的释放事件。
 - [`desktop-shortcuts.lua`](config/hypr/desktop-shortcuts.lua) 为 ChatGPT 自绘标题栏补上双击最大化和还原。处理范围限定在中段，避开菜单和控件，保留应用处理点击的机会。最大化时阻止标题栏启动 Wayland 拖动。[`chatgpt.desktop`](data/applications/chatgpt.desktop) 让启动器使用原生 Wayland。
@@ -76,9 +77,9 @@ build_dir=$(mktemp -d)
 
 g++ -std=c++23 -O2 -fPIC -shared $(pkg-config --cflags hyprland) \
   config/hypr/plugins/native-window-controls.cpp \
-  -o "$build_dir/native-window-controls-0.57.2-v1.6.so"
-install -Dm755 "$build_dir/native-window-controls-0.57.2-v1.6.so" \
-  "$config_home/hypr/plugins/native-window-controls-0.57.2-v1.6.so"
+  -o "$build_dir/native-window-controls-0.57.2-v1.7.so"
+install -Dm755 "$build_dir/native-window-controls-0.57.2-v1.7.so" \
+  "$config_home/hypr/plugins/native-window-controls-0.57.2-v1.7.so"
 
 tray=data/dms/tray-uniform/modules/TrayArtwork
 qt_moc=/usr/lib/qt6/moc

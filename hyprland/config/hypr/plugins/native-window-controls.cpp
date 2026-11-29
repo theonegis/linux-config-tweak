@@ -1,6 +1,7 @@
 #include <hyprland/src/desktop/state/FocusState.hpp>
 #include <hyprland/src/desktop/state/WindowState.hpp>
 #include <hyprland/src/desktop/state/ViewHitTester.hpp>
+#include <hyprland/src/desktop/rule/windowRule/WindowRuleApplicator.hpp>
 #include <hyprland/src/desktop/view/Popup.hpp>
 #include <hyprland/src/desktop/view/WLSurface.hpp>
 #include <hyprland/src/desktop/view/window/Window.hpp>
@@ -24,6 +25,7 @@
 #include <hyprland/src/xwayland/XWayland.hpp>
 
 #include <algorithm>
+#include <array>
 #include <optional>
 #include <stdexcept>
 #include <string_view>
@@ -36,8 +38,13 @@ namespace {
 struct TrackedWindow {
     PHLWINDOWREF window;
     CHyprSignalListener stateRequest;
+    CHyprSignalListener popupTraits;
+    CHyprSignalListener popupMetadata;
 };
 
+const std::string appPopupTag = "app-popup";
+using LookupX11Surface = SP<CXWaylandSurface> (*)(CXWM*, xcb_window_t);
+LookupX11Surface lookupX11Surface = nullptr;
 std::vector<TrackedWindow> trackedWindows;
 CHyprSignalListener windowOpened;
 CHyprSignalListener windowClosed;
@@ -80,6 +87,7 @@ CBox fitFloatingBox(Layout::Floating::CDefaultFloatingAlgorithm* algorithm, cons
 
 bool hasInsetGeometry(const PHLWINDOW& window, const SP<CWLSurfaceResource>& surface, const CBox& box) {
     return surface && window && !window->backend().isX11() &&
+        !window->m_ruleApplicator->m_tagKeeper.isTagged(appPopupTag, true) &&
         box.x >= 0 && box.y >= 0 && (box.x > 0 || box.y > 0) &&
         box.w > 0 && box.h > 0 &&
         box.x + box.w <= surface->m_current.size.x &&
@@ -313,6 +321,39 @@ void syncWaylandMaximized(const PHLWINDOW& window) {
     reportWaylandMaximized(window, Fullscreen::controller()->isFullscreen(window, Fullscreen::FSMODE_MAXIMIZED));
 }
 
+bool isAppPopup(const PHLWINDOW& window) {
+    const auto& backend = window->backend();
+    const auto traits = backend.traits();
+    if (traits.modal || traits.transient || traits.overrideRedirect || traits.suggestsNoBorder)
+        return true;
+
+    if (!backend.isX11() || !g_pXWayland || !g_pXWayland->m_wm)
+        return false;
+
+    const auto surface = lookupX11Surface(g_pXWayland->m_wm.get(), backend.clientID().id);
+    if (!surface)
+        return false;
+
+    const std::array popupTypes{
+        HYPRATOMS.at("_NET_WM_WINDOW_TYPE_DIALOG"),
+        HYPRATOMS.at("_NET_WM_WINDOW_TYPE_UTILITY"),
+        HYPRATOMS.at("_NET_WM_WINDOW_TYPE_TOOLBAR"),
+    };
+    return surface->m_parent || surface->m_role.contains("task_dialog") || surface->m_role.contains("pop-up") ||
+        std::ranges::any_of(surface->m_atoms, [&popupTypes](const auto atom) {
+            return std::ranges::find(popupTypes, atom) != popupTypes.end();
+        });
+}
+
+void setAppPopupTag(const PHLWINDOW& window, bool popup) {
+    auto& rules = *window->m_ruleApplicator;
+    if (rules.m_tagKeeper.isTagged(appPopupTag, true) == popup)
+        return;
+
+    if (rules.m_tagKeeper.applyTag((popup ? "+" : "-") + appPopupTag))
+        rules.propertiesChanged(Desktop::Rule::RULE_PROP_TAG);
+}
+
 void trackWindow(const PHLWINDOW& window) {
     if (!validMapped(window))
         return;
@@ -326,7 +367,14 @@ void trackWindow(const PHLWINDOW& window) {
             if (const auto target = weakWindow.lock(); validMapped(target))
                 Event::bus()->m_events.window.minimize.emit(target, *request.minimized);
         });
-    trackedWindows.push_back({weakWindow, std::move(stateRequest)});
+    const auto refreshPopup = [weakWindow](const auto&) {
+        if (const auto target = weakWindow.lock(); validMapped(target))
+            setAppPopupTag(target, isAppPopup(target));
+    };
+    auto popupTraits = window->backend().m_events.traitsChanged.listen(refreshPopup);
+    auto popupMetadata = window->backend().m_events.metadataChanged.listen(refreshPopup);
+    trackedWindows.push_back({weakWindow, std::move(stateRequest), std::move(popupTraits), std::move(popupMetadata)});
+    setAppPopupTag(window, isAppPopup(window));
     syncWaylandMaximized(window);
 }
 
@@ -341,6 +389,10 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
         throw std::runtime_error("Native Window Controls: Hyprland ABI mismatch");
 
     // Exact symbols from the compositor build checked above.
+    lookupX11Surface = reinterpret_cast<LookupX11Surface>(dlsym(RTLD_DEFAULT, "_ZN4CXWM12windowForXIDEj"));
+    if (!lookupX11Surface)
+        throw std::runtime_error("Native Window Controls: X11 window lookup unavailable");
+
     geometryUVHook = installHook(handle,
         "_ZN6Render16IElementRenderer21calculateUVForSurfaceERNS_14CRenderContextEN9Hyprutils6Memory14CSharedPointerIN7Desktop4View7CWindowEEENS5_I18CWLSurfaceResourceEENS5_IN7Monitor8CMonitorEEEbRKNS3_4Math8Vector2DESI_b",
         reinterpret_cast<const void*>(croppedWindowUV));
@@ -366,7 +418,7 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
     for (const auto& window : Desktop::windowState()->windows())
         trackWindow(window);
 
-    return {"native-window-controls", "Native window controls and geometry.", "Local configuration", "1.6"};
+    return {"native-window-controls", "Native window controls and geometry.", "Local configuration", "1.7"};
 }
 
 APICALL EXPORT void PLUGIN_EXIT() {
@@ -382,7 +434,13 @@ APICALL EXPORT void PLUGIN_EXIT() {
     floatingBoundsHook->unhook();
     geometryHitHook->unhook();
     geometryUVHook->unhook();
-    for (const auto& tracked : trackedWindows)
-        reportWaylandMaximized(tracked.window.lock(), true);
+    for (auto& tracked : trackedWindows) {
+        tracked.popupTraits.reset();
+        tracked.popupMetadata.reset();
+        if (const auto window = tracked.window.lock()) {
+            setAppPopupTag(window, false);
+            reportWaylandMaximized(window, true);
+        }
+    }
     trackedWindows.clear();
 }
