@@ -14,7 +14,8 @@ Office软件使用GenOffice，IDE有了AI之后使用的也不是很多了
 输入法在GNOME使用IBus+Rime，在Umbriel使用Fcitx5+Rime，系统字体喜欢苹方和OPPO Sans
 
 - Umbriel桌面默认配置文件的修改
-- Kitty终端的简单配置
+- [Hyprland 与 Dux 堆叠桌面配置和恢复说明](hyprland/README.md)
+- [Kitty 终端配置](kitty/kitty.conf)使用 80% 不透明度。光标运动模糊着色器需要提供 `slangc` 的 `shader-slang`。编译器单独安装时，可以用 `SLANGC=/path/to/slangc kitty` 启动。
 - Vim编辑器的简单配置
 - 系统字体配置文件
 - Umbriel下对Fcitx5 SVG主题支持在某些APP下有问题，修改启动环境可以修复

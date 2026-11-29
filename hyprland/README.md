@@ -88,14 +88,14 @@
 
 ### 登录、文件管理和应用外观
 
-- [`greetd/config.toml`](system/etc/greetd/config.toml) 将默认 Greeter 指向 `/usr/bin/dms-greeter --command hyprland`。当前 `display-manager.service` 对应 `greetd.service`。仓库同时保留 [greetd 会话列表](system/etc/greetd/environments) 与 [Hyprland 的 NVIDIA 条件环境脚本](system/etc/profile.d/Hyprland.sh)，用于对照现有安装。
+- [`greetd/config.toml`](system/etc/greetd/config.toml) 将 Dux Greeter 设为默认登录界面，启动 Hyprland，并使用 `/var/cache/dms-greeter` 保存缓存。当前 `display-manager.service` 对应 `greetd.service`。仓库也保留 [greetd 会话列表](system/etc/greetd/environments) 与 [Hyprland 的 NVIDIA 条件环境脚本](system/etc/profile.d/Hyprland.sh)。
 - Dux Files 同时接管 `Mod+E`、Dock 的固定入口和 `inode/directory` 默认关联。标准会话由 Hyprland 启动钩子同步 D-Bus 激活环境并启动 `hyprland-session.target`。使用 UWSM 会话时，[UWSM 环境](config/uwsm/env) 提供相应的 Qt、GTK、Electron 和光标配置。
-- GTK 的窗口控件顺序可用 `gsettings set org.gnome.desktop.wm.preferences button-layout ':minimize,maximize,close'` 恢复。GTK 2/3 的配置基线是 ZorinGreen-Light。GTK 3 的 [主题模块](data/gtk-3.0/modules/desktop-theme.c) 在 UWSM 环境下可加载，并保留对 LibreOffice 的配色例外。图标主题依赖系统已有的 Colloid-Catppuccin 和本机的 Colloid-Catppuccin-Uniform 派生主题。
+- GTK 的窗口控件顺序可用 `gsettings set org.gnome.desktop.wm.preferences button-layout ':minimize,maximize,close'` 恢复。GTK 2 保留 ZorinGreen-Light，GTK 3 的 `settings.ini` 按本机会话使用 ZorinBlue-Light。UWSM 下加载 [GTK 3 主题模块](data/gtk-3.0/modules/desktop-theme.c) 时，沿用模块的 ZorinGreen-Light 默认样式及 Firefox、LibreOffice 等应用的例外。图标主题依赖 Colloid-Catppuccin 和派生主题 Colloid-Catppuccin-Uniform。
 - Firefox 的 Hyprland 规则去掉合成器外框。启用 GTK 3 主题模块时，Firefox 进程使用 Adwaita 并清除 GTK 装饰边距和阴影。浏览器界面使用 Firefox 自带的浅色主题。
 - GenOffice 的 Electron 保存确认框使用 GTK 3 绘制。对话框下缘有圆角，顶部空标题栏仍用不同的底色和直角样式。[主题模块](data/gtk-3.0/modules/desktop-theme.c) 只在 GenOffice 进程中将空标题栏的上角和底色对齐到 ZorinGreen-Light 的对话框正文。更新模块后完全退出并重开 GenOffice。
 - `xwayland.force_zero_scaling` 让 XWayland 客户端以原生像素渲染。WowType 的[启动前步骤](config/systemd/user/wowtype-fcitx5.service.d/20-xwayland-dpi.conf) 运行 [`set-xwayland-dpi`](data/wowtype-runtime/set-xwayland-dpi)，按内屏或首个活动输出的缩放倍率计算 `96 × scale`，将结果写到 XWayland 的 `Xft.dpi`，保留其它 X 资源。它为 WPS 候选框和 Synology Drive 提供 DPI。本机 2 倍缩放时为 192。
 
-- GTK 4 会话保留 `Adwaita` 主题名。[用户级主题映射](data/themes/Adwaita) 将普通 GTK 4 应用所用的 `Adwaita/gtk-4.0` 指向 `ZorinBlue-Light/gtk-4.0`。libadwaita 应用在初始化时改用 `Adwaita-empty`，由自己的样式管理器载入外观，继续跟随原有配色和浅色／深色偏好。映射只包含 `gtk-4.0`，普通 GTK 4 应用可直接继承，音量控制也走标准应用入口。[libadwaita 样式实现](https://github.com/GNOME/libadwaita/blob/1.10.0/src/adw-style-manager.c#L411-L436)。
+- 普通 GTK 4 应用使用 ZorinBlue-Light。现有会话主题名为 `Adwaita` 时，[用户级主题映射](data/themes/Adwaita) 也会将 `Adwaita/gtk-4.0` 指向 `ZorinBlue-Light/gtk-4.0`。libadwaita 应用在初始化时改用 `Adwaita-empty`，由自己的样式管理器载入外观，继续跟随原有配色和浅色／深色偏好。[libadwaita 样式实现](https://github.com/GNOME/libadwaita/blob/1.10.0/src/adw-style-manager.c#L411-L436)。
 
 ### GTK 与 Qt 界面字体和应用入口
 
@@ -163,7 +163,7 @@ WPS Office、Writer、Spreadsheets、Presentation 和 PDF 的[桌面入口](data
 3. 使用下面的命令构建需要的插件。确认 Hyprland 插件的头文件和运行中的版本、ABI 一致。Dux 托盘服务和 WowType 用户服务的启动命令使用默认的 `~/.local/share`。手动安装到自定义 `XDG_DATA_HOME` 时，同步调整服务和 QML 中的启动路径。
 4. 按照 [WowType 安装说明](https://github.com/Gloridust/WowType) 准备匹配的 Fcitx5 和 WowType。在原机布局里，完整用户运行时放在 `~/.local/share/wowtype-runtime/usr/`，包含 Fcitx5、WowType 插件和词库。照这个布局恢复时启用仓库里的用户服务。使用发行版打包的 WowType 时，按发行版方式启动 Fcitx5 并保留输入法 profile 和主题配置。同一会话只启动一套 Fcitx5。
 5. 将仓库的两个 `fcitx5-theme/wechat-*` 目录放到 `${XDG_DATA_HOME:-$HOME/.local/share}/fcitx5/themes/`。使用 `xdg-mime default dev.duxlabs.files.desktop inode/directory` 恢复文件管理器关联。
-6. 登录配置是系统级别的。确认 `dms-greeter`、Hyprland、Quickshell 和 `greeter` 用户已存在，备份当前 `/etc/greetd/config.toml`，再将仓库中的 `[default_session]` 合入。启用 greetd 后，新设置在下次进入登录界面时生效。
+6. 登录配置是系统级别的。确认 `dms-greeter`、Hyprland、Quickshell 和 `greeter` 用户已存在。用软件包提供的 `sudo systemd-tmpfiles --create /usr/lib/tmpfiles.d/dms-greeter.conf` 创建缓存，确认 `/var/cache/dms-greeter` 归 `greeter` 所有且可写。备份当前 `/etc/greetd/config.toml`，再将仓库中的 `[default_session]` 合入。启用 greetd 后，新设置在下次进入登录界面时生效。若还要移除 KDE 软件，先用 `pacman -R --print` 核对当前机器的依赖和删除清单，并备份当前 greetd 配置和会话文件。
 
 ### 恢复 Dock 图标和 Firefox 外观
 
@@ -185,7 +185,7 @@ user_pref("widget.gtk.libadwaita-colors.enabled", false);
 
 ### 恢复 GTK 4 主题映射
 
-安装包含 `ZorinBlue-Light/gtk-4.0` 的 Zorin 主题，CachyOS 上的软件包名为 `zorin-desktop-themes`。保留 [`config/gtk-4.0/settings.ini`](config/gtk-4.0/settings.ini) 中的 `Adwaita`，并确认 `gsettings get org.gnome.desktop.interface gtk-theme` 返回 `Adwaita`。其他会话主题名会查找对应的主题目录。已有 GTK 4 全局 `GTK_THEME` 或 `gtk.css` 覆盖时，先核对它与此配置的优先级。
+安装包含 `ZorinBlue-Light/gtk-4.0` 的 Zorin 主题，CachyOS 上的软件包名为 `zorin-desktop-themes`。[`config/gtk-4.0/settings.ini`](config/gtk-4.0/settings.ini) 使用 `ZorinBlue-Light`。会话提供 GSettings 主题名时，可用 `gsettings set org.gnome.desktop.interface gtk-theme ZorinBlue-Light` 设为本机使用的值。避免全局设置 `GTK_THEME`，让 libadwaita 管理自己的外观。希望沿用会话主题名 `Adwaita` 时，可使用下方的 GTK 4 主题映射。
 
 从 `hyprland` 目录执行以下命令。现有目标保留原样，首次安装使用仓库里的符号链接。
 
