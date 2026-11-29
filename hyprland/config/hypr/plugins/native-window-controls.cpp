@@ -52,7 +52,7 @@ CHyprSignalListener fullscreenChanged;
 CFunctionHook* geometryUVHook = nullptr;
 CFunctionHook* geometryHitHook = nullptr;
 CFunctionHook* floatingBoundsHook = nullptr;
-CFunctionHook* flClashSurfaceHook = nullptr;
+CFunctionHook* surfaceBoxHook = nullptr;
 CFunctionHook* x11ClientMessageHook = nullptr;
 CHyprSignalListener wpsMouseButton;
 CHyprSignalListener wpsMouseMove;
@@ -87,7 +87,6 @@ CBox fitFloatingBox(Layout::Floating::CDefaultFloatingAlgorithm* algorithm, cons
 
 bool hasInsetGeometry(const PHLWINDOW& window, const SP<CWLSurfaceResource>& surface, const CBox& box) {
     return surface && window && !window->backend().isX11() &&
-        !window->m_ruleApplicator->m_tagKeeper.isTagged(appPopupTag, true) &&
         box.x >= 0 && box.y >= 0 && (box.x > 0 || box.y > 0) &&
         box.w > 0 && box.h > 0 &&
         box.x + box.w <= surface->m_current.size.x &&
@@ -97,17 +96,32 @@ bool hasInsetGeometry(const PHLWINDOW& window, const SP<CWLSurfaceResource>& sur
 
 using SurfaceTexBox = CBox (*)(CSurfacePassElement*);
 
-CBox flClashSurfaceBox(CSurfacePassElement* element) {
-    const auto original = reinterpret_cast<SurfaceTexBox>(flClashSurfaceHook->m_original);
+CBox surfaceBox(CSurfacePassElement* element) {
+    const auto original = reinterpret_cast<SurfaceTexBox>(surfaceBoxHook->m_original);
     auto& data = element->m_data;
     const auto& window = data.pWindow;
-    if (!window || data.mainSurface || data.popup || window->metadata().initialAppID() != "com.follow.clash")
+    if (!window || data.popup)
         return original(element);
 
     const auto geometry = window->backend().geometry().box;
-    if (data.localPos == geometry.pos() && hasInsetGeometry(window, window->backend().surface(), geometry)) {
+    const auto surface = window->backend().surface();
+    if (!hasInsetGeometry(window, surface, geometry))
+        return original(element);
+
+    if (window->m_ruleApplicator->m_tagKeeper.isTagged(appPopupTag, true)) {
+        if (data.squishOversized) {
+            // Align the full surface (including the client's shadow) to the window geometry.
+            const auto scale = Vector2D{data.w, data.h} / geometry.size();
+            data.localPos -= geometry.pos() * scale;
+            if (data.mainSurface) {
+                const auto size = surface->m_current.size * scale;
+                data.w = size.x;
+                data.h = size.y;
+            }
+            data.squishOversized = false;
+        }
+    } else if (!data.mainSurface && window->metadata().initialAppID() == "com.follow.clash" && data.localPos == geometry.pos()) {
         // Flutter puts the entire view in a child surface at the GTK decoration inset.
-        // Remove the inset before Hyprland computes and clips the texture box.
         data.localPos = {};
     }
     return original(element);
@@ -127,9 +141,12 @@ void croppedWindowUV(Render::IElementRenderer* renderer, Render::CRenderContext&
     }
 
     // First obtain the texture coordinates of the whole Wayland surface.
-    // Then select its window geometry, excluding the toolkit's outer shadow.
     const auto size = surface->m_current.size;
     original(renderer, ctx, window, surface, monitor, main, (size * monitor->m_scale).round(), size, false);
+    if (window->m_ruleApplicator->m_tagKeeper.isTagged(appPopupTag, true))
+        return;
+
+    // For main windows, select the geometry and exclude the toolkit's outer shadow.
     auto& data = ctx.m_data;
     const auto start = data.primarySurfaceUVTopLeft == Vector2D{-1, -1} ?
         Vector2D{} : data.primarySurfaceUVTopLeft;
@@ -407,8 +424,8 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
     floatingBoundsHook = installHook(handle,
         "_ZN6Layout8Floating25CDefaultFloatingAlgorithm16fitBoxInWorkAreaERKN9Hyprutils4Math4CBoxENS2_6Memory14CSharedPointerINS_7ITargetEEEb",
         reinterpret_cast<const void*>(fitFloatingBox));
-    flClashSurfaceHook = installHook(handle,
-        "_ZN19CSurfacePassElement9getTexBoxEv", reinterpret_cast<const void*>(flClashSurfaceBox));
+    surfaceBoxHook = installHook(handle,
+        "_ZN19CSurfacePassElement9getTexBoxEv", reinterpret_cast<const void*>(surfaceBox));
     x11ClientMessageHook = installHook(handle,
         "_ZN4CXWM19handleClientMessageEP26xcb_client_message_event_t", reinterpret_cast<const void*>(handleX11ClientMessage));
     wpsMouseButton = Event::bus()->m_events.input.mouse.button.listen(trackWpsTitlebarButton);
@@ -423,7 +440,7 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
     for (const auto& window : Desktop::windowState()->windows())
         trackWindow(window);
 
-    return {"native-window-controls", "Native window controls and geometry.", "Local configuration", "1.8"};
+    return {"native-window-controls", "Native window controls and geometry.", "Local configuration", "1.9"};
 }
 
 APICALL EXPORT void PLUGIN_EXIT() {
@@ -435,7 +452,7 @@ APICALL EXPORT void PLUGIN_EXIT() {
     wpsTitlebarPress.reset();
     wpsDragWindow.reset();
     x11ClientMessageHook->unhook();
-    flClashSurfaceHook->unhook();
+    surfaceBoxHook->unhook();
     floatingBoundsHook->unhook();
     geometryHitHook->unhook();
     geometryUVHook->unhook();
