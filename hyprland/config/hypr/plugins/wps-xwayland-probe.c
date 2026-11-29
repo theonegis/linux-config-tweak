@@ -1,0 +1,184 @@
+/* A disposable X11 window and a virtual pointer for the nested Hyprland check. */
+#define _POSIX_C_SOURCE 200809L
+#include <linux/input-event-codes.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <time.h>
+#include <wayland-client.h>
+#include <xcb/xcb.h>
+
+/* Version 1 of wlr-virtual-pointer-unstable-v1. Only these requests are used. */
+static const struct wl_message pointer_requests[] = {
+    [1] = {"motion_absolute", "uuuuu", NULL},
+    [2] = {"button", "uuu", NULL},
+    [4] = {"frame", "", NULL},
+};
+static const struct wl_interface pointer_interface = {
+    "zwlr_virtual_pointer_v1", 1, 5, pointer_requests, 0, NULL,
+};
+static const struct wl_interface *manager_arguments[] = {&wl_seat_interface, &pointer_interface};
+static const struct wl_message manager_requests[] = {
+    {"create_virtual_pointer", "?on", manager_arguments},
+};
+static const struct wl_interface manager_interface = {
+    "zwlr_virtual_pointer_manager_v1", 1, 1, manager_requests, 0, NULL,
+};
+
+static void global_added(void *data, struct wl_registry *registry, uint32_t name,
+                         const char *interface, uint32_t version)
+{
+    (void)version;
+    if (strcmp(interface, manager_interface.name) == 0)
+        *(struct wl_proxy **)data = wl_registry_bind(registry, name, &manager_interface, 1);
+}
+
+static void global_removed(void *data, struct wl_registry *registry, uint32_t name)
+{
+    (void)data;
+    (void)registry;
+    (void)name;
+}
+
+static uint32_t now_ms(void)
+{
+    struct timespec time;
+    clock_gettime(CLOCK_MONOTONIC, &time);
+    return (uint32_t)((uint64_t)time.tv_sec * 1000 + time.tv_nsec / 1000000);
+}
+
+static int pointer_input(unsigned int width, unsigned int height)
+{
+    struct wl_display *display = wl_display_connect(NULL);
+    if (!display) {
+        fputs("Cannot connect the probe pointer to Wayland.\n", stderr);
+        return 1;
+    }
+    const struct wl_registry_listener listener = {global_added, global_removed};
+    struct wl_registry *registry = wl_display_get_registry(display);
+    struct wl_proxy *manager = NULL;
+    wl_registry_add_listener(registry, &listener, &manager);
+    if (wl_display_roundtrip(display) < 0 || !manager) {
+        fputs("Nested compositor has no virtual pointer protocol.\n", stderr);
+        wl_display_disconnect(display);
+        return 1;
+    }
+    struct wl_proxy *pointer = wl_proxy_marshal_flags(manager, 0, &pointer_interface, 1, 0, NULL, NULL);
+    char line[80];
+    unsigned int x, y, button;
+    int status = 0;
+    while (fgets(line, sizeof(line), stdin)) {
+        if (sscanf(line, "move %u %u", &x, &y) == 2 && x < width && y < height)
+            wl_proxy_marshal(pointer, 1, now_ms(), x, y, width, height);
+        else if (sscanf(line, "button %u", &button) == 1 && button <= 1)
+            wl_proxy_marshal(pointer, 2, now_ms(), BTN_LEFT, button);
+        else {
+            status = 2;
+            break;
+        }
+        wl_proxy_marshal(pointer, 4);
+        if (wl_display_roundtrip(display) < 0) {
+            status = 1;
+            break;
+        }
+        puts("ok");
+        fflush(stdout);
+    }
+    wl_display_disconnect(display);
+    return status;
+}
+
+static void paint(xcb_connection_t *connection, xcb_window_t window, xcb_gcontext_t gc,
+                  uint16_t width, uint16_t height)
+{
+    const uint32_t frame_color = 0xff00ff, body_color = 0x40c8f0;
+    const xcb_rectangle_t frame = {0, 0, width, height};
+    xcb_change_gc(connection, gc, XCB_GC_FOREGROUND, &frame_color);
+    xcb_poly_fill_rectangle(connection, window, gc, 1, &frame);
+    if (width > 20 && height > 20) {
+        const xcb_rectangle_t body = {10, 10, width - 20, height - 20};
+        xcb_change_gc(connection, gc, XCB_GC_FOREGROUND, &body_color);
+        xcb_poly_fill_rectangle(connection, window, gc, 1, &body);
+    }
+    xcb_flush(connection);
+}
+
+static int x11_window(int request_on_press)
+{
+    int screen_number;
+    xcb_connection_t *connection = xcb_connect(NULL, &screen_number);
+    if (xcb_connection_has_error(connection)) {
+        fputs("Cannot open the nested XWayland display.\n", stderr);
+        xcb_disconnect(connection);
+        return 1;
+    }
+    xcb_screen_iterator_t screens = xcb_setup_roots_iterator(xcb_get_setup(connection));
+    for (int i = 0; i < screen_number; i++)
+        xcb_screen_next(&screens);
+    const xcb_screen_t *screen = screens.data;
+    const xcb_window_t window = xcb_generate_id(connection);
+    const xcb_gcontext_t gc = xcb_generate_id(connection);
+    uint16_t width = 580, height = 360;
+    const uint32_t attrs[] = {0xff00ff, XCB_EVENT_MASK_EXPOSURE | XCB_EVENT_MASK_STRUCTURE_NOTIFY |
+        XCB_EVENT_MASK_BUTTON_PRESS};
+    xcb_create_window(connection, XCB_COPY_FROM_PARENT, window, screen->root, 0, 0, width, height,
+                      0, XCB_WINDOW_CLASS_INPUT_OUTPUT, screen->root_visual,
+                      XCB_CW_BACK_PIXEL | XCB_CW_EVENT_MASK, attrs);
+    const char class_name[] = "wpsoffice\0wpsoffice";
+    const char title[] = "nwc-wps-probe";
+    xcb_change_property(connection, XCB_PROP_MODE_REPLACE, window, XCB_ATOM_WM_CLASS, XCB_ATOM_STRING,
+                        8, sizeof(class_name), class_name);
+    xcb_change_property(connection, XCB_PROP_MODE_REPLACE, window, XCB_ATOM_WM_NAME, XCB_ATOM_STRING,
+                        8, strlen(title), title);
+    xcb_create_gc(connection, gc, window, 0, NULL);
+    const char move_name[] = "_NET_WM_MOVERESIZE";
+    xcb_intern_atom_reply_t *reply = xcb_intern_atom_reply(connection,
+        xcb_intern_atom(connection, 0, strlen(move_name), move_name), NULL);
+    if (!reply) {
+        xcb_disconnect(connection);
+        return 1;
+    }
+    const xcb_atom_t move_atom = reply->atom;
+    free(reply);
+    xcb_map_window(connection, window);
+    xcb_flush(connection);
+
+    xcb_generic_event_t *event;
+    while ((event = xcb_wait_for_event(connection))) {
+        const uint8_t type = event->response_type & 0x7f;
+        if (type == XCB_CONFIGURE_NOTIFY) {
+            const xcb_configure_notify_event_t *size = (const void *)event;
+            width = size->width;
+            height = size->height;
+        }
+        if (type == XCB_EXPOSE || type == XCB_CONFIGURE_NOTIFY)
+            paint(connection, window, gc, width, height);
+        if (type == XCB_BUTTON_PRESS && request_on_press) {
+            const xcb_button_press_event_t *button = (const void *)event;
+            const xcb_client_message_event_t move = {
+                .response_type = XCB_CLIENT_MESSAGE, .format = 32, .window = window, .type = move_atom,
+                .data.data32 = {(uint32_t)button->root_x, (uint32_t)button->root_y, 8, 1, 1},
+            };
+            xcb_send_event(connection, 0, screen->root,
+                           XCB_EVENT_MASK_SUBSTRUCTURE_REDIRECT | XCB_EVENT_MASK_SUBSTRUCTURE_NOTIFY,
+                           (const char *)&move);
+            xcb_flush(connection);
+            puts("sent _NET_WM_MOVERESIZE");
+            fflush(stdout);
+        }
+        free(event);
+    }
+    xcb_disconnect(connection);
+    return 1;
+}
+
+int main(int argc, char **argv)
+{
+    if (argc == 3 && strcmp(argv[1], "window") == 0)
+        return x11_window(strcmp(argv[2], "request") == 0);
+    if (argc == 4 && strcmp(argv[1], "pointer") == 0)
+        return pointer_input((unsigned int)strtoul(argv[2], NULL, 10),
+                             (unsigned int)strtoul(argv[3], NULL, 10));
+    return 2;
+}

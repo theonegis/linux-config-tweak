@@ -245,9 +245,14 @@ hyprctl reload
 
 ### 原生窗口插件升级检查
 
-每次登录 Hyprland 时，Lua 会启动检查脚本。脚本比对当前会话和磁盘上 Hyprland 的版本、ABI 和可执行文件。系统更新后仍在运行旧会话时，重新登录即可在新会话检查。首次使用，或合成器构建、插件源码及检查脚本变化时，脚本会用匹配的开发头文件重新编译，并在隔离的嵌套 Hyprland 中加载候选插件。GTK 4 测试会检查主窗口和浮动对话框的分类、圆角规则，以及客户端实际收到的平铺边状态。
+每次登录 Hyprland 时，Lua 会启动检查脚本。脚本比对当前会话和磁盘上 Hyprland 的版本、ABI 和可执行文件。系统更新后仍在运行旧会话时，重新登录即可在新会话检查。首次使用，或合成器构建、插件源码、窗口规则和测试代码变化时，脚本会用匹配的开发头文件重新编译，并在隔离的嵌套 Hyprland 中加载候选插件。
 
-编译和测试都成功后才登记并加载构建产物。相同构建下次登录可复用通过验证的二进制，脚本会校验其摘要。失败时本次启动跳过插件加载，可查看 `${XDG_STATE_HOME:-$HOME/.local/state}/native-window-controls/last-check.log`。依赖包括 Python 3.11 以上、提供 GTK 4 绑定的 PyGObject、`dbus-run-session`、`g++`、`pkg-config` 和匹配 Hyprland 版本的开发头文件。
+- **Wayland。** GTK 4 测试检查主窗口和浮动对话框的分类、圆角规则，以及客户端实际收到的平铺边状态。
+- **WPS 和 XWayland。** 使用 [XWayland 测试窗口](config/hypr/plugins/wps-xwayland-probe.c) 复现 WPS 的 `wpsoffice` 窗口类别、10 像素自绘边框和发出或省略 `_NET_WM_MOVERESIZE` 的行为。检查器截取四边像素，确认焦点描边与窗体贴合。虚拟鼠标再验证达到拖动阈值后恢复原尺寸、保持标题栏抓取位置、跟随移动和在松开后停止。测试窗口无需安装 WPS。
+
+编译以及 Wayland 和 XWayland 测试全部通过后才登记并加载构建产物。相同构建下次登录可复用通过验证的二进制，脚本会校验其摘要。失败时本次启动跳过插件加载，可查看 `${XDG_STATE_HOME:-$HOME/.local/state}/native-window-controls/last-check.log`。
+
+依赖包括 Python 3.11 以上、提供 GTK 4 绑定的 PyGObject、`dbus-run-session`、`g++`、`cc`、`pkg-config`、匹配 Hyprland 版本的开发头文件，以及 Xwayland、`grim`、XCB 和 Wayland 客户端开发文件。
 
 在 Hyprland 会话中手动重新编译并检查，保留当前会话中的插件状态。
 
@@ -255,7 +260,7 @@ hyprctl reload
 python3 "${XDG_CONFIG_HOME:-$HOME/.config}/hypr/plugins/check-native-window-controls.py" --check-only --force
 ```
 
-省略 `--check-only` 时，脚本会在当前会话尚未加载此插件的情况下加载通过验证的构建。测试覆盖原生 Wayland 窗口的基本行为。升级后如果使用 WPS 等 XWayland 应用，仍应按下文复测边框和拖动。
+省略 `--check-only` 时，脚本会在当前会话尚未加载此插件的情况下加载通过验证的构建。实际 WPS 更新可能改变标题栏布局或自绘边框宽度，遇到这类变化可按下文用临时文档复测。
 
 ### 构建本地模块
 

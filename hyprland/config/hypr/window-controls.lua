@@ -33,5 +33,5 @@ end
 local config_home = os.getenv("XDG_CONFIG_HOME") or (os.getenv("HOME") .. "/.config")
 local checker = "'" .. (config_home .. "/hypr/plugins/check-native-window-controls.py"):gsub("'", "'\\''") .. "'"
 hl.on("hyprland.start", function()
-	hl.exec_cmd("python3 " .. checker)
+	hl.exec_cmd("test ! -f " .. checker .. " || python3 " .. checker)
 end)

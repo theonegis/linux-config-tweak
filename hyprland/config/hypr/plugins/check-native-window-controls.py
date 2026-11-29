@@ -10,6 +10,7 @@ import logging
 import os
 from pathlib import Path
 import re
+import select
 import shlex
 import shutil
 import signal
@@ -21,19 +22,22 @@ import time
 NAME = "native-window-controls"
 SCRIPT = Path(__file__).resolve()
 SOURCE = SCRIPT.with_name(f"{NAME}.cpp")
+WPS_PROBE = SCRIPT.with_name("wps-xwayland-probe.c")
+RULES = SCRIPT.parent.parent / "window-controls.lua"
 LOG = logging.getLogger(NAME)
 
 NESTED_CONFIG = """
 hl.monitor({ output = "", mode = "preferred", position = "auto", scale = 1 })
 hl.config({
     animations = { enabled = false },
-    xwayland = { enabled = false },
-    general = { border_size = 2 },
-    decoration = { rounding = 12 },
+    xwayland = { enabled = true, force_zero_scaling = true },
+    cursor = { no_warps = true },
+    general = { border_size = 2, col = { active_border = "rgb(00ed32)" } },
+    decoration = { rounding = 12, shadow = { enabled = true, range = 18 } },
     misc = { disable_hyprland_logo = true, disable_splash_rendering = true },
 })
 hl.window_rule({ match = { class = ".*" }, float = true })
-hl.window_rule({ match = { tag = "app-popup" }, rounding = 0, border_size = 0, decorate = false })
+dofile(os.getenv("XDG_CONFIG_HOME") .. "/hypr/window-controls.lua")
 """
 
 # GTK reports the Wayland tiled-edge state it actually received in configure.
@@ -111,9 +115,10 @@ def session_build(hyprland):
 
 
 @contextlib.contextmanager
-def subprocess_group(command, env, output):
-    process = subprocess.Popen(command, env=env, stdout=output, stderr=subprocess.STDOUT,
-                               start_new_session=True)
+def subprocess_group(command, env, output, interactive=False):
+    process = subprocess.Popen(command, env=env, stdout=subprocess.PIPE if interactive else output,
+                               stdin=subprocess.PIPE if interactive else None,
+                               stderr=output, text=interactive, start_new_session=True)
     try:
         yield process
     finally:
@@ -124,6 +129,9 @@ def subprocess_group(command, env, output):
         except subprocess.TimeoutExpired:
             os.killpg(process.pid, signal.SIGKILL)
             process.wait()
+        if interactive:
+            process.stdin.close()
+            process.stdout.close()
 
 
 def wait_for(predicate, child, phase):
@@ -147,7 +155,129 @@ def load_plugin(artifact, env=None):
         raise ValueError(f"插件加载失败\n{response}")
 
 
-def smoke_test(hyprland, socket, artifact):
+def wps_frame_pixels(env, window):
+    x, y = window["at"]
+    width, height = window["size"]
+    strips = (
+        (f"{x-4},{y+height//2} 24x1", 24, 1, False),
+        (f"{x+width-20},{y+height//2} 24x1", 24, 1, True),
+        (f"{x+width//2},{y-4} 1x24", 1, 24, False),
+        (f"{x+width//2},{y+height-20} 1x24", 1, 24, True),
+    )
+    for region, w, h, reverse in strips:
+        result = subprocess.run(("grim", "-s", "1", "-t", "ppm", "-g", region, "-"),
+                                env=env, capture_output=True, check=True, timeout=5)
+        header = f"P6\n{w} {h}\n255\n".encode()
+        if not result.stdout.startswith(header) or len(result.stdout) != len(header) + 24 * 3:
+            raise ValueError("WPS 边框验证收到意外的截图尺寸")
+        samples = result.stdout[len(header):]
+        pixels = [samples[i:i+3] for i in range(0, len(samples), 3)]
+        if reverse:
+            pixels.reverse()
+        ring = [i for i, (red, green, blue) in enumerate(pixels) if red < 40 and green > 190 and blue < 90]
+        # Ten source pixels are removed and the border is drawn just outside the new edge.
+        # The strip must contain background, focus ring and window body in that order.
+        if not ring or not 10 <= ring[0] <= 14 or not 12 <= ring[-1] <= 15:
+            return False
+        if len(ring) != ring[-1] - ring[0] + 1:
+            return False
+        if any(pixel != pixels[0] for pixel in pixels[:ring[0]]):
+            return False
+        if any(pixel != bytes((64, 200, 240)) for pixel in pixels[ring[-1]+1:]):
+            return False
+    return True
+
+
+def pointer_command(process, command):
+    process.stdin.write(command + "\n")
+    process.stdin.flush()
+    if not select.select([process.stdout], [], [], 3)[0] or process.stdout.readline() != "ok\n":
+        raise ValueError(f"WPS 虚拟鼠标验证失败（{command}）")
+
+
+def verify_wps_drag(env, process, window, current_window, fixture, request_log):
+    address = window["address"]
+    response = run("hyprctl", "eval",
+                   f'hl.dispatch(hl.dsp.window.fullscreen({{window="address:{address}", mode="maximized", action="set"}}))',
+                   env=env)
+    if response != "ok":
+        raise ValueError("WPS 最大化验证失败")
+
+    def maximized_window():
+        current = current_window()
+        return current if current and current["fullscreen"] == 1 else None
+
+    maximized = wait_for(maximized_window, fixture, "WPS 最大化")
+    x, y = maximized["at"]
+    width = maximized["size"][0]
+    title_x, title_y = x + width * 3 // 5, y + 24
+    pointer_command(process, f"move {title_x} {title_y}")
+    pointer_command(process, "button 1")
+    if request_log:
+        wait_for(lambda: "sent _NET_WM_MOVERESIZE" in request_log.read_text(errors="replace"),
+                 fixture, "WPS 标题栏按下时的 X11 移动请求")
+    pointer_command(process, f"move {title_x+3} {title_y+2}")
+    if not maximized_window():
+        raise ValueError("WPS 标题栏未达到拖动阈值就还原了")
+
+    pointer_command(process, f"move {title_x-50} {title_y+80}")
+
+    def restored_window():
+        current = current_window()
+        if current and current["fullscreen"] == 0 and current["floating"] and current["size"] == window["size"]:
+            return current
+        return None
+
+    restored = wait_for(restored_window, fixture, "WPS 拖动还原")
+    expected_grab_x = (title_x - x) / width * restored["size"][0]
+    if (abs(title_x - 50 - restored["at"][0] - expected_grab_x) > 4
+            or not 15 <= title_y + 80 - restored["at"][1] <= 35):
+        raise ValueError("WPS 还原后标题栏未保持在鼠标抓取位置")
+
+    dx, dy = -37, 42
+    pointer_command(process, f"move {title_x-50+dx} {title_y+80+dy}")
+
+    def followed():
+        current = restored_window()
+        if current and all(abs(b-a-delta) <= 2 for a, b, delta in zip(restored["at"], current["at"], (dx, dy))):
+            return current
+        return None
+
+    moved = wait_for(followed, fixture, "WPS 还原后跟随鼠标")
+    pointer_command(process, "button 0")
+    pointer_command(process, f"move {title_x-130} {title_y+175}")
+    current = restored_window()
+    if not current or current["at"] != moved["at"]:
+        raise ValueError("WPS 松开左键后窗口仍在跟随鼠标")
+
+
+def verify_xwayland(env, nested, monitor, probe, output):
+    def display_name():
+        display = run("hyprctl", "repl", 'return os.getenv("DISPLAY")', env=env)
+        return display if re.fullmatch(r":[0-9]+", display) else None
+
+    if monitor["x"] or monitor["y"] or monitor["scale"] != 1 or monitor["width"] < 800 or monitor["height"] < 480:
+        raise ValueError("WPS 验证无法使用当前嵌套输出尺寸")
+    env = dict(env, DISPLAY=wait_for(display_name, nested, "XWayland 显示"))
+    for mode in ("no-request", "request"):
+        with subprocess_group([probe, "window", mode], env, output) as fixture:
+            def current_window():
+                return next((c for c in query("clients", env)
+                             if c.get("pid") == fixture.pid and c["title"] == "nwc-wps-probe" and c.get("mapped")), None)
+
+            window = wait_for(current_window, fixture, "WPS XWayland 窗口")
+            if not window["xwayland"] or not window["floating"] or "app-popup" in window["tags"]:
+                raise ValueError("WPS 测试窗口未按 XWayland 浮动主窗口处理")
+            if mode == "no-request":
+                wait_for(lambda: wps_frame_pixels(env, window), fixture, "WPS 边框裁剪和焦点描边")
+            with subprocess_group([probe, "pointer", str(monitor["width"]), str(monitor["height"])],
+                                  env, output, interactive=True) as pointer:
+                request_log = Path(output.name) if mode == "request" else None
+                verify_wps_drag(env, pointer, window, current_window, fixture, request_log)
+    LOG.info("WPS XWayland 边框与最大化拖动验证通过")
+
+
+def smoke_test(hyprland, socket, artifact, probe, rules):
     # Keep the private Unix socket path within Linux's sockaddr_un limit.
     with tempfile.TemporaryDirectory(prefix="nwc-", dir="/tmp") as temporary:
         root = Path(temporary)
@@ -155,7 +285,7 @@ def smoke_test(hyprland, socket, artifact):
         config.write_text(NESTED_CONFIG)
         env = os.environ.copy()
         for key in ("HYPRLAND_INSTANCE_SIGNATURE", "DISPLAY", "WAYLAND_SOCKET", "GTK_THEME",
-                    "DBUS_SESSION_BUS_ADDRESS", "GDK_SCALE"):
+                    "DBUS_SESSION_BUS_ADDRESS", "GDK_SCALE", "XAUTHORITY"):
             env.pop(key, None)
         env.update(XDG_RUNTIME_DIR=temporary, WAYLAND_DISPLAY=str(socket),
                    HYPRLAND_NO_SD_VARS="1", HYPRLAND_NO_SD_NOTIFY="1",
@@ -166,6 +296,9 @@ def smoke_test(hyprland, socket, artifact):
             directory = root / kind.lower()
             directory.mkdir()
             env[f"XDG_{kind}_HOME"] = str(directory)
+        rules_path = root / "config/hypr/window-controls.lua"
+        rules_path.parent.mkdir()
+        rules_path.write_bytes(rules)
 
         def ready():
             try:
@@ -185,11 +318,13 @@ def smoke_test(hyprland, socket, artifact):
                     env.update(HYPRLAND_INSTANCE_SIGNATURE=instance["instance"],
                                WAYLAND_DISPLAY=instance["wl_socket"])
                     monitors = query("monitors", env)
-                    if not monitors or any(not monitor["name"].startswith("WAYLAND-") for monitor in monitors):
+                    if len(monitors) != 1 or not monitors[0]["name"].startswith("WAYLAND-"):
                         raise ValueError("嵌套 Hyprland 没有进入 Wayland 后端")
                     if run("hyprctl", "configerrors", env=env):
                         raise ValueError("嵌套 Hyprland 配置有误")
                     load_plugin(artifact, env)
+                    if run("hyprctl", "reload", "config-only", env=env) != "ok" or run("hyprctl", "configerrors", env=env):
+                        raise ValueError("嵌套 Hyprland 加载插件后的窗口规则有误")
                     with subprocess_group([sys.executable, "-c", FIXTURE, marker], env, output) as fixture:
                         def valid_dialog():
                             clients = {client["title"]: client for client in query("clients", env)
@@ -208,12 +343,13 @@ def smoke_test(hyprland, socket, artifact):
                             return True
 
                         wait_for(valid_dialog, fixture, "GTK 普通窗口与浮动弹窗")
-                        if nested.poll() is not None:
-                            raise ValueError("嵌套 Hyprland 在测试期间退出")
+                    LOG.info("GTK 普通窗口与浮动弹窗验证通过")
+                    verify_xwayland(env, nested, monitors[0], probe, output)
+                    if nested.poll() is not None:
+                        raise ValueError("嵌套 Hyprland 在测试期间退出")
             except (OSError, ValueError, subprocess.SubprocessError):
                 LOG.error("嵌套会话日志（末尾）\n%s", "\n".join(log.read_text(errors="replace").splitlines()[-14:]))
                 raise
-    LOG.info("GTK 普通窗口与浮动弹窗验证通过")
 
 
 def digest(path):
@@ -223,9 +359,11 @@ def digest(path):
 
 def verified_artifact(hyprland, build, socket, cache, force):
     source = SOURCE.read_bytes()
+    probe_source = WPS_PROBE.read_bytes()
+    rules = RULES.read_bytes()
     key = hashlib.sha256()
     for payload in (json.dumps(build, sort_keys=True).encode(), digest(hyprland).encode(),
-                    SCRIPT.read_bytes(), source):
+                    SCRIPT.read_bytes(), source, probe_source, rules):
         key.update(hashlib.sha256(payload).digest())
     directory = cache / key.hexdigest()
     directory.mkdir(mode=0o700, exist_ok=True)
@@ -247,7 +385,12 @@ def verified_artifact(hyprland, build, socket, cache, force):
         candidate = temporary / artifact.name
         snapshot.write_bytes(source)
         run("g++", "-std=c++23", "-O2", "-fPIC", "-shared", *flags, snapshot, "-o", candidate, timeout=90)
-        smoke_test(hyprland, socket, candidate)
+        probe_snapshot = temporary / WPS_PROBE.name
+        probe_snapshot.write_bytes(probe_source)
+        probe = temporary / "wps-xwayland-probe"
+        probe_flags = shlex.split(run("pkg-config", "--cflags", "--libs", "xcb", "wayland-client"))
+        run("cc", "-std=c11", "-O2", probe_snapshot, "-o", probe, *probe_flags, timeout=45)
+        smoke_test(hyprland, socket, candidate, probe, rules)
         os.replace(candidate, artifact)
         proof = temporary / marker.name
         proof.write_text(digest(artifact) + "\n")
