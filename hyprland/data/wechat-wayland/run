@@ -1,0 +1,17 @@
+#!/bin/sh
+
+export QT_QPA_PLATFORM=wayland
+export QT_IM_MODULE=text-input-unstable-v3
+
+# Opening the menu entry should bring back an existing window hidden in the tray.
+if [ "$#" -eq 0 ] && [ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ] && command -v dms >/dev/null && command -v jq >/dev/null; then
+    if clients=$(hyprctl -j clients 2>/dev/null) &&
+        printf '%s\n' "$clients" | jq -e 'all(.[]; .class != "wechat" or (.mapped | not))' >/dev/null; then
+        result=$(dms ipc call tray activate wechat 2>/dev/null) || result=''
+        case "$result" in
+            SUCCESS:*) exit 0 ;;
+        esac
+    fi
+fi
+
+exec /opt/wechat/wechat "$@"

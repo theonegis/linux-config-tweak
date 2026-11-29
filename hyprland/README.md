@@ -80,6 +80,12 @@ CachyOS 上的 `wemeet-bin` 3.26.10.401-5 自带 Qt Wayland 插件，但包里�
 
 [桌面入口](data/applications/wemeetapp.desktop) 沿用发行版的应用 ID 和 `wemeet://` 关联，应用菜单与会议链接共享同一启动器。
 
+### 微信中文输入、主窗口尺寸和 QQ 原生 Wayland
+
+- [微信启动器](data/wechat-wayland/run) 为微信设定 `QT_QPA_PLATFORM=wayland` 和 `QT_IM_MODULE=text-input-unstable-v3`。微信通过 Hyprland 提供的 Wayland 输入协议连接当前 Fcitx5 会话。[桌面入口](data/applications/wechat.desktop) 启动微信时会在 Hyprland 上检查是否已有窗口。微信缩到托盘时，无参数的菜单启动通过 Dux 唤醒已有主窗。带参数的调用继续交给微信。
+- 微信的扫码窗与登录后的主窗都使用 `wechat` 这个应用 ID。[`window-placement.lua`](config/hypr/window-placement.lua) 将原机客户端中尺寸为 280 × 380 逻辑像素的扫码窗记为辅助窗口，按窗口地址和稳定 ID 跟踪到关闭。扫码窗跳过位置与尺寸保存和恢复，登录后的主窗继续保存到本机的 `window-geometry.tsv`。
+- [QQ 启动参数](config/qq-flags.conf) 由 `linuxqq` 脚本读取。`--ozone-platform=wayland` 选择原生 Wayland，`--disable-features=Vulkan` 解决当前 QQ 的 Electron Wayland 后端与 Vulkan 的启动冲突。
+
 ## 在另一台机器恢复
 
 1. 先对照文件版本和本机现有配置。按需将 `config/`、`data/`、`state/` 里的选定文件放到 `${XDG_CONFIG_HOME:-$HOME/.config}`、`${XDG_DATA_HOME:-$HOME/.local/share}`、`${XDG_STATE_HOME:-$HOME/.local/state}` 的同名路径。已有 Dux 设置和固定项目时，可分别合并 `settings.json` 和 `session.json` 的键。Dux 可在修改主题和显示设置时重新生成部分 `hypr/dms/` 模块。
@@ -158,6 +164,21 @@ xdg-mime default wemeetapp.desktop x-scheme-handler/wemeet
 
 关闭腾讯会议后，从菜单重开。若旧的 `window-geometry.tsv` 已记住偏小的腾讯会议窗口，可先备份该文件，再删除 `wemeetapp` 对应的这一行并重新加载 Hyprland 配置，让应用重新报告正常尺寸。
 
+### 恢复微信与 QQ 启动配置
+
+安装提供 `/opt/wechat/wechat` 的微信客户端、Fcitx5，以及支持读取 `qq-flags.conf` 的 `linuxqq`。微信托盘恢复需要当前的 Hyprland、Dux Shell 和 `jq`。先合入 `config/hypr/window-placement.lua`，然后从 `hyprland` 目录运行下列命令。已有 QQ 参数时，将仓库里的两项合入现有文件。
+
+```bash
+config_home="${XDG_CONFIG_HOME:-$HOME/.config}"
+data_home="${XDG_DATA_HOME:-$HOME/.local/share}"
+install -Dm755 data/wechat-wayland/run "$data_home/wechat-wayland/run"
+install -Dm644 data/applications/wechat.desktop "$data_home/applications/wechat.desktop"
+install -Dm644 config/qq-flags.conf "$config_home/qq-flags.conf"
+hyprctl reload
+```
+
+完整退出仍在托盘运行的微信或 QQ 后，从应用菜单重开，以便进程读取新的启动参数。如果旧的 `window-geometry.tsv` 已为微信存下异常尺寸，可在微信退出后备份该文件，删除 `wechat` 对应的一行，再重载 Hyprland，重新调整并保存主窗尺寸。
+
 ### 构建本地插件
 
 下面的命令从本目录运行。Hyprland 插件使用 `pkg-config hyprland` 提供的头文件路径，TrayArtwork 使用 Qt 6 的 `moc` 与开发库。
@@ -215,6 +236,8 @@ install -Dm755 "$bin_dir/screenshot-hidpi" "$data_home/dms/screenshot-hidpi"
 - 打开 SCX Manager，聚焦主窗时检查裁剪、圆角和焦点描边。其带父窗口的子对话框仍按弹窗规则显示。
 - 在 Hylki 的欢迎弹窗确认右上角关闭按钮完整可见，点击后弹窗正常关闭。
 - 从菜单打开腾讯会议，用 `hyprctl clients -j` 确认 `wemeetapp` 的 `xwayland` 为 `false`，登录窗口大小与当前输出的缩放匹配。用 `xdg-mime query default x-scheme-handler/wemeet` 确认会议链接由同一桌面入口处理。
+- 在微信登录后的主窗中输入拼音并选择中文候选。调整主窗大小，关闭到托盘，再从应用菜单打开，核对窗口是否恢复到上次尺寸。
+- 从菜单打开 QQ，用 `hyprctl clients -j` 确认 `QQ` 窗口的 `xwayland` 为 `false`。
 - 按住 `Alt+Tab` 观察缩略图，分别用两种松键顺序完成切换。检查四指上滑只列出未最小化的窗口，四指下滑能到桌面。
 - 分别试三种截图和输入状态，检查候选皮肤、托盘字标及窗口缩略图的中英文字体。
 - 检查 Dock 的九点 Applications、Settings、Hylki、Warp 和垃圾桶。加入一个符合 Colloid 底板尺寸的白底图标，确认只出现一道细灰边。可用 `journalctl --user -u dms.service -b` 查看 Dux 更新后的覆盖结果。

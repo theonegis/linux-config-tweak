@@ -1,0 +1,11 @@
+[Desktop Entry]
+Name=WeChat
+Name[zh_CN]=微信
+Exec=sh -c "exec \\"\\${XDG_DATA_HOME:-\\$HOME/.local/share}/wechat-wayland/run\\" \\"\\$@\\"" wechat-wayland %U
+StartupNotify=true
+Terminal=false
+Icon=wechat
+Type=Application
+Categories=Utility;
+Comment=Wechat Desktop
+Comment[zh_CN]=微信桌面版

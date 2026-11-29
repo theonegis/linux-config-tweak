@@ -2,6 +2,7 @@ local config_home = os.getenv("XDG_CONFIG_HOME") or (os.getenv("HOME") .. "/.con
 local state_path = config_home .. "/hypr/window-geometry.tsv"
 local saved = {}
 local last_floating = {}
+local wechat_login_windows = {}
 local monitor_areas = {}
 
 hl.config({ misc = { float_force_onscreen = 2, new_float_force_onscreen = 2 } })
@@ -60,17 +61,24 @@ local function work_area(monitor)
 	}
 end
 
-local function is_app_popup(window)
+local function is_auxiliary_window(window)
 	for _, tag in ipairs(window.tags or {}) do
 		if tag == "app-popup" or tag == "app-popup*" then
 			return true
 		end
 	end
+	if window.initial_class == "wechat" then
+		-- WeChat opens a fixed 280×380 login window with the same app ID as its main window.
+		if window.size.x == 280 and window.size.y == 380 then
+			wechat_login_windows[window.address] = window.stable_id
+		end
+		return wechat_login_windows[window.address] == window.stable_id
+	end
 	return false
 end
 
 local function app_key(window)
-	if is_app_popup(window) then
+	if is_auxiliary_window(window) then
 		return
 	end
 	local app = window.initial_class
@@ -80,7 +88,7 @@ local function app_key(window)
 end
 
 local function floating_box(window)
-	if is_app_popup(window) or not window.floating or window.fullscreen ~= 0 or not window.monitor or
+	if is_auxiliary_window(window) or not window.floating or window.fullscreen ~= 0 or not window.monitor or
 		not window.workspace or window.workspace.special then
 		return
 	end
@@ -149,6 +157,7 @@ hl.on("window.close", function(window)
 	local address, app = window.address, app_key(window)
 	local box = floating_box(window) or last_floating[address]
 	last_floating[address] = nil
+	wechat_login_windows[address] = nil
 	if app and box then
 		saved[app] = box
 		write_state()
@@ -157,7 +166,7 @@ end)
 
 local function remember_open_windows()
 	for _, window in ipairs(hl.get_windows()) do
-		if is_app_popup(window) then
+		if is_auxiliary_window(window) then
 			last_floating[window.address] = nil
 		else
 			local box = floating_box(window)
