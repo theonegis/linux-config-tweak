@@ -34,7 +34,7 @@
 - [`window-placement.lua`](config/hypr/window-placement.lua) 仅记忆应用主浮窗的尺寸与显示器相对坐标，按 `initial_class` 存入本机 `window-geometry.tsv`。关闭主窗口或退出会话时保存，重开时恢复。打开窗口时等插件完成 `app-popup` 分类再恢复几何，对话框留用应用提供的尺寸和位置，关闭时也不会写入同一应用的主窗口记录。它保留旧存档格式的读取，并在显示器布局或顶栏、Dock 的保留区域变化时重新约束窗口边界。该状态文件由会话生成。
 - 同屏移动沿用上述可用区域，窗口移动到顶栏、Dock 或屏幕边缘时停止。跨屏键根据显示器的位置、缩放和旋转选择对应方向的最近输出。窗口跨屏从焦点窗口所在屏幕出发，鼠标单独跨屏从指针所在屏幕出发。目标方向没有可用屏幕时不移动。原来的方向式窗口移动还可用 `Mod+Shift+H/J/K/L`，按工作区移动窗口可用 `Mod+Ctrl+U/I`。
 - [原生窗口控件插件](config/hypr/plugins/native-window-controls.cpp) 针对 Hyprland 0.57.2 补齐原生 Wayland 最小化事件和 `xdg_toplevel` 最大化状态同步，让应用自己的按钮继续工作。插件还会为有内嵌几何的客户端同步表面的裁切和点击坐标，并在浮窗超过工作区时按边框占用尺寸约束浮窗。
-- 插件根据 Wayland 父窗口或模态标记，以及 XWayland 的弹窗关系和窗口类型识别独立弹窗。已识别的弹窗带有 `app-popup` 标签，保留应用提供的完整表面。Lua 规则关闭这些窗口的合成器圆角、边框、阴影和背景模糊。应用自身绘制的对话框内容与形状随原始表面显示。
+- 插件根据 Wayland 父窗口或模态标记，以及 XWayland 的弹窗关系和窗口类型识别独立弹窗。独立弹窗带有 `app-popup` 或 `app-popup-framed`，两者都跳过主窗几何记忆，也都关闭合成器阴影和背景模糊。`app-popup` 沿用应用提供的完整表面与外观。`app-popup-framed` 使用经验证的可见内容框和系统圆角、边框宽度及焦点配色。
 - Hylki 欢迎弹窗的 Wayland 表面比内容框四边各多 20 个逻辑像素。Hyprland 原先将表面限制在内容框内，截断了右上角关闭按钮。插件按 `xdg_surface` 声明的内容原点放置完整表面，保留应用绘制的边缘与阴影，并用同一个偏移校正点击位置。
 - SCX Manager 的 Wayland 主窗虽然声明为模态，但没有父窗口，因此继续应用主窗口的裁剪、圆角和焦点边框。它的子对话框仍按弹窗处理。
 - Synology Drive Client 的 XWayland 主窗声明为对话框，实际父窗口是未映射的 Qt 客户端管理窗口。插件按主窗的 `cloud-drive-ui` 类、初始标题及父窗口映射状态加例外，恢复主窗口的圆角、焦点边框和几何记忆。
@@ -51,6 +51,10 @@
 
 ### GTK 浮动对话框顶部看起来被裁掉
 
+插件 1.13 在 Wayland 独立浮动对话框提交表面时比较内容框、表面四边、输入区和不透明内容。只有四边输入区与 GTK 的对称调整尺寸区域一致，且不透明内容覆盖中部并与上下边吻合时，才用内容框做裁剪并启用 `app-popup-framed`。普通规则从 `general:border_size`、`general:col.active_border` 和 `decoration:rounding` 继承描边和圆角，不指定一组独立宽度。XWayland、Hylki、微信以及没有足够几何证据的对话框继续使用完整表面。
+
+隔离会话用 GTK 3 和 GTK 4 的标题栏、消息框、文件选择器及 libadwaita 测试窗口核对内容与按钮。还在 2 倍缩放下点击 GTK 3 和 GTK 4 的正文及关闭按钮，并采样四边，确认 1 个逻辑像素的松绿描边与窗体连续。Hylki 欢迎窗保留原样并通过关闭按钮验证。WPS 测到的是初次运行的许可窗，微信只启动到登录页，这两类应用的常用对话框仍待同样验证。
+
 **原因。** Hyprland 0.57.2 为 Wayland `xdg_toplevel` 初始化左、右、上、下四条平铺边，其中也包括堆叠布局里的独立浮动对话框。GTK 收到这些状态后，按四边贴合的窗口绘制，自行省去部分边缘装饰。消息框的上沿因此会显得被切平，带标题栏的对话框也会失去正常的顶部轮廓。即使合成器已经关闭弹窗圆角，GTK 仍会根据收到的平铺状态绘制。[Hyprland 0.57.2 的状态初始化源码](https://github.com/hyprwm/Hyprland/blob/v0.57.2/src/protocols/XDGShell.cpp#L164-L169)
 
 **修复策略。** 插件 1.12 识别原生 Wayland 对话框并加上 `app-popup` 标签。窗口处于浮动状态且未最大化或全屏时，插件清除发给客户端的四条平铺边，用原先的尺寸发送新的 `configure` 事件。弹窗类型或窗口状态变化时重新计算，窗口退出适用范围时恢复 Hyprland 的平铺边标记。Lua 规则关闭弹窗的合成器装饰、圆角、描边、阴影和模糊，顶部和边缘由 GTK 或 libadwaita 绘制。
@@ -66,7 +70,13 @@
 
 此前 GenOffice 的保存确认框还有一处 GTK 3 样式调整。该调整针对空标题栏的上角和底色，由 GTK 3 主题模块加载。[`data/gtk-3.0/modules/desktop-theme.c`](data/gtk-3.0/modules/desktop-theme.c)
 
-**验证。** 用 `hyprctl plugin list` 确认加载了 `native-window-controls` 1.12。打开 GTK 3 消息框、带标题栏的对话框、GTK 4 文件选择器或 libadwaita 对话框，检查顶部及按钮是否完整。可用 `hyprctl -j clients` 确认弹窗具有 `app-popup` 标签，再以地址查询 `hyprctl getprop 'address:<窗口地址>' rounding`，预期为 `0`。这些样例已在本机 2 倍缩放的堆叠会话中复测。
+**验证。** 用 `hyprctl plugin list` 确认加载了 `native-window-controls` 1.14。打开 GTK 3 消息框、带标题栏的对话框、GTK 4 文件选择器或 libadwaita 对话框，检查顶部及按钮是否完整。可用 `hyprctl -j clients` 查看标签，再以地址查询 `hyprctl getprop 'address:<窗口地址>' rounding`。`app-popup` 应为 `0`，`app-popup-framed` 应继承系统圆角。
+
+### Qt 5 与 Qt 6 原生 Wayland 对话框
+
+插件 1.14 为独立的 Qt Widgets 浮动对话框启用系统圆角和焦点描边。插件按 Wayland 客户端进程核对同一代 Qt Widgets、Qt Wayland Client 库并缓存结果。仅当内容框完整覆盖表面、输入区域和不透明区域也覆盖内容框，且表面没有可见子表面时，才沿着原边缘绘制。描边沿用 `general:border_size` 和焦点配色，系统当前的 1 个逻辑像素在 2 倍缩放下是 2 个物理像素。WPS、微信、Hylki 和 XWayland 对话框继续沿用各自的外观。[原生窗口控件插件](config/hypr/plugins/native-window-controls.cpp)
+
+隔离会话用 Qt 5 和 Qt 6 的普通对话框、消息框和 Qt 自带文件选择器验证了四边贴合及取消按钮。两代 Qt 的普通对话框还在 2 倍缩放下通过了像素采样。装有对应 Qt Widgets 和 Wayland Client 开发文件时，升级检查会构建测试窗口，复查描边、点击，以及使用 WPS 或微信标识的测试窗口是否保留原外观。[Qt 测试窗口](config/hypr/plugins/qt-wayland-dialog-probe.cpp) · [升级检查脚本](config/hypr/plugins/check-native-window-controls.py)
 
 ### 应用总览、最小化和切换
 

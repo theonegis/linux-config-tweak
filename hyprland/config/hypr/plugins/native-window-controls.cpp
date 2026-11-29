@@ -27,6 +27,7 @@
 
 #include <algorithm>
 #include <array>
+#include <fstream>
 #include <optional>
 #include <stdexcept>
 #include <string_view>
@@ -41,9 +42,12 @@ struct TrackedWindow {
     CHyprSignalListener stateRequest;
     CHyprSignalListener popupTraits;
     CHyprSignalListener popupMetadata;
+    CHyprSignalListener popupCommit;
+    std::optional<bool> qtWidgetsClient;
 };
 
 const std::string appPopupTag = "app-popup";
+const std::string framedPopupTag = "app-popup-framed";
 using LookupX11Surface = SP<CXWaylandSurface> (*)(CXWM*, xcb_window_t);
 LookupX11Surface lookupX11Surface = nullptr;
 std::vector<TrackedWindow> trackedWindows;
@@ -99,10 +103,19 @@ bool hasInsetGeometry(const PHLWINDOW& window, const SP<CWLSurfaceResource>& sur
 
 bool isWpsWindow(const PHLWINDOW& window);
 
+bool isWpsApp(std::string_view app) {
+    return app == "wpsoffice" || app == "wps" || app == "wpp" || app == "et" || app == "wpspdf";
+}
+
+bool hasPopupTag(const PHLWINDOW& window) {
+    const auto& tags = window->m_ruleApplicator->m_tagKeeper;
+    return tags.isTagged(appPopupTag, true) || tags.isTagged(framedPopupTag, true);
+}
+
 bool cropWpsFrame(const PHLWINDOW& window) {
     return isWpsWindow(window) && window->isFloating() &&
         Fullscreen::controller()->getFullscreenModes(window).internal == Fullscreen::FSMODE_NONE &&
-        !window->m_ruleApplicator->m_tagKeeper.isTagged(appPopupTag, true);
+        !hasPopupTag(window);
 }
 
 Vector2D wpsFrameInset(const SP<CWLSurfaceResource>& surface, const Vector2D& size) {
@@ -255,7 +268,7 @@ bool isWpsWindow(const PHLWINDOW& window) {
         return false;
 
     const auto& app = window->metadata().initialAppID();
-    return app == "wpsoffice" || app == "wps" || app == "wpp" || app == "et" || app == "wpspdf";
+    return isWpsApp(app);
 }
 
 bool isMaximizedWpsTitlebar(const PHLWINDOW& window, const Vector2D& position) {
@@ -423,8 +436,7 @@ void syncWaylandWindowState(const PHLWINDOW& window) {
 
     // Hyprland marks every native Wayland toplevel as maximized at map time.
     const auto mode = Fullscreen::controller()->getFullscreenModes(window).internal;
-    const bool floatingPopup = mode == Fullscreen::FSMODE_NONE && window->isFloating() &&
-        window->m_ruleApplicator->m_tagKeeper.isTagged(appPopupTag, true);
+    const bool floatingPopup = mode == Fullscreen::FSMODE_NONE && window->isFloating() && hasPopupTag(window);
     reportWaylandWindowState(window, Fullscreen::controller()->isFullscreen(window, Fullscreen::FSMODE_MAXIMIZED),
                             floatingPopup);
 }
@@ -469,12 +481,95 @@ bool isAppPopup(const PHLWINDOW& window) {
         });
 }
 
+bool usesQtWaylandWidgets(pid_t pid) {
+    if (pid <= 0)
+        return false;
+
+    std::ifstream maps("/proc/" + std::to_string(pid) + "/maps");
+    std::array<bool, 2> widgets{}, wayland{};
+    for (std::string line; std::getline(maps, line);) {
+        const auto slash = line.rfind('/');
+        if (slash == std::string::npos)
+            continue;
+        auto name = std::string_view(line).substr(slash + 1);
+        name = name.substr(0, name.find(' '));
+        const auto library = [name](std::string_view stem) {
+            return name.starts_with(stem) && (name.size() == stem.size() || name[stem.size()] == '.');
+        };
+        widgets[0] |= library("libQt5Widgets.so");
+        widgets[1] |= library("libQt6Widgets.so");
+        wayland[0] |= library("libQt5WaylandClient.so");
+        wayland[1] |= library("libQt6WaylandClient.so");
+        if ((widgets[0] && wayland[0]) || (widgets[1] && wayland[1]))
+            return true;
+    }
+    return false;
+}
+
+bool isQtWidgetsClient(const PHLWINDOW& window) {
+    const auto tracked = std::ranges::find_if(trackedWindows, [&window](const TrackedWindow& item) { return item.window == window; });
+    if (tracked == trackedWindows.end())
+        return false;
+    if (!tracked->qtWidgetsClient.has_value())
+        tracked->qtWidgetsClient = usesQtWaylandWidgets(window->backend().pid());
+    return *tracked->qtWidgetsClient;
+}
+
+bool hasFramablePopupGeometry(const PHLWINDOW& window) {
+    const auto& backend = window->backend();
+    const auto traits = backend.traits();
+    if (backend.isX11() || !traits.transient || traits.overrideRedirect || !traits.wantsFocus ||
+        !window->isFloating() || Fullscreen::controller()->getFullscreenModes(window).internal != Fullscreen::FSMODE_NONE)
+        return false;
+
+    const auto& app = window->metadata().initialAppID();
+    // These apps retain the unframed path until their own dialogs have been verified.
+    if (app == "co.hyprlab.Hylki" || app == "wechat" || app == "com.tencent.WeChat" ||
+        app == "com.tencent.wechat" || isWpsApp(app) || app == "wps-office" || app == "com.kingsoft.wpsoffice")
+        return false;
+
+    const auto surface = backend.surface();
+    const auto body = backend.geometry().box;
+    if (!surface || surface->hasVisibleSubsurface() || body.w < 120 || body.h < 64)
+        return false;
+
+    const auto& state = surface->m_current;
+    if (body.pos() == Vector2D{} && body.size() == state.size && state.transform == WL_OUTPUT_TRANSFORM_NORMAL) {
+        // The verified Qt Widgets dialogs fill the surface. Round the original edges without insetting them.
+        return CRegion(body).subtract(state.opaque).empty() &&
+            CRegion(body).subtract(state.effectiveInputRegion()).empty() && isQtWidgetsClient(window);
+    }
+
+    if (!hasInsetGeometry(window, surface, body) || state.inputIsInfinite || state.opaque.empty())
+        return false;
+
+    // Require the independently reported geometry, finite resize region and opaque body to agree.
+    // GTK 3 and GTK 4 add a 10 or 12 logical-pixel resize band around the content rectangle.
+    auto input = state.effectiveInputRegion();
+    const auto hit = input.getExtents();
+    const auto grip = body.x - hit.x;
+    if ((grip != 10 && grip != 12) || hit.y != body.y - grip ||
+        hit.w != body.w + 2 * grip || hit.h != body.h + 2 * grip || !CRegion(hit).subtract(input).empty())
+        return false;
+
+    const auto opaque = state.opaque.copy().getExtents();
+    const auto sideInset = opaque.x - body.x;
+    if (sideInset < 0 || sideInset > 16 || opaque.w != body.w - 2 * sideInset || opaque.y != body.y || opaque.h != body.h)
+        return false;
+
+    return CRegion(body.x + 16, body.y + 16, body.w - 32, body.h - 32).subtract(state.opaque).empty();
+}
+
 void setAppPopupTag(const PHLWINDOW& window, bool popup) {
     auto& rules = *window->m_ruleApplicator;
-    if (rules.m_tagKeeper.isTagged(appPopupTag, true) == popup)
-        return;
-
-    if (rules.m_tagKeeper.applyTag((popup ? "+" : "-") + appPopupTag))
+    const bool framed = popup && hasFramablePopupGeometry(window);
+    const auto updateTag = [&](const std::string& name, bool enabled) {
+        return rules.m_tagKeeper.isTagged(name, true) != enabled &&
+            rules.m_tagKeeper.applyTag((enabled ? "+" : "-") + name);
+    };
+    const bool plainChanged = updateTag(appPopupTag, popup && !framed);
+    const bool framedChanged = updateTag(framedPopupTag, framed);
+    if (plainChanged || framedChanged)
         rules.propertiesChanged(Desktop::Rule::RULE_PROP_TAG);
 }
 
@@ -499,7 +594,12 @@ void trackWindow(const PHLWINDOW& window) {
     };
     auto popupTraits = window->backend().m_events.traitsChanged.listen(refreshPopup);
     auto popupMetadata = window->backend().m_events.metadataChanged.listen(refreshPopup);
-    trackedWindows.push_back({weakWindow, std::move(stateRequest), std::move(popupTraits), std::move(popupMetadata)});
+    auto popupCommit = window->backend().m_events.commit.listen([weakWindow](bool) {
+        if (const auto target = weakWindow.lock(); validMapped(target) &&
+            !target->backend().isX11() && hasPopupTag(target))
+            setAppPopupTag(target, true);
+    });
+    trackedWindows.push_back({weakWindow, std::move(stateRequest), std::move(popupTraits), std::move(popupMetadata), std::move(popupCommit), std::nullopt});
     setAppPopupTag(window, isAppPopup(window));
     syncWaylandWindowState(window);
 }
@@ -538,8 +638,13 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
     wpsMouseButton = Event::bus()->m_events.input.mouse.button.listen(trackWpsTitlebarButton);
     wpsMouseMove = Event::bus()->m_events.input.mouse.move.listen(dragMaximizedWpsTitlebar);
     windowOpened = Event::bus()->m_events.window.open.listen(trackWindow);
-    fullscreenChanged = Event::bus()->m_events.window.fullscreen.listen(syncWaylandWindowState);
-    floatingChanged = Event::bus()->m_events.window.floating.listen(syncWaylandWindowState);
+    const auto refreshWindowState = [](const PHLWINDOW& window) {
+        if (validMapped(window) && hasPopupTag(window))
+            setAppPopupTag(window, true);
+        syncWaylandWindowState(window);
+    };
+    fullscreenChanged = Event::bus()->m_events.window.fullscreen.listen(refreshWindowState);
+    floatingChanged = Event::bus()->m_events.window.floating.listen(refreshWindowState);
     windowClosed = Event::bus()->m_events.window.close.listen([](const PHLWINDOW& window) {
         std::erase_if(trackedWindows, [&window](const TrackedWindow& tracked) {
             return !tracked.window || tracked.window == window;
@@ -548,7 +653,7 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
     for (const auto& window : Desktop::windowState()->windows())
         trackWindow(window);
 
-    return {"native-window-controls", "Native window controls and geometry.", "Local configuration", "1.12"};
+    return {"native-window-controls", "Native window controls and geometry.", "Local configuration", "1.14"};
 }
 
 APICALL EXPORT void PLUGIN_EXIT() {
@@ -567,6 +672,7 @@ APICALL EXPORT void PLUGIN_EXIT() {
     geometryHitHook->unhook();
     geometryUVHook->unhook();
     for (auto& tracked : trackedWindows) {
+        tracked.popupCommit.reset();
         tracked.popupTraits.reset();
         tracked.popupMetadata.reset();
         if (const auto window = tracked.window.lock()) {

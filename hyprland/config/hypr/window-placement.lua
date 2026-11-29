@@ -153,7 +153,7 @@ end
 
 local function is_auxiliary_window(window)
 	for _, tag in ipairs(window.tags or {}) do
-		if tag == "app-popup" or tag == "app-popup*" then
+		if tag == "app-popup" or tag == "app-popup*" or tag == "app-popup-framed" or tag == "app-popup-framed*" then
 			return true
 		end
 	end

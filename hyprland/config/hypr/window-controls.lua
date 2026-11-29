@@ -1,16 +1,22 @@
 -- The plugin tags app dialogs and other managed popup windows.
 hl.config({ decoration = { blur = { popups = false } } })
+for _, tag in ipairs({ "app-popup", "app-popup-framed" }) do
+	hl.window_rule({
+		name = tag .. "-effects",
+		match = { tag = tag },
+		no_blur = true,
+		no_shadow = true,
+		no_glow = true,
+		no_dim = true,
+		dim_around = false,
+	})
+end
 hl.window_rule({
 	name = "app-popup-appearance",
 	match = { tag = "app-popup" },
 	decorate = false,
 	border_size = 0,
 	rounding = 0,
-	no_blur = true,
-	no_shadow = true,
-	no_glow = true,
-	no_dim = true,
-	dim_around = false,
 })
 
 -- The WPS crop moves the focus ring inside the client frame. Skip the shadow at the old edge.

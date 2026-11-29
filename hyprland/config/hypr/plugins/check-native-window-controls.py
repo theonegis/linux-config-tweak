@@ -23,6 +23,7 @@ NAME = "native-window-controls"
 SCRIPT = Path(__file__).resolve()
 SOURCE = SCRIPT.with_name(f"{NAME}.cpp")
 WPS_PROBE = SCRIPT.with_name("wps-xwayland-probe.c")
+QT_PROBE = SCRIPT.with_name("qt-wayland-dialog-probe.cpp")
 RULES = SCRIPT.parent.parent / "window-controls.lua"
 LOG = logging.getLogger(NAME)
 
@@ -43,6 +44,7 @@ dofile(os.getenv("XDG_CONFIG_HOME") .. "/hypr/window-controls.lua")
 # GTK reports the Wayland tiled-edge state it actually received in configure.
 FIXTURE = """
 from pathlib import Path
+import os
 import sys
 import gi
 gi.require_version("Gdk", "4.0")
@@ -54,6 +56,8 @@ main = Gtk.Window(title="nwc-check-main", default_width=360, default_height=220)
 main.present()
 dialog = Gtk.Window(title="nwc-check-dialog", transient_for=main, modal=True,
                     default_width=180, default_height=100)
+if os.environ.get("NWC_CHECK_FRAMED_DIALOG") == "1":
+    dialog.set_titlebar(Gtk.HeaderBar(show_title_buttons=True))
 dialog.set_child(Gtk.Button(label="Test dialog"))
 loop = GLib.MainLoop()
 def show():
@@ -277,7 +281,65 @@ def verify_xwayland(env, nested, monitor, probe, output):
     LOG.info("WPS XWayland 边框与最大化拖动验证通过")
 
 
-def smoke_test(hyprland, socket, artifact, probe, rules):
+def verify_gtk_dialog(env, marker, output, framed=False):
+    fixture_env = dict(env, NWC_CHECK_FRAMED_DIALOG="1" if framed else "0")
+    if framed:
+        fixture_env["GTK_THEME"] = "ZorinBlue-Light"
+    marker.unlink(missing_ok=True)
+    popup_tag = "app-popup-framed" if framed else "app-popup"
+    expected_rounding = "12" if framed else "0"
+    with subprocess_group([sys.executable, "-c", FIXTURE, marker], fixture_env, output) as fixture:
+        def valid_dialog():
+            clients = {client["title"]: client for client in query("clients", env)
+                       if client.get("pid") == fixture.pid and client.get("mapped")}
+            main = clients.get("nwc-check-main")
+            dialog = clients.get("nwc-check-dialog")
+            if not (main and dialog and marker.exists()):
+                return False
+            if not main["floating"] or {"app-popup", "app-popup-framed"}.intersection(main["tags"]):
+                return False
+            if not dialog["floating"] or dialog["xwayland"] or dialog["fullscreen"] != 0 or popup_tag not in dialog["tags"]:
+                return False
+            for client, expected in ((main, "12"), (dialog, expected_rounding)):
+                if run("hyprctl", "getprop", f'address:{client["address"]}', "rounding", env=env) != expected:
+                    return False
+            return True
+
+        wait_for(valid_dialog, fixture, "可安全描边的 GTK 对话框" if framed else "GTK 普通窗口与浮动弹窗")
+    LOG.info("%s验证通过", "可安全描边的 GTK 对话框" if framed else "GTK 普通窗口与浮动弹窗")
+
+
+def verify_qt_dialog(env, monitor, pointer_probe, probe, output, app_id=None):
+    qt_env = dict(env, QT_QPA_PLATFORM="wayland", QT_QPA_PLATFORMTHEME="", QT_STYLE_OVERRIDE="Fusion")
+    argv = [probe, app_id] if app_id else [probe]
+    tag = "app-popup" if app_id else "app-popup-framed"
+    expected_rounding = "0" if app_id else "12"
+    with subprocess_group(argv, qt_env, output) as fixture:
+        def ready():
+            clients = {c['title']: c for c in query("clients", env) if c.get("pid") == fixture.pid and c.get("mapped")}
+            main, dialog = clients.get("nwc-qt-main"), clients.get("nwc-qt-dialog")
+            if not main or not dialog or dialog["xwayland"] or tag not in dialog["tags"]:
+                return None
+            if {"app-popup", "app-popup-framed"}.intersection(main["tags"]):
+                return None
+            if run("hyprctl", "getprop", f'address:{dialog["address"]}', "rounding", env=env) != expected_rounding:
+                return None
+            return dialog
+
+        dialog = wait_for(ready, fixture, f"Qt Wayland 对话框（{app_id or probe.name}）")
+        x, y = dialog["at"]
+        width, height = dialog["size"]
+        with subprocess_group([pointer_probe, "pointer", str(monitor["width"]), str(monitor["height"])],
+                              env, output, interactive=True) as pointer:
+            pointer_command(pointer, f"move {x + width // 2} {y + height // 2}")
+            pointer_command(pointer, "button 1")
+            pointer_command(pointer, "button 0")
+            if fixture.wait(timeout=4) != 0:
+                raise ValueError("Qt Wayland 对话框关闭按钮验证失败")
+    LOG.info("Qt Wayland 对话框（%s）与关闭按钮验证通过", app_id or probe.name)
+
+
+def smoke_test(hyprland, socket, artifact, probe, qt_probes, rules):
     # Keep the private Unix socket path within Linux's sockaddr_un limit.
     with tempfile.TemporaryDirectory(prefix="nwc-", dir="/tmp") as temporary:
         root = Path(temporary)
@@ -325,25 +387,12 @@ def smoke_test(hyprland, socket, artifact, probe, rules):
                     load_plugin(artifact, env)
                     if run("hyprctl", "reload", "config-only", env=env) != "ok" or run("hyprctl", "configerrors", env=env):
                         raise ValueError("嵌套 Hyprland 加载插件后的窗口规则有误")
-                    with subprocess_group([sys.executable, "-c", FIXTURE, marker], env, output) as fixture:
-                        def valid_dialog():
-                            clients = {client["title"]: client for client in query("clients", env)
-                                       if client.get("pid") == fixture.pid and client.get("mapped")}
-                            main = clients.get("nwc-check-main")
-                            dialog = clients.get("nwc-check-dialog")
-                            if not (main and dialog and marker.exists()):
-                                return False
-                            if not main["floating"] or "app-popup" in main["tags"] or "app-popup" not in dialog["tags"]:
-                                return False
-                            if not dialog["floating"] or dialog["xwayland"] or dialog["fullscreen"] != 0:
-                                return False
-                            for client, expected in ((main, "12"), (dialog, "0")):
-                                if run("hyprctl", "getprop", f'address:{client["address"]}', "rounding", env=env) != expected:
-                                    return False
-                            return True
-
-                        wait_for(valid_dialog, fixture, "GTK 普通窗口与浮动弹窗")
-                    LOG.info("GTK 普通窗口与浮动弹窗验证通过")
+                    verify_gtk_dialog(env, marker, output)
+                    if Path("/usr/share/themes/ZorinBlue-Light/gtk-4.0/gtk.css").is_file():
+                        verify_gtk_dialog(env, marker, output, framed=True)
+                    for qt_probe, excluded_app in qt_probes:
+                        verify_qt_dialog(env, monitors[0], probe, qt_probe, output)
+                        verify_qt_dialog(env, monitors[0], probe, qt_probe, output, app_id=excluded_app)
                     verify_xwayland(env, nested, monitors[0], probe, output)
                     if nested.poll() is not None:
                         raise ValueError("嵌套 Hyprland 在测试期间退出")
@@ -360,10 +409,16 @@ def digest(path):
 def verified_artifact(hyprland, build, socket, cache, force):
     source = SOURCE.read_bytes()
     probe_source = WPS_PROBE.read_bytes()
+    qt_source = QT_PROBE.read_bytes()
+    qt_versions = []
+    for major in (5, 6):
+        modules = (f"Qt{major}Widgets", f"Qt{major}WaylandClient")
+        if subprocess.run(["pkg-config", "--exists", *modules], check=False, timeout=5).returncode == 0:
+            qt_versions.append((major, run("pkg-config", "--modversion", *modules)))
     rules = RULES.read_bytes()
     key = hashlib.sha256()
     for payload in (json.dumps(build, sort_keys=True).encode(), digest(hyprland).encode(),
-                    SCRIPT.read_bytes(), source, probe_source, rules):
+                    SCRIPT.read_bytes(), source, probe_source, qt_source, json.dumps(qt_versions).encode(), rules):
         key.update(hashlib.sha256(payload).digest())
     directory = cache / key.hexdigest()
     directory.mkdir(mode=0o700, exist_ok=True)
@@ -390,7 +445,15 @@ def verified_artifact(hyprland, build, socket, cache, force):
         probe = temporary / "wps-xwayland-probe"
         probe_flags = shlex.split(run("pkg-config", "--cflags", "--libs", "xcb", "wayland-client"))
         run("cc", "-std=c11", "-O2", probe_snapshot, "-o", probe, *probe_flags, timeout=45)
-        smoke_test(hyprland, socket, candidate, probe, rules)
+        qt_probes = []
+        qt_snapshot = temporary / QT_PROBE.name
+        qt_snapshot.write_bytes(qt_source)
+        for major, _ in qt_versions:
+            qt_probe = temporary / f"qt{major}-dialog"
+            qt_flags = shlex.split(run("pkg-config", "--cflags", "--libs", f"Qt{major}Widgets"))
+            run("g++", "-std=c++17", "-fPIC", "-O2", qt_snapshot, "-o", qt_probe, *qt_flags, timeout=45)
+            qt_probes.append((qt_probe, "wpsoffice" if major == 5 else "wechat"))
+        smoke_test(hyprland, socket, candidate, probe, qt_probes, rules)
         os.replace(candidate, artifact)
         proof = temporary / marker.name
         proof.write_text(digest(artifact) + "\n")
