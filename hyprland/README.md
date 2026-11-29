@@ -68,6 +68,14 @@
 - [Print Settings 的桌面入口](data/applications/system-config-printer.desktop) 启用 `ZorinBlue-Light`，并通过 `FONTCONFIG_FILE` 为该进程加载[专用字体配置](config/fontconfig/system-config-printer.conf)。它包含系统 Fontconfig 配置，并在应用请求 GTK 的默认 Adwaita Sans 时优先匹配 Inter 和 Sarasa UI SC。
 - [Keyboard Layout](data/applications/kbd-layout-viewer5.desktop) 和 [Fcitx 5 Migration Wizard](data/applications/org.fcitx.fcitx5-migrator.desktop) 的用户级桌面入口设置 `NoDisplay=true`，让应用菜单和 Dux Spotlight 省略这两个项目。原有命令仍可直接调用。
 
+### 腾讯会议原生 Wayland 和高 DPI 缩放
+
+CachyOS 上的 `wemeet-bin` 3.26.10.401-5 自带 Qt Wayland 插件，但包里的 `/usr/bin/wemeet` 会在 Wayland 会话中选择 `xcb`。本机启用了 `xwayland.force_zero_scaling`，原启动方式下使用的窗口记忆尺寸为 188 × 334 逻辑像素。
+
+[腾讯会议启动器](data/wemeet-wayland/run) 在 Wayland 会话中设定 `QT_QPA_PLATFORM=wayland`，加载应用自带的插件，并沿用原启动脚本的库路径、Fusion 样式和 Bubblewrap 隔离设置。`QT_AUTO_SCREEN_SCALE_FACTOR=1` 让 Qt 读取输出缩放。在本机 2 倍缩放的内屏上，Hyprland 报告原生窗口的登录界面为 377 × 669 逻辑像素。X11 会话沿用包自带的启动脚本。
+
+[桌面入口](data/applications/wemeetapp.desktop) 沿用发行版的应用 ID 和 `wemeet://` 关联，应用菜单与会议链接共享同一启动器。
+
 ## 在另一台机器恢复
 
 1. 先对照文件版本和本机现有配置。按需将 `config/`、`data/`、`state/` 里的选定文件放到 `${XDG_CONFIG_HOME:-$HOME/.config}`、`${XDG_DATA_HOME:-$HOME/.local/share}`、`${XDG_STATE_HOME:-$HOME/.local/state}` 的同名路径。已有 Dux 设置和固定项目时，可分别合并 `settings.json` 和 `session.json` 的键。Dux 可在修改主题和显示设置时重新生成部分 `hypr/dms/` 模块。
@@ -114,6 +122,19 @@ install -m 0644 data/applications/{system-config-printer,kbd-layout-viewer5,org.
 ```
 
 新开 Hyprland 会话后，应用启动器和 D-Bus 激活环境会继承 Qt 的平台主题配置，重开应用即可加载字体。
+
+### 恢复腾讯会议启动配置
+
+以下命令从 `hyprland` 目录运行。安装与原机路径兼容的 `wemeet-bin`，并确认 `/usr/lib/wemeet/plugins/platforms/libqwayland-generic.so` 存在。使用 Bubblewrap 时沿用系统的 `bwrap`。
+
+```bash
+data_home="${XDG_DATA_HOME:-$HOME/.local/share}"
+install -Dm755 data/wemeet-wayland/run "$data_home/wemeet-wayland/run"
+install -Dm644 data/applications/wemeetapp.desktop "$data_home/applications/wemeetapp.desktop"
+xdg-mime default wemeetapp.desktop x-scheme-handler/wemeet
+```
+
+关闭腾讯会议后，从菜单重开。若旧的 `window-geometry.tsv` 已记住偏小的腾讯会议窗口，可先备份该文件，再删除 `wemeetapp` 对应的这一行并重新加载 Hyprland 配置，让应用重新报告正常尺寸。
 
 ### 构建本地插件
 
@@ -171,6 +192,7 @@ install -Dm755 "$bin_dir/screenshot-hidpi" "$data_home/dms/screenshot-hidpi"
 - 在 FlClash 的浮动、最大化和还原状态都检查标题栏四边，确认内容贴合窗口边框。
 - 打开 SCX Manager，聚焦主窗时检查裁剪、圆角和焦点描边。其带父窗口的子对话框仍按弹窗规则显示。
 - 在 Hylki 的欢迎弹窗确认右上角关闭按钮完整可见，点击后弹窗正常关闭。
+- 从菜单打开腾讯会议，用 `hyprctl clients -j` 确认 `wemeetapp` 的 `xwayland` 为 `false`，登录窗口大小与当前输出的缩放匹配。用 `xdg-mime query default x-scheme-handler/wemeet` 确认会议链接由同一桌面入口处理。
 - 按住 `Alt+Tab` 观察缩略图，分别用两种松键顺序完成切换。检查四指上滑只列出未最小化的窗口，四指下滑能到桌面。
 - 分别试三种截图和输入状态，检查候选皮肤、托盘字标及窗口缩略图的中英文字体。
 - 用 `gsettings get org.gnome.desktop.interface font-name` 确认 GTK 会话字体为 `Inter 11`。在 GTK 3、GTK 4、libadwaita、Qt 5 和 Qt 6 的界面中核对中英混排。Print Settings 的英文使用 Inter，中文字形回退到 Sarasa UI SC，并使用 Zorin 蓝色样式。
