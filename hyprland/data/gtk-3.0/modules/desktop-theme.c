@@ -43,6 +43,19 @@ static void apply_desktop_theme(GdkDisplayManager *manager, GdkDisplay *display,
     }
 
     g_object_set(settings, "gtk-theme-name", "ZorinGreen-Light", NULL);
+
+    if (g_strcmp0(executable, "genoffice") == 0) {
+        // Give Electron's empty GTK message dialog titlebar the same corners as the body.
+        g_autoptr(GtkCssProvider) provider = gtk_css_provider_new();
+        if (gtk_css_provider_load_from_data(provider,
+                "messagedialog.csd > .titlebar { min-height: 0; padding: 0; margin: 0; border: 0; "
+                "background-color: #ebf4f2; background-image: none; box-shadow: none; "
+                "border-radius: 16px 16px 0 0; }",
+                -1, NULL)) {
+            gtk_style_context_add_provider_for_screen(screen, GTK_STYLE_PROVIDER(provider),
+                                                      GTK_STYLE_PROVIDER_PRIORITY_USER);
+        }
+    }
 }
 
 G_MODULE_EXPORT void gtk_module_init(gint *argc, gchar ***argv)

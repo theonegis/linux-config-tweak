@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Fcitx 5
+Name[zh_CN]=Fcitx 5
+Exec=/usr/bin/systemctl --user start wowtype-fcitx5.service
+Terminal=false

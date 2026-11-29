@@ -47,18 +47,108 @@ local function write_state()
 	end
 end
 
-local function work_area(monitor)
-	local reserved = monitor.reserved
+local function monitor_size(monitor)
 	local width, height = monitor.width / monitor.scale, monitor.height / monitor.scale
 	if monitor.transform % 2 == 1 then
-		width, height = height, width
+		return height, width
 	end
+	return width, height
+end
+
+local function work_area(monitor)
+	local reserved = monitor.reserved
+	local width, height = monitor_size(monitor)
 	return {
 		x = math.ceil(monitor.x + reserved.left + 8),
 		y = math.ceil(monitor.y + reserved.top + 8),
 		right = math.floor(monitor.x + width - reserved.right - 8),
 		bottom = math.floor(monitor.y + height - reserved.bottom - 8),
 	}
+end
+
+local function move_floating_window(dx, dy)
+	local window = hl.get_active_window()
+	if not window or not window.floating or window.fullscreen ~= 0 or not window.monitor or
+		not window.workspace or window.workspace.special then
+		return
+	end
+	local area = work_area(window.monitor)
+	local at, size = window.at, window.size
+	local x = dx == 0 and at.x or math.max(area.x, math.min(at.x + dx, area.right - size.x))
+	local y = dy == 0 and at.y or math.max(area.y, math.min(at.y + dy, area.bottom - size.y))
+	if x ~= at.x or y ~= at.y then
+		hl.dispatch(hl.dsp.window.move({ window = "address:" .. window.address, x = x, y = y, relative = false }))
+	end
+end
+
+local function monitor_center(monitor)
+	local width, height = monitor_size(monitor)
+	return monitor.x + width / 2, monitor.y + height / 2
+end
+
+local function adjacent_monitor(source, dx, dy)
+	if not source then
+		return
+	end
+	local x, y = monitor_center(source)
+	local best, best_distance
+	for _, monitor in ipairs(hl.get_monitors()) do
+		if monitor.id ~= source.id and monitor.dpms_status and not monitor.is_mirror then
+			local mx, my = monitor_center(monitor)
+			local offset_x, offset_y = mx - x, my - y
+			local ahead = offset_x * dx + offset_y * dy
+			local sideways = math.abs(offset_x * dy + offset_y * dx)
+			local distance = ahead * ahead + sideways * sideways
+			if ahead > 0 and ahead >= sideways and (not best_distance or distance < best_distance) then
+				best, best_distance = monitor, distance
+			end
+		end
+	end
+	return best
+end
+
+local function move_cursor_to_monitor(monitor)
+	local x, y = monitor_center(monitor)
+	hl.dispatch(hl.dsp.cursor.move({ x = math.floor(x), y = math.floor(y) }))
+end
+
+local function move_window_and_cursor(dx, dy)
+	local window = hl.get_active_window()
+	local target = window and adjacent_monitor(window.monitor, dx, dy)
+	if not target then
+		return
+	end
+	local selector = "address:" .. window.address
+	hl.dispatch(hl.dsp.window.move({ window = selector, monitor = target.name, follow = true }))
+	local moved = hl.get_window(selector)
+	if moved and moved.monitor and moved.monitor.id == target.id then
+		move_cursor_to_monitor(target)
+	end
+end
+
+local move_step = 48
+for _, direction in ipairs({
+	{ "Left", -1, 0 }, { "Right", 1, 0 }, { "Up", 0, -1 }, { "Down", 0, 1 },
+}) do
+	local key, dx, dy = table.unpack(direction)
+	hl.bind("SUPER + ALT + " .. key, function()
+		move_floating_window(dx * move_step, dy * move_step)
+	end, { repeating = true, description = "Move floating window " .. key:lower() })
+
+	local window_shortcut = "SUPER + CTRL + " .. key:lower()
+	hl.unbind(window_shortcut)
+	hl.bind(window_shortcut, function()
+		move_window_and_cursor(dx, dy)
+	end, { description = "Move window and pointer to the monitor " .. key:lower() })
+
+	local cursor_shortcut = "SUPER + SHIFT + " .. key:lower()
+	hl.unbind(cursor_shortcut)
+	hl.bind(cursor_shortcut, function()
+		local target = adjacent_monitor(hl.get_monitor_at_cursor(), dx, dy)
+		if target then
+			move_cursor_to_monitor(target)
+		end
+	end, { description = "Move pointer to the monitor " .. key:lower() })
 end
 
 local function is_auxiliary_window(window)

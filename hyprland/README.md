@@ -16,6 +16,9 @@
 | `Mod+Tab`、`Mod+Shift+Tab` | 直接切换并提升窗口 |
 | `Mod+O`、`Mod+Space` | 分别打开 Dux 工作区总览和 Spotlight |
 | `Mod+H`、`Mod+M` | 分别最小化窗口、切换最大化 |
+| `Mod+Alt+方向键` | 在当前屏幕移动焦点浮窗，每次 48 个逻辑像素，支持长按 |
+| `Mod+Ctrl+方向键` | 将焦点窗口移到相邻屏幕，鼠标同时移到目标屏幕中央 |
+| `Mod+Shift+方向键` | 将鼠标单独移到相邻屏幕中央 |
 | `Mod+W`、`Mod+Q` | 分别关闭当前窗口、关闭同一应用类的窗口 |
 | `Mod+Shift+T` | 切换当前窗口的浮动状态 |
 | `Mod+E`、`Mod+Enter`、`Mod+K` | 分别打开 Dux Files、Warp、Kitty |
@@ -29,12 +32,15 @@
 
 - [`hyprland.lua`](config/hypr/hyprland.lua) 通过全局窗口规则使新窗口默认浮动，保留 Dwindle 供手动平铺。关闭鼠标跟随焦点和自动移动指针，启用可抓取窗口边缘和 8 个逻辑像素的贴边间距。普通窗口使用圆角、阴影、非活跃窗口变暗和打开、关闭、移动动画，最大化使用方角。
 - [`window-placement.lua`](config/hypr/window-placement.lua) 仅记忆应用主浮窗的尺寸与显示器相对坐标，按 `initial_class` 存入本机 `window-geometry.tsv`。关闭主窗口或退出会话时保存，重开时恢复。打开窗口时等插件完成 `app-popup` 分类再恢复几何，对话框留用应用提供的尺寸和位置，关闭时也不会写入同一应用的主窗口记录。它保留旧存档格式的读取，并在显示器布局或顶栏、Dock 的保留区域变化时重新约束窗口边界。该状态文件由会话生成。
+- 同屏移动沿用上述可用区域，窗口移动到顶栏、Dock 或屏幕边缘时停止。跨屏键根据显示器的位置、缩放和旋转选择对应方向的最近输出。窗口跨屏从焦点窗口所在屏幕出发，鼠标单独跨屏从指针所在屏幕出发。目标方向没有可用屏幕时不移动。原来的方向式窗口移动还可用 `Mod+Shift+H/J/K/L`，按工作区移动窗口可用 `Mod+Ctrl+U/I`。
 - [原生窗口控件插件](config/hypr/plugins/native-window-controls.cpp) 针对 Hyprland 0.57.2 补齐原生 Wayland 最小化事件和 `xdg_toplevel` 最大化状态同步，让应用自己的按钮继续工作。插件还会为有内嵌几何的客户端同步表面的裁切和点击坐标，并在浮窗超过工作区时按边框占用尺寸约束浮窗。
-- 插件 1.9 根据 Wayland 父窗口或模态标记，以及 XWayland 的弹窗关系和窗口类型识别独立弹窗。已识别的弹窗带有 `app-popup` 标签，保留应用提供的完整表面。Lua 规则关闭这些窗口的合成器圆角、边框、阴影和背景模糊。应用自身绘制的对话框内容与形状随原始表面显示。
+- 插件根据 Wayland 父窗口或模态标记，以及 XWayland 的弹窗关系和窗口类型识别独立弹窗。已识别的弹窗带有 `app-popup` 标签，保留应用提供的完整表面。Lua 规则关闭这些窗口的合成器圆角、边框、阴影和背景模糊。应用自身绘制的对话框内容与形状随原始表面显示。
 - Hylki 欢迎弹窗的 Wayland 表面比内容框四边各多 20 个逻辑像素。Hyprland 原先将表面限制在内容框内，截断了右上角关闭按钮。插件按 `xdg_surface` 声明的内容原点放置完整表面，保留应用绘制的边缘与阴影，并用同一个偏移校正点击位置。
 - SCX Manager 的 Wayland 主窗虽然声明为模态，但没有父窗口，因此继续应用主窗口的裁剪、圆角和焦点边框。它的子对话框仍按弹窗处理。
+- Synology Drive Client 的 XWayland 主窗声明为对话框，实际父窗口是未映射的 Qt 客户端管理窗口。插件按主窗的 `cloud-drive-ui` 类、初始标题及父窗口映射状态加例外，恢复主窗口的圆角、焦点边框和几何记忆。
 - FlClash 的 Flutter 内容绘制在 Wayland 子表面上。浮动时，GTK 把子表面放在 `xdg_surface` 的内嵌坐标处。Hyprland 0.57.2 又从窗口内容原点应用了这个偏移，在上边和左边露出黑底并裁掉对边。插件 1.4 在计算纹理位置和裁切范围之前，只对 `com.follow.clash` 中恰好处于该偏移的非弹窗子表面归零偏移，保留原生 Wayland 与最大化状态。
 - WPS 在 XWayland 下绘制自己的标题栏，拖动时会发送 `_NET_WM_MOVERESIZE`。Hyprland 0.57.2 已公布该协议，但没有处理其窗口移动请求。插件 1.6 将 WPS 左键发出的移动请求交给 Hyprland 的拖动控制器。最大化时 WPS 可能只发出按下时的移动请求，也可能不发送该请求。插件以标题栏中段的左键按下和后续移动为准。移动达到 8 个逻辑像素时还原浮窗尺寸，并将原标题栏抓取点对准指针，再开始原生拖动。松开左键时先结束拖动，WPS 随后收到对应的释放事件。
+- WPS 浮动主窗在 192 DPI 下会自行绘制一圈 10 个源像素的灰边。插件 1.11 同步向内裁剪主表面及焦点描边。合成器阴影仍用原外框计算，因此 [Lua 规则](config/hypr/window-controls.lua) 关闭 WPS 浮窗在原边界上的阴影，消除焦点描边外的透明带。最大化和对话框继续沿用各自的规则。
 - [`desktop-shortcuts.lua`](config/hypr/desktop-shortcuts.lua) 为 ChatGPT 自绘标题栏补上双击最大化和还原。处理范围限定在中段，避开菜单和控件，保留应用处理点击的机会。最大化时阻止标题栏启动 Wayland 拖动。[`chatgpt.desktop`](data/applications/chatgpt.desktop) 让启动器使用原生 Wayland。
 
 ### 应用总览、最小化和切换
@@ -49,7 +55,7 @@
 - [Dux 设置](config/dms/settings.json) 保存顶栏布局、绿色主题、模糊、Dock 的居中任务栏样式和图标大小。开启 `restoreSpecialWorkspaceOnClick`，配合最小化逻辑。[`session.json`](state/dms/session.json) 保存用于恢复的 Dock 固定项目与浅色模式。Dux 生成的颜色、显示器、输入和快捷键模块在 [`config/hypr/dms/`](config/hypr/dms/)。
 - [托盘组件](data/dms/tray-uniform/TrayItemIcon.normalized.qml) 从图标透明通道计算可见区域，把图案居中并缩放到 Dux 的标准图标尺寸。相同的图标槽显示输入状态字标：「美」代表美式键盘，「中」代表 WowType 中文模式，「英」代表 WowType 英文模式。字标以 Sarasa UI SC 渲染，沿用原生托盘项目的菜单与点击事件。
 - [输入状态监听器](data/dms/tray-uniform/wowtype-mode.py) 每 200 毫秒查询 Fcitx5 D-Bus 的当前输入法和 WowType 自己的模式，只在状态变更时给 QML 发 JSON。短暂没有聚焦的文本框时保留最后已知输入法。使用其他输入法或 WowType 的翻译模式时显示原图标。
-- [托盘启动覆盖](config/systemd/user/dms.service.d/60-tray-uniform.conf) 让 [`prepare.py`](data/dms/tray-uniform/prepare.py) 解出已安装版本的内置 UI，并将原始、定制和新版托盘文件三方合并。合并失败或定制导致服务失败时，启动脚本回退到 Dux 内置 UI。
+- [托盘启动覆盖](config/systemd/user/dms.service.d/60-tray-uniform.conf) 让 [`prepare.py`](data/dms/tray-uniform/prepare.py) 解出已安装版本的内置 UI，并将原始、定制和新版托盘文件三方合并。合并失败，或定制界面启动后 30 秒内异常退出时，会使用 Dux 内置 UI。运行超过 30 秒后异常退出时，服务重启会继续使用定制界面，避免输入法字标、Settings 和垃圾桶图标一起恢复成默认外观。
 - 同一个启动覆盖为 Dux Settings 和垃圾桶使用 Colloid 图标，并给新加入 Dock 的白色或浅灰色圆角底板加细浅灰边。SVG 和栅格图都先渲染到 128 × 128 再判断，已带边线的图标会跳过。切换 Dux 二进制版本后会重新生成覆盖。若新版改变相关 QML，各组单独跳过并在服务日志记录原因。当前覆盖已在 Dux 2.1.2 验证。
 - 可选的 [日历托盘隐藏配置](config/systemd/user/dms.service.d/61-hide-calendar-tray.conf) 给 `dms.service` 设置 `DMS_HIDE_TRAYIDS=dank-calendar`，由 Dux 托盘组件过滤。
 - [高 DPI 截图补丁](patches/dux-shell-2.1.2-screenshot-hidpi.patch) 以输出缩放倍率生成截图工具条和指针提示，使用 Pango/Cairo 渲染浮层文字。只给区域截图调用单独编译的 `screenshot-hidpi`，找不到时回退到 `dms screenshot region`。窗口和全屏截图直接用 Dux 自带命令。[Dux 源码许可证](patches/dux-shell-LICENSE)。
@@ -61,7 +67,8 @@
 - Dux Files 同时接管 `Mod+E`、Dock 的固定入口和 `inode/directory` 默认关联。标准会话由 Hyprland 启动钩子同步 D-Bus 激活环境并启动 `hyprland-session.target`。使用 UWSM 会话时，[UWSM 环境](config/uwsm/env) 提供相应的 Qt、GTK、Electron 和光标配置。
 - GTK 的窗口控件顺序可用 `gsettings set org.gnome.desktop.wm.preferences button-layout ':minimize,maximize,close'` 恢复。GTK 2/3 的配置基线是 ZorinGreen-Light。GTK 3 的 [主题模块](data/gtk-3.0/modules/desktop-theme.c) 在 UWSM 环境下可加载，并保留对 LibreOffice 的配色例外。图标主题依赖系统已有的 Colloid-Catppuccin 和本机的 Colloid-Catppuccin-Uniform 派生主题。
 - Firefox 的 Hyprland 规则去掉合成器外框。启用 GTK 3 主题模块时，Firefox 进程使用 Adwaita 并清除 GTK 装饰边距和阴影。浏览器界面使用 Firefox 自带的浅色主题。
-- `xwayland.force_zero_scaling` 让 XWayland 客户端以原生像素渲染。高 DPI 输出上，WPS 等老应用需要应用或工具包自己的缩放设置。
+- GenOffice 的 Electron 保存确认框使用 GTK 3 绘制。对话框下缘有圆角，顶部空标题栏仍用不同的底色和直角样式。[主题模块](data/gtk-3.0/modules/desktop-theme.c) 只在 GenOffice 进程中将空标题栏的上角和底色对齐到 ZorinGreen-Light 的对话框正文。更新模块后完全退出并重开 GenOffice。
+- `xwayland.force_zero_scaling` 让 XWayland 客户端以原生像素渲染。WowType 的[启动前步骤](config/systemd/user/wowtype-fcitx5.service.d/20-xwayland-dpi.conf) 运行 [`set-xwayland-dpi`](data/wowtype-runtime/set-xwayland-dpi)，按内屏或首个活动输出的缩放倍率计算 `96 × scale`，将结果写到 XWayland 的 `Xft.dpi`，保留其它 X 资源。它为 WPS 候选框和 Synology Drive 提供 DPI。本机 2 倍缩放时为 192。
 
 - GTK 4 会话保留 `Adwaita` 主题名。[用户级主题映射](data/themes/Adwaita) 将普通 GTK 4 应用所用的 `Adwaita/gtk-4.0` 指向 `ZorinBlue-Light/gtk-4.0`。libadwaita 应用在初始化时改用 `Adwaita-empty`，由自己的样式管理器载入外观，继续跟随原有配色和浅色／深色偏好。映射只包含 `gtk-4.0`，普通 GTK 4 应用可直接继承，音量控制也走标准应用入口。[libadwaita 样式实现](https://github.com/GNOME/libadwaita/blob/1.10.0/src/adw-style-manager.c#L411-L436)。
 
@@ -86,6 +93,10 @@ CachyOS 上的 `wemeet-bin` 3.26.10.401-5 自带 Qt Wayland 插件，但包里�
 - 微信的扫码窗与登录后的主窗都使用 `wechat` 这个应用 ID。[`window-placement.lua`](config/hypr/window-placement.lua) 将原机客户端中尺寸为 280 × 380 逻辑像素的扫码窗记为辅助窗口，按窗口地址和稳定 ID 跟踪到关闭。扫码窗跳过位置与尺寸保存和恢复，登录后的主窗继续保存到本机的 `window-geometry.tsv`。
 - [QQ 启动参数](config/qq-flags.conf) 由 `linuxqq` 脚本读取。`--ozone-platform=wayland` 选择原生 Wayland，`--disable-features=Vulkan` 解决当前 QQ 的 Electron Wayland 后端与 Vulkan 的启动冲突。
 
+### WPS 中文输入和候选框缩放
+
+WPS Office、Writer、Spreadsheets、Presentation 和 PDF 的[桌面入口](data/applications/) 给 XWayland 进程指定 `QT_IM_MODULE=fcitx` 和 `XMODIFIERS=@im=fcitx`，使用 WPS 自带的 Qt 输入法插件。入口内的 `QT_FONT_DPI=192` 对应本机的 2 倍缩放，候选框由 Fcitx5 按上面的 XWayland DPI 绘制。不同缩放倍率下可调整入口中的 DPI，并核对 WPS 自绘边缘的裁剪宽度。
+
 ## 在另一台机器恢复
 
 ### 一键安装
@@ -103,6 +114,7 @@ CachyOS 上的 `wemeet-bin` 3.26.10.401-5 自带 Qt Wayland 插件，但包里�
 - 已有 `hypr/dms/outputs.lua` 原样保留。独立的静态 `hl.monitor({...})` 调用和常见旧版 `monitor = ...` 行可以迁移到该模块。脚本遇到无法确定的动态规则或自定义布局时会停止。请先把活动的显示器规则集中在 `hypr/dms/outputs.lua`，再运行脚本。
 - 已有的 Dux 显示器配置、顶栏和 Dock 的屏幕分配及当前会话状态保留。新账户会获得仓库的默认顶栏、Dock 和自动匹配的显示器规则。
 - 脚本会将 Dux 加入 Hyprland 会话的用户服务。0.57.2 专用原生窗口插件只在对应版本编译。`--config-only` 仅安装配置及资源，适合已有插件或有意跳过本次构建的机器。发行版包、greetd、Firefox 配置档案及下文的应用专用设置按需配置。
+- 安装器在发现 WowType 用户运行时后安装 Fcitx5 自启动入口、用户服务和 XWayland DPI 启动步骤。WPS 覆盖入口只安装已存在对应发行版入口的应用组件。完整安装会构建 GenOffice 使用的 GTK 3 主题模块，由 UWSM 环境加载。
 
 完成后重新登录 Hyprland。若用户的 systemd 实例仍在运行，例如启用了 linger，在登录前运行 `systemctl --user daemon-reload` 以载入新的 Dux 服务覆盖。
 
@@ -123,7 +135,7 @@ CachyOS 上的 `wemeet-bin` 3.26.10.401-5 自带 Qt Wayland 插件，但包里�
 
 1. 先对照文件版本和本机现有配置。按需将 `config/`、`data/`、`state/` 里的选定文件放到 `${XDG_CONFIG_HOME:-$HOME/.config}`、`${XDG_DATA_HOME:-$HOME/.local/share}`、`${XDG_STATE_HOME:-$HOME/.local/state}` 的同名路径。已有 Dux 设置和固定项目时，可分别合并 `settings.json` 和 `session.json` 的键。Dux 可在修改主题和显示设置时重新生成部分 `hypr/dms/` 模块。
 2. 安装 Hyprland、Dux Shell、Dux Files、Quickshell、XDG Desktop Portal Hyprland、Fontconfig、Inter 和 Sarasa UI SC。托盘扩展还需要 Git 和 Python 的 `dbus` 模块。保留字标和面板样式时，另外安装对应的桌面字体、Colloid 图标和 Bibata 光标。缺少派生图标主题时，可在 Dux 与 GTK/Qt 设置里选择已安装的 Colloid-Catppuccin。
-3. 使用下面的命令构建需要的插件。确认 Hyprland 插件的头文件和运行中的版本、ABI 一致。Dux 托盘服务和 WowType 用户服务的 `ExecStart` 使用默认的 `~/.local/share`，自定义 `XDG_DATA_HOME` 时同步调整 service、QML 中的启动路径。
+3. 使用下面的命令构建需要的插件。确认 Hyprland 插件的头文件和运行中的版本、ABI 一致。Dux 托盘服务和 WowType 用户服务的启动命令使用默认的 `~/.local/share`。手动安装到自定义 `XDG_DATA_HOME` 时，同步调整服务和 QML 中的启动路径。
 4. 按照 [WowType 安装说明](https://github.com/Gloridust/WowType) 准备匹配的 Fcitx5 和 WowType。在原机布局里，完整用户运行时放在 `~/.local/share/wowtype-runtime/usr/`，包含 Fcitx5、WowType 插件和词库。照这个布局恢复时启用仓库里的用户服务。使用发行版打包的 WowType 时，按发行版方式启动 Fcitx5 并保留输入法 profile 和主题配置。同一会话只启动一套 Fcitx5。
 5. 将仓库的两个 `fcitx5-theme/wechat-*` 目录放到 `${XDG_DATA_HOME:-$HOME/.local/share}/fcitx5/themes/`。使用 `xdg-mime default dev.duxlabs.files.desktop inode/directory` 恢复文件管理器关联。
 6. 登录配置是系统级别的。确认 `dms-greeter`、Hyprland、Quickshell 和 `greeter` 用户已存在，备份当前 `/etc/greetd/config.toml`，再将仓库中的 `[default_session]` 合入。启用 greetd 后，新设置在下次进入登录界面时生效。
@@ -223,9 +235,9 @@ build_dir=$(mktemp -d)
 
 g++ -std=c++23 -O2 -fPIC -shared $(pkg-config --cflags hyprland) \
   config/hypr/plugins/native-window-controls.cpp \
-  -o "$build_dir/native-window-controls-0.57.2-v1.9.so"
-install -Dm755 "$build_dir/native-window-controls-0.57.2-v1.9.so" \
-  "$config_home/hypr/plugins/native-window-controls-0.57.2-v1.9.so"
+  -o "$build_dir/native-window-controls-0.57.2-v1.11.so"
+install -Dm755 "$build_dir/native-window-controls-0.57.2-v1.11.so" \
+  "$config_home/hypr/plugins/native-window-controls-0.57.2-v1.11.so"
 
 tray=data/dms/tray-uniform/modules/TrayArtwork
 qt_moc=/usr/lib/qt6/moc
@@ -265,9 +277,11 @@ install -Dm755 "$bin_dir/screenshot-hidpi" "$data_home/dms/screenshot-hidpi"
 
 - `hyprctl configerrors` 应为空，`hyprctl plugin list` 应显示与版本匹配的 `native-window-controls`。
 - 在普通浮窗上检查拖动、最小化、从 Dock 恢复。将 Warp 最大化并用 ChatGPT 浮窗覆盖，通过 `Alt+Tab`、`Mod+Tab` 和 Dock 分别切回 Warp，检查能输入且仍是最大化。
+- 按住 `Mod+Alt+方向键` 检查浮窗是否停在当前屏幕可用区域内。连接第二台显示器后，分别试 `Mod+Ctrl+方向键` 和 `Mod+Shift+方向键`，确认窗口和鼠标一起跨屏、鼠标单独跨屏。
 - 在 FlClash 的浮动、最大化和还原状态都检查标题栏四边，确认内容贴合窗口边框。
 - 打开 SCX Manager，聚焦主窗时检查裁剪、圆角和焦点描边。其带父窗口的子对话框仍按弹窗规则显示。
 - 在 Hylki 的欢迎弹窗确认右上角关闭按钮完整可见，点击后弹窗正常关闭。
+- 用 WPS 编辑临时文档，检查浮动主窗的焦点描边是否贴合窗体，再输入拼音并核对候选框缩放。打开 Synology Drive 检查主窗的边框和界面缩放。用 GenOffice 关闭一份有未保存修改的临时文档，检查确认框上下边缘，再选择取消。
 - 从菜单打开腾讯会议，用 `hyprctl clients -j` 确认 `wemeetapp` 的 `xwayland` 为 `false`，登录窗口大小与当前输出的缩放匹配。用 `xdg-mime query default x-scheme-handler/wemeet` 确认会议链接由同一桌面入口处理。
 - 在微信登录后的主窗中输入拼音并选择中文候选。调整主窗大小，关闭到托盘，再从应用菜单打开，核对窗口是否恢复到上次尺寸。
 - 从菜单打开 QQ，用 `hyprctl clients -j` 确认 `QQ` 窗口的 `xwayland` 为 `false`。

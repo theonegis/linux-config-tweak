@@ -20,6 +20,7 @@
 #include <hyprland/src/protocols/core/Compositor.hpp>
 #include <hyprland/src/render/Context.hpp>
 #include <hyprland/src/render/ElementRenderer.hpp>
+#include <hyprland/src/render/pass/BorderPassElement.hpp>
 #include <hyprland/src/render/pass/SurfacePassElement.hpp>
 #include <hyprland/src/output/Monitor.hpp>
 #include <hyprland/src/xwayland/XWayland.hpp>
@@ -53,6 +54,7 @@ CFunctionHook* geometryUVHook = nullptr;
 CFunctionHook* geometryHitHook = nullptr;
 CFunctionHook* floatingBoundsHook = nullptr;
 CFunctionHook* surfaceBoxHook = nullptr;
+CFunctionHook* wpsBorderHook = nullptr;
 CFunctionHook* x11ClientMessageHook = nullptr;
 CHyprSignalListener wpsMouseButton;
 CHyprSignalListener wpsMouseMove;
@@ -94,6 +96,45 @@ bool hasInsetGeometry(const PHLWINDOW& window, const SP<CWLSurfaceResource>& sur
         surface->m_current.transform == WL_OUTPUT_TRANSFORM_NORMAL;
 }
 
+bool isWpsWindow(const PHLWINDOW& window);
+
+bool cropWpsFrame(const PHLWINDOW& window) {
+    return isWpsWindow(window) && window->isFloating() &&
+        Fullscreen::controller()->getFullscreenModes(window).internal == Fullscreen::FSMODE_NONE &&
+        !window->m_ruleApplicator->m_tagKeeper.isTagged(appPopupTag, true);
+}
+
+Vector2D wpsFrameInset(const SP<CWLSurfaceResource>& surface, const Vector2D& size) {
+    // At the WPS launcher’s 192 DPI its built-in frame is ten source pixels wide.
+    constexpr double frame = 10;
+    if (!surface || surface->m_current.bufferSize.x <= 2 * frame || surface->m_current.bufferSize.y <= 2 * frame ||
+        size.x <= 0 || size.y <= 0)
+        return {};
+    return (size / surface->m_current.bufferSize) * frame;
+}
+
+void insetWpsFrame(CBox& box, const Vector2D& inset) {
+    box.translate(inset);
+    box.w -= 2 * inset.x;
+    box.h -= 2 * inset.y;
+}
+
+using DrawWpsBorder = void (*)(void*, Render::CRenderContext&, WP<CBorderPassElement>, const CRegion&);
+
+void drawWpsBorder(void* renderer, Render::CRenderContext& ctx, WP<CBorderPassElement> element, const CRegion& damage) {
+    const auto original = reinterpret_cast<DrawWpsBorder>(wpsBorderHook->m_original);
+    const auto window = element ? element->m_data.window.lock() : nullptr;
+    if (!cropWpsFrame(window)) {
+        original(renderer, ctx, element, damage);
+        return;
+    }
+    auto& box = element->m_data.box;
+    const auto previous = box;
+    insetWpsFrame(box, wpsFrameInset(window->backend().surface(), box.size()));
+    original(renderer, ctx, element, damage);
+    box = previous;
+}
+
 using SurfaceTexBox = CBox (*)(CSurfacePassElement*);
 
 CBox surfaceBox(CSurfacePassElement* element) {
@@ -102,6 +143,16 @@ CBox surfaceBox(CSurfacePassElement* element) {
     const auto& window = data.pWindow;
     if (!window || data.popup)
         return original(element);
+
+    if (data.mainSurface && data.squishOversized && cropWpsFrame(window)) {
+        CBox box{data.localPos, {data.w, data.h}};
+        insetWpsFrame(box, wpsFrameInset(data.surface, box.size()));
+        data.localPos = box.pos();
+        data.w = box.w;
+        data.h = box.h;
+        data.squishOversized = false;
+        return original(element);
+    }
 
     const auto geometry = window->backend().geometry().box;
     const auto surface = window->backend().surface();
@@ -134,6 +185,15 @@ void croppedWindowUV(Render::IElementRenderer* renderer, Render::CRenderContext&
     PHLWINDOW window, SP<CWLSurfaceResource> surface, PHLMONITOR monitor, bool main,
     const Vector2D& projected, const Vector2D& unscaled, bool fractionalFix) {
     const auto original = reinterpret_cast<CalculateUV>(geometryUVHook->m_original);
+    if (main && cropWpsFrame(window)) {
+        original(renderer, ctx, window, surface, monitor, main, projected, unscaled, fractionalFix);
+        const auto inset = wpsFrameInset(surface, {1, 1});
+        if (inset != Vector2D{}) {
+            ctx.m_data.primarySurfaceUVTopLeft = inset;
+            ctx.m_data.primarySurfaceUVBottomRight = Vector2D{1, 1} - inset;
+        }
+        return;
+    }
     const auto box = window ? window->backend().geometry().box : CBox{};
     if (!main || !hasInsetGeometry(window, surface, box)) {
         original(renderer, ctx, window, surface, monitor, main, projected, unscaled, fractionalFix);
@@ -346,6 +406,17 @@ bool isAppPopup(const PHLWINDOW& window) {
         window->metadata().initialAppID() == "org.cachyos.scx-manager")
         return false;
 
+    // Synology Drive's main dialog is transient for an unmapped Qt client leader.
+    if (backend.isX11() && !traits.overrideRedirect && g_pXWayland && g_pXWayland->m_wm &&
+        window->metadata().initialAppID() == "cloud-drive-ui" && window->metadata().initialTitle() == "Synology Drive Client") {
+        const auto surface = lookupX11Surface(g_pXWayland->m_wm.get(), backend.clientID().id);
+        if (surface) {
+            const auto parent = surface->m_parent.lock();
+            if (!parent || !parent->m_mapped)
+                return false;
+        }
+    }
+
     if (traits.modal || traits.transient || traits.overrideRedirect || traits.suggestsNoBorder)
         return true;
 
@@ -426,6 +497,9 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
         reinterpret_cast<const void*>(fitFloatingBox));
     surfaceBoxHook = installHook(handle,
         "_ZN19CSurfacePassElement9getTexBoxEv", reinterpret_cast<const void*>(surfaceBox));
+    wpsBorderHook = installHook(handle,
+        "_ZN6Render2GL18CGLElementRenderer4drawERNS_14CRenderContextEN9Hyprutils6Memory12CWeakPointerI18CBorderPassElementEERKNS4_4Math7CRegionE",
+        reinterpret_cast<const void*>(drawWpsBorder));
     x11ClientMessageHook = installHook(handle,
         "_ZN4CXWM19handleClientMessageEP26xcb_client_message_event_t", reinterpret_cast<const void*>(handleX11ClientMessage));
     wpsMouseButton = Event::bus()->m_events.input.mouse.button.listen(trackWpsTitlebarButton);
@@ -440,7 +514,7 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
     for (const auto& window : Desktop::windowState()->windows())
         trackWindow(window);
 
-    return {"native-window-controls", "Native window controls and geometry.", "Local configuration", "1.9"};
+    return {"native-window-controls", "Native window controls and geometry.", "Local configuration", "1.11"};
 }
 
 APICALL EXPORT void PLUGIN_EXIT() {
@@ -452,6 +526,7 @@ APICALL EXPORT void PLUGIN_EXIT() {
     wpsTitlebarPress.reset();
     wpsDragWindow.reset();
     x11ClientMessageHook->unhook();
+    wpsBorderHook->unhook();
     surfaceBoxHook->unhook();
     floatingBoundsHook->unhook();
     geometryHitHook->unhook();

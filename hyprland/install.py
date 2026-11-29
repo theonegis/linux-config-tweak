@@ -38,12 +38,16 @@ DISPLAY_FIELDS = {
     },
 }
 SCREEN_FIELDS = {"screenPreferences": ["all"], "showOnLastDisplay": True}
-NATIVE_PLUGIN = "hypr/plugins/native-window-controls-0.57.2-v1.9.so"
+NATIVE_PLUGIN = "hypr/plugins/native-window-controls-0.57.2-v1.11.so"
 TRAY = Path("dms/tray-uniform")
 TRAY_LIBRARY = TRAY / "modules/TrayArtwork/libtrayartwork.so"
 TRAY_UNIT = Path("systemd/user/dms.service.d/60-tray-uniform.conf")
 GTK_MODULE = Path("gtk-3.0/modules/libdesktop-theme.so")
 DMS_WANTS = Path("systemd/user/hyprland-session.target.wants/dms.service")
+WOWTYPE_UNIT = Path("systemd/user/wowtype-fcitx5.service")
+WOWTYPE_DPI_UNIT = WOWTYPE_UNIT.with_suffix(".service.d") / "20-xwayland-dpi.conf"
+WOWTYPE_AUTOSTART = Path("autostart/org.fcitx.Fcitx5.desktop")
+WOWTYPE_RUNTIME = Path("wowtype-runtime")
 
 LUA_STRING = r"""(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')"""
 LUA_NUMBER = r"[-+]?\d+(?:\.\d+)?"
@@ -270,7 +274,7 @@ def stage_desktop(stage, homes):
     conf, data = stage / "config", stage / "data"
     system_data = os.environ.get("XDG_DATA_DIRS") or "/usr/local/share:/usr/share"
     applications = [Path(path) / "applications" for path in system_data.split(":") if Path(path).is_absolute()]
-    have_wowtype = os.access(homes["data"] / "wowtype-runtime/usr/bin/fcitx5", os.X_OK)
+    have_wowtype = os.access(homes["data"] / WOWTYPE_RUNTIME / "usr/bin/fcitx5", os.X_OK)
     for bucket in ("config", "data", "state"):
         for source in sorted((ROOT / bucket).rglob("*")):
             if not source.is_file() and not source.is_symlink():
@@ -285,7 +289,7 @@ def stage_desktop(stage, homes):
             if relative.parts[0] == "fcitx5" and relative.name == "profile":
                 if not have_wowtype or exists(homes["config"] / relative):
                     continue
-            if relative.name == "wowtype-fcitx5.service" and not have_wowtype:
+            if relative in {WOWTYPE_UNIT, WOWTYPE_DPI_UNIT, WOWTYPE_AUTOSTART} and not have_wowtype:
                 continue
             if relative.parts[0] == "applications" and not any((directory / relative.name).is_file() for directory in applications):
                 continue
@@ -343,12 +347,13 @@ def stage_desktop(stage, homes):
         '(Quickshell.env("XDG_DATA_HOME") || Quickshell.env("HOME") + "/.local/share") + "/dms/tray-uniform/wowtype-mode.py"',
     )
     write(tray_qml, qml)
-    wow_unit = conf / "systemd/user/wowtype-fcitx5.service"
-    if wow_unit.is_file():
-        unit = wow_unit.read_text(encoding="utf-8").replace(
-            "%h/.local/share/wowtype-runtime/run", systemd_quote(str(local_data / "wowtype-runtime/run").replace("$", "$$")),
-        )
-        write(wow_unit, unit)
+    if have_wowtype:
+        for relative, executable, prefix in ((WOWTYPE_UNIT, "run", ""), (WOWTYPE_DPI_UNIT, "set-xwayland-dpi", "-")):
+            unit_path = conf / relative
+            default = f"{prefix}%h/.local/share/{WOWTYPE_RUNTIME}/{executable}"
+            command = prefix + str(local_data / WOWTYPE_RUNTIME / executable)
+            unit = unit_path.read_text(encoding="utf-8")
+            write(unit_path, unit.replace(default, systemd_quote(command.replace("$", "$$"))))
     if not ((data / GTK_MODULE).is_file() or (local_data / GTK_MODULE).is_file()):
         uwsm = conf / "uwsm/env"
         lines = uwsm.read_text(encoding="utf-8").splitlines(keepends=True)
