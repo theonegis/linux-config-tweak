@@ -49,13 +49,14 @@
 
 **修复策略。** 插件 1.12 识别原生 Wayland 对话框并加上 `app-popup` 标签。窗口处于浮动状态且未最大化或全屏时，插件清除发给客户端的四条平铺边，用原先的尺寸发送新的 `configure` 事件。弹窗类型或窗口状态变化时重新计算，窗口退出适用范围时恢复 Hyprland 的平铺边标记。Lua 规则关闭弹窗的合成器装饰、圆角、描边、阴影和模糊，顶部和边缘由 GTK 或 libadwaita 绘制。
 
-**插件机制与版本。** Hyprland 官方提供 C++ 插件接口和 `hyprctl plugin load` 加载命令。仓库自行维护 `native-window-controls` 的实现，编译后的 `.so` 在 Hyprland 进程内运行。插件 1.12 使用 Hyprland 0.57.2 的内部接口，加载时检查 ABI。升级 Hyprland 时，先核对内部接口和对应版本的头文件，再重新编译并复测浮动对话框。[Hyprland 官方插件文档](https://wiki.hypr.land/hyprland-plugins/using-plugins/)
+**插件机制与版本。** Hyprland 官方提供 C++ 插件接口和 `hyprctl plugin load` 加载命令。仓库自行维护 `native-window-controls` 的实现，编译后的 `.so` 在 Hyprland 进程内运行。插件 1.12 以 Hyprland 0.57.2 为基准，加载时检查 ABI。升级后的编译和验证由[升级检查](#原生窗口插件升级检查)触发。[Hyprland 官方插件文档](https://wiki.hypr.land/hyprland-plugins/using-plugins/)
 
 | 实现文件 | 职责 |
 | --- | --- |
 | [`config/hypr/plugins/native-window-controls.cpp`](config/hypr/plugins/native-window-controls.cpp) | `isAppPopup` 识别对话框，`syncWaylandWindowState` 判定窗口状态，`reportWaylandWindowState` 更新平铺边并重新发送配置 |
-| [`config/hypr/window-controls.lua`](config/hypr/window-controls.lua) | 在 Hyprland 0.57.2 的会话启动时加载插件，把弹窗外观规则应用到 `app-popup` |
-| [`install.py`](install.py) | 检查 Hyprland 与开发头文件版本，将 C++ 源码编译并安装为 `native-window-controls-0.57.2-v1.12.so` |
+| [`config/hypr/window-controls.lua`](config/hypr/window-controls.lua) | 登录时启动兼容性检查，把弹窗外观规则应用到 `app-popup` |
+| [`config/hypr/plugins/check-native-window-controls.py`](config/hypr/plugins/check-native-window-controls.py) | 核对会话和头文件版本，编译插件，在隔离会话验证后加载 |
+| [`install.py`](install.py) | 部署源码、检查脚本及 Lua 配置 |
 
 此前 GenOffice 的保存确认框还有一处 GTK 3 样式调整。该调整针对空标题栏的上角和底色，由 GTK 3 主题模块加载。[`data/gtk-3.0/modules/desktop-theme.c`](data/gtk-3.0/modules/desktop-theme.c)
 
@@ -119,7 +120,7 @@ WPS Office、Writer、Spreadsheets、Presentation 和 PDF 的[桌面入口](data
 
 ### 一键安装
 
-先安装 Python 3.11 以上、Hyprland 0.57.2 或更新的 Lua 版本、带用户服务的 Dux Shell、Quickshell 和常用桌面依赖。完整安装还需要 C/C++ 编译器、`pkg-config`、Qt 6 QML/Quick 和 GTK 3 开发文件。Hyprland 0.57.2 需要同版本的 Hyprland 开发头文件。安装 Colloid-Catppuccin 后，脚本会生成配套的 Dock 图标。
+先安装 Python 3.11 以上、Hyprland 0.57.2 或更新的 Lua 版本、带用户服务的 Dux Shell、Quickshell 和常用桌面依赖。完整安装还需要 C/C++ 编译器、`pkg-config`、Qt 6 QML/Quick 和 GTK 3 开发文件。原生窗口插件需要[兼容性检查的依赖](#原生窗口插件升级检查)。安装 Colloid-Catppuccin 后，脚本会生成配套的 Dock 图标。
 
 克隆完整仓库后，以目标桌面的普通用户运行。建议先退出图形桌面，在 TTY 运行。
 
@@ -131,7 +132,7 @@ WPS Office、Writer、Spreadsheets、Presentation 和 PDF 的[桌面入口](data
 - 脚本遵循 XDG 配置、数据和状态目录。它先准备配置和编译插件，再将即将替换的现有文件备份到 `${XDG_STATE_HOME:-$HOME/.local/state}/hyprland-stacking/backups/` 下的时间戳目录。每份备份的 `manifest.json` 列出原路径、备份相对路径和本次新建的文件。
 - 已有 `hypr/dms/outputs.lua` 原样保留。独立的静态 `hl.monitor({...})` 调用和常见旧版 `monitor = ...` 行可以迁移到该模块。脚本遇到无法确定的动态规则或自定义布局时会停止。请先把活动的显示器规则集中在 `hypr/dms/outputs.lua`，再运行脚本。
 - 已有的 Dux 显示器配置、顶栏和 Dock 的屏幕分配及当前会话状态保留。新账户会获得仓库的默认顶栏、Dock 和自动匹配的显示器规则。
-- 脚本会将 Dux 加入 Hyprland 会话的用户服务。0.57.2 专用原生窗口插件只在对应版本编译。`--config-only` 仅安装配置及资源，适合已有插件或有意跳过本次构建的机器。发行版包、greetd、Firefox 配置档案及下文的应用专用设置按需配置。
+- 脚本会将 Dux 加入 Hyprland 会话的用户服务。`--config-only` 跳过安装时的 Qt 6 和 GTK 3 模块编译，仍安装登录时运行的原生窗口插件检查。发行版包、greetd、Firefox 配置档案及下文的应用专用设置按需配置。
 - 安装器在发现 WowType 用户运行时后安装 Fcitx5 自启动入口、用户服务和 XWayland DPI 启动步骤。WPS 覆盖入口只安装已存在对应发行版入口的应用组件。完整安装会构建 GenOffice 使用的 GTK 3 主题模块，由 UWSM 环境加载。
 
 完成后重新登录 Hyprland。若用户的 systemd 实例仍在运行，例如启用了 linger，在登录前运行 `systemctl --user daemon-reload` 以载入新的 Dux 服务覆盖。
@@ -242,20 +243,27 @@ hyprctl reload
 
 完整退出仍在托盘运行的微信或 QQ 后，从应用菜单重开，以便进程读取新的启动参数。如果旧的 `window-geometry.tsv` 已为微信存下异常尺寸，可在微信退出后备份该文件，删除 `wechat` 对应的一行，再重载 Hyprland，重新调整并保存主窗尺寸。
 
-### 构建本地插件
+### 原生窗口插件升级检查
 
-下面的命令从本目录运行。Hyprland 插件使用 `pkg-config hyprland` 提供的头文件路径，TrayArtwork 使用 Qt 6 的 `moc` 与开发库。
+每次登录 Hyprland 时，Lua 会启动检查脚本。脚本比对当前会话和磁盘上 Hyprland 的版本、ABI 和可执行文件。系统更新后仍在运行旧会话时，重新登录即可在新会话检查。首次使用，或合成器构建、插件源码及检查脚本变化时，脚本会用匹配的开发头文件重新编译，并在隔离的嵌套 Hyprland 中加载候选插件。GTK 4 测试会检查主窗口和浮动对话框的分类、圆角规则，以及客户端实际收到的平铺边状态。
+
+编译和测试都成功后才登记并加载构建产物。相同构建下次登录可复用通过验证的二进制，脚本会校验其摘要。失败时本次启动跳过插件加载，可查看 `${XDG_STATE_HOME:-$HOME/.local/state}/native-window-controls/last-check.log`。依赖包括 Python 3.11 以上、提供 GTK 4 绑定的 PyGObject、`dbus-run-session`、`g++`、`pkg-config` 和匹配 Hyprland 版本的开发头文件。
+
+在 Hyprland 会话中手动重新编译并检查，保留当前会话中的插件状态。
 
 ```bash
-config_home="${XDG_CONFIG_HOME:-$HOME/.config}"
+python3 "${XDG_CONFIG_HOME:-$HOME/.config}/hypr/plugins/check-native-window-controls.py" --check-only --force
+```
+
+省略 `--check-only` 时，脚本会在当前会话尚未加载此插件的情况下加载通过验证的构建。测试覆盖原生 Wayland 窗口的基本行为。升级后如果使用 WPS 等 XWayland 应用，仍应按下文复测边框和拖动。
+
+### 构建本地模块
+
+下面的命令从本目录运行。TrayArtwork 使用 Qt 6 的 `moc` 与开发库。
+
+```bash
 data_home="${XDG_DATA_HOME:-$HOME/.local/share}"
 build_dir=$(mktemp -d)
-
-g++ -std=c++23 -O2 -fPIC -shared $(pkg-config --cflags hyprland) \
-  config/hypr/plugins/native-window-controls.cpp \
-  -o "$build_dir/native-window-controls-0.57.2-v1.12.so"
-install -Dm755 "$build_dir/native-window-controls-0.57.2-v1.12.so" \
-  "$config_home/hypr/plugins/native-window-controls-0.57.2-v1.12.so"
 
 tray=data/dms/tray-uniform/modules/TrayArtwork
 qt_moc=/usr/lib/qt6/moc
@@ -275,7 +283,7 @@ install -Dm755 "$build_dir/libdesktop-theme.so" \
 systemctl --user daemon-reload
 ```
 
-Hyprland 原生窗口插件在新会话启动时加载。构建托盘扩展并安装好 Dux 服务覆盖文件后，可在 Hyprland 会话中用 `systemctl --user restart dms.service` 刷新 Shell。
+构建托盘扩展并安装好 Dux 服务覆盖文件后，可在 Hyprland 会话中用 `systemctl --user restart dms.service` 刷新 Shell。
 
 ### 构建区域截图助手
 

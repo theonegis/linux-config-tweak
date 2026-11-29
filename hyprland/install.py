@@ -38,7 +38,6 @@ DISPLAY_FIELDS = {
     },
 }
 SCREEN_FIELDS = {"screenPreferences": ["all"], "showOnLastDisplay": True}
-NATIVE_PLUGIN = "hypr/plugins/native-window-controls-0.57.2-v1.12.so"
 TRAY = Path("dms/tray-uniform")
 TRAY_LIBRARY = TRAY / "modules/TrayArtwork/libtrayartwork.so"
 TRAY_UNIT = Path("systemd/user/dms.service.d/60-tray-uniform.conf")
@@ -209,7 +208,7 @@ def compile_modules(stage):
     path_command("qs")
     build = stage / "build"
     build.mkdir()
-    config, data = stage / "config", stage / "data"
+    data = stage / "data"
     gpp, cc, pkg = (path_command(name) for name in ("g++", "cc", "pkg-config"))
     version = json.loads(subprocess.check_output([hyprland, "--version-json"], text=True))["version"]
     if not re.fullmatch(r"\d+\.\d+\.\d+", version) or tuple(map(int, version.split("."))) < (0, 57, 2):
@@ -221,15 +220,6 @@ def compile_modules(stage):
     def build_module(compiler, args, output):
         output.parent.mkdir(parents=True, exist_ok=True)
         subprocess.run([compiler, "-O2", "-fPIC", "-shared", *args, "-o", output], check=True)
-
-    if version == "0.57.2":
-        headers = subprocess.check_output([pkg, "--modversion", "hyprland"], text=True).strip()
-        if headers != version:
-            raise ValueError(f"Hyprland {version} 与开发头文件 {headers} 版本不一致")
-        source = ROOT / "config/hypr/plugins/native-window-controls.cpp"
-        build_module(gpp, ["-std=c++23", *flags("--cflags", "hyprland"), source], config / NATIVE_PLUGIN)
-    else:
-        print(f"Hyprland {version}：跳过为 0.57.2 定制的原生窗口插件。")
 
     qt = ("Qt6Qml", "Qt6Quick")
     moc = Path(subprocess.check_output([pkg, "--variable=libexecdir", "Qt6Core"], text=True).strip()) / "moc"
@@ -623,7 +613,7 @@ def main():
             else:
                 stage_desktop(stage, homes)
                 if not args.config_only:
-                    print("正式安装还会编译 Qt 6、GTK 3 模块及匹配版本的 Hyprland 插件。")
+                    print("正式安装还会编译 Qt 6 和 GTK 3 模块。原生窗口插件在登录 Hyprland 后检测、编译和验证。")
                 apply(stage, homes, True)
             return
         if args.rollback:
