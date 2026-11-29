@@ -60,7 +60,19 @@ local function work_area(monitor)
 	}
 end
 
+local function is_app_popup(window)
+	for _, tag in ipairs(window.tags or {}) do
+		if tag == "app-popup" or tag == "app-popup*" then
+			return true
+		end
+	end
+	return false
+end
+
 local function app_key(window)
+	if is_app_popup(window) then
+		return
+	end
 	local app = window.initial_class
 	if app and app ~= "" and not app:find("[\t\r\n]") then
 		return app
@@ -68,7 +80,7 @@ local function app_key(window)
 end
 
 local function floating_box(window)
-	if not window.floating or window.fullscreen ~= 0 or not window.monitor or
+	if is_app_popup(window) or not window.floating or window.fullscreen ~= 0 or not window.monitor or
 		not window.workspace or window.workspace.special then
 		return
 	end
@@ -111,14 +123,25 @@ local function place_window(window, restore)
 end
 
 hl.on("window.open", function(window)
-	place_window(window, true)
 	local address = window.address
-	hl.timer(function()
+	local stable_id = window.stable_id
+	local function place_open_window(restore)
 		local target = hl.get_window("address:" .. address)
-		if target then
-			place_window(target, false)
+		if not target or target.stable_id ~= stable_id then
+			return
+		end
+		place_window(target, restore)
+		if not restore then
 			last_floating[address] = floating_box(target)
 		end
+	end
+
+	-- The plugin adds the popup tag while handling this same open event.
+	hl.timer(function()
+		place_open_window(true)
+	end, { timeout = 1, type = "oneshot" })
+	hl.timer(function()
+		place_open_window(false)
 	end, { timeout = 120, type = "oneshot" })
 end)
 
@@ -134,9 +157,13 @@ end)
 
 local function remember_open_windows()
 	for _, window in ipairs(hl.get_windows()) do
-		local box = floating_box(window)
-		if box then
-			last_floating[window.address] = box
+		if is_app_popup(window) then
+			last_floating[window.address] = nil
+		else
+			local box = floating_box(window)
+			if box then
+				last_floating[window.address] = box
+			end
 		end
 	end
 end
