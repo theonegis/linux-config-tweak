@@ -1,5 +1,13 @@
 -- Hyprland configuration (Lua) — https://wiki.hypr.land/configuring/
 
+-- Use the matching platform theme for both Qt generations.
+hl.env("QT_QPA_PLATFORMTHEME", "qt6ct:qt5ct")
+local qt5_plugins = (os.getenv("XDG_DATA_HOME") or os.getenv("HOME") .. "/.local/share") .. "/qt5ct/plugins"
+local qt_plugin_path = os.getenv("QT_PLUGIN_PATH") or ""
+if not (":" .. qt_plugin_path .. ":"):find(":" .. qt5_plugins .. ":", 1, true) then
+	hl.env("QT_PLUGIN_PATH", qt5_plugins .. (qt_plugin_path == "" and "" or ":" .. qt_plugin_path))
+end
+
 -- DMS_STARTUP_BEGIN
 hl.on("hyprland.start", function()
 	hl.exec_cmd("dbus-update-activation-environment --systemd --all")

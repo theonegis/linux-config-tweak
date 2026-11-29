@@ -57,9 +57,16 @@
 
 - [`greetd/config.toml`](system/etc/greetd/config.toml) 将默认 Greeter 指向 `/usr/bin/dms-greeter --command hyprland`。当前 `display-manager.service` 对应 `greetd.service`。仓库同时保留 [greetd 会话列表](system/etc/greetd/environments) 与 [Hyprland 的 NVIDIA 条件环境脚本](system/etc/profile.d/Hyprland.sh)，用于对照现有安装。
 - Dux Files 同时接管 `Mod+E`、Dock 的固定入口和 `inode/directory` 默认关联。标准会话由 Hyprland 启动钩子同步 D-Bus 激活环境并启动 `hyprland-session.target`。使用 UWSM 会话时，[UWSM 环境](config/uwsm/env) 提供相应的 Qt、GTK、Electron 和光标配置。
-- [Fontconfig](config/fontconfig/conf.d/)、[`qt5ct`](config/qt5ct/) 和 [`qt6ct`](config/qt6ct/) 保存应用字体与回退设置，ChatGPT 单独有 CJK 回退。GTK 的窗口控件顺序可用 `gsettings set org.gnome.desktop.wm.preferences button-layout ':minimize,maximize,close'` 恢复。GTK 2/3 的配置基线是 ZorinGreen-Light。GTK 3 的 [主题模块](data/gtk-3.0/modules/desktop-theme.c) 在 UWSM 环境下可加载，并保留对 LibreOffice 的配色例外。图标主题依赖系统已有的 Colloid-Catppuccin 和本机的 Colloid-Catppuccin-Uniform 派生主题。
+- GTK 的窗口控件顺序可用 `gsettings set org.gnome.desktop.wm.preferences button-layout ':minimize,maximize,close'` 恢复。GTK 2/3 的配置基线是 ZorinGreen-Light。GTK 3 的 [主题模块](data/gtk-3.0/modules/desktop-theme.c) 在 UWSM 环境下可加载，并保留对 LibreOffice 的配色例外。图标主题依赖系统已有的 Colloid-Catppuccin 和本机的 Colloid-Catppuccin-Uniform 派生主题。
 
 - GTK 4 会话保留 `Adwaita` 主题名。[用户级主题映射](data/themes/Adwaita) 将普通 GTK 4 应用所用的 `Adwaita/gtk-4.0` 指向 `ZorinBlue-Light/gtk-4.0`。libadwaita 应用在初始化时改用 `Adwaita-empty`，由自己的样式管理器载入外观，继续跟随原有配色和浅色／深色偏好。映射只包含 `gtk-4.0`，普通 GTK 4 应用可直接继承，音量控制也走标准应用入口。[libadwaita 样式实现](https://github.com/GNOME/libadwaita/blob/1.10.0/src/adw-style-manager.c#L411-L436)。
+
+### GTK 与 Qt 界面字体和应用入口
+
+- GTK 3、GTK 4 和 libadwaita 使用会话的 `org.gnome.desktop.interface font-name`。GTK 3 和 GTK 4 的 `settings.ini` 都记录 `Inter 11`，供未提供会话设置的环境使用。
+- [`qt5ct`](config/qt5ct/qt5ct.conf) 和 [`qt6ct`](config/qt6ct/qt6ct.conf) 将通用界面字体设为 `Inter 11`。[`hyprland.lua`](config/hypr/hyprland.lua) 与 [UWSM 环境](config/uwsm/env) 设置 `QT_QPA_PLATFORMTHEME=qt6ct:qt5ct`，让 Qt 5 和 Qt 6 各自找到对应插件。[Fontconfig 回退](config/fontconfig/conf.d/52-qt-ui-fallback.conf) 用 Sarasa UI SC 补齐 Inter 缺少的中文字符，ChatGPT 另有 [CJK 回退配置](config/fontconfig/conf.d/53-chatgpt-cjk.conf)。
+- [Print Settings 的桌面入口](data/applications/system-config-printer.desktop) 启用 `ZorinBlue-Light`，并通过 `FONTCONFIG_FILE` 为该进程加载[专用字体配置](config/fontconfig/system-config-printer.conf)。它包含系统 Fontconfig 配置，并在应用请求 GTK 的默认 Adwaita Sans 时优先匹配 Inter 和 Sarasa UI SC。
+- [Keyboard Layout](data/applications/kbd-layout-viewer5.desktop) 和 [Fcitx 5 Migration Wizard](data/applications/org.fcitx.fcitx5-migrator.desktop) 的用户级桌面入口设置 `NoDisplay=true`，让应用菜单和 Dux Spotlight 省略这两个项目。原有命令仍可直接调用。
 
 ## 在另一台机器恢复
 
@@ -88,6 +95,25 @@ fi
 ```
 
 关闭并重开应用以读取主题。音量控制应使用 Zorin 蓝色样式，GNOME 计算器应保留 libadwaita 外观。
+
+### 恢复界面字体和应用入口
+
+安装 Inter、Sarasa UI SC、Fontconfig 和与系统 Qt 版本匹配的 `qt5ct`、`qt6ct`。Qt 也会搜索用户级 `qt5ct` 插件目录 `${XDG_DATA_HOME:-$HOME/.local/share}/qt5ct/plugins/platformthemes`。Print Settings 还需要 `system-config-printer` 和提供 `ZorinBlue-Light` GTK 3 样式的主题包。
+
+先合入 GTK、Qt、Hyprland 和 `config/fontconfig/conf.d/` 的配置，再从 `hyprland` 目录执行以下命令。已有同名桌面入口时，可只合入相关的 `Exec` 或 `NoDisplay` 字段。
+
+```bash
+config_home="${XDG_CONFIG_HOME:-$HOME/.config}"
+data_home="${XDG_DATA_HOME:-$HOME/.local/share}"
+gsettings set org.gnome.desktop.interface font-name 'Inter 11'
+install -Dm644 config/fontconfig/system-config-printer.conf \
+  "$config_home/fontconfig/system-config-printer.conf"
+install -d "$data_home/applications"
+install -m 0644 data/applications/{system-config-printer,kbd-layout-viewer5,org.fcitx.fcitx5-migrator}.desktop \
+  "$data_home/applications/"
+```
+
+新开 Hyprland 会话后，应用启动器和 D-Bus 激活环境会继承 Qt 的平台主题配置，重开应用即可加载字体。
 
 ### 构建本地插件
 
@@ -147,6 +173,8 @@ install -Dm755 "$bin_dir/screenshot-hidpi" "$data_home/dms/screenshot-hidpi"
 - 在 Hylki 的欢迎弹窗确认右上角关闭按钮完整可见，点击后弹窗正常关闭。
 - 按住 `Alt+Tab` 观察缩略图，分别用两种松键顺序完成切换。检查四指上滑只列出未最小化的窗口，四指下滑能到桌面。
 - 分别试三种截图和输入状态，检查候选皮肤、托盘字标及窗口缩略图的中英文字体。
+- 用 `gsettings get org.gnome.desktop.interface font-name` 确认 GTK 会话字体为 `Inter 11`。在 GTK 3、GTK 4、libadwaita、Qt 5 和 Qt 6 的界面中核对中英混排。Print Settings 的英文使用 Inter，中文字形回退到 Sarasa UI SC，并使用 Zorin 蓝色样式。
+- 打开 Dux Spotlight，搜索 Keyboard Layout 和 Fcitx 5 Migration Wizard，确认两者都已隐藏。
 - 用 `systemctl status display-manager.service` 核对 greetd，用 `xdg-mime query default inode/directory` 核对 Dux Files。
 
 快照包含复现上述行为需要的配置和源码。窗口位置、剪贴板、通知、启动器搜索历史、词库与自定义词、缓存、系统登录备份、应用与编译产物留在本机。
