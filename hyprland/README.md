@@ -260,7 +260,7 @@ hyprctl reload
 python3 "${XDG_CONFIG_HOME:-$HOME/.config}/hypr/plugins/check-native-window-controls.py" --check-only --force
 ```
 
-省略 `--check-only` 时，脚本会在当前会话尚未加载此插件的情况下加载通过验证的构建。实际 WPS 更新可能改变标题栏布局或自绘边框宽度，遇到这类变化可按下文用临时文档复测。
+省略 `--check-only` 时，脚本会在当前会话尚未加载此插件的情况下加载通过验证的构建。实际 WPS 更新可能改变标题栏布局或自绘边框宽度，遇到这类变化可按 [WPS 实机验证](#wps-实机验证) 用临时文档复测。
 
 ### 构建本地模块
 
@@ -313,7 +313,7 @@ install -Dm755 "$bin_dir/screenshot-hidpi" "$data_home/dms/screenshot-hidpi"
 - 打开 SCX Manager，聚焦主窗时检查裁剪、圆角和焦点描边。其带父窗口的子对话框仍按弹窗规则显示。
 - 在 Hylki 的欢迎弹窗确认右上角关闭按钮完整可见，点击后弹窗正常关闭。
 - 按 [GTK 浮动对话框的验证步骤](#gtk-浮动对话框顶部看起来被裁掉) 检查顶部边缘、标题和按钮。
-- 用 WPS 编辑临时文档，检查浮动主窗的焦点描边是否贴合窗体，再输入拼音并核对候选框缩放。打开 Synology Drive 检查主窗的边框和界面缩放。用 GenOffice 关闭一份有未保存修改的临时文档，检查确认框上下边缘，再选择取消。
+- 按 [WPS 实机验证](#wps-实机验证) 检查描边和标题栏拖动，再输入拼音并核对候选框缩放。打开 Synology Drive 检查主窗的边框和界面缩放。用 GenOffice 关闭一份有未保存修改的临时文档，检查确认框上下边缘，再选择取消。
 - 从菜单打开腾讯会议，用 `hyprctl clients -j` 确认 `wemeetapp` 的 `xwayland` 为 `false`，登录窗口大小与当前输出的缩放匹配。用 `xdg-mime query default x-scheme-handler/wemeet` 确认会议链接由同一桌面入口处理。
 - 在微信登录后的主窗中输入拼音并选择中文候选。调整主窗大小，关闭到托盘，再从应用菜单打开，核对窗口是否恢复到上次尺寸。
 - 从菜单打开 QQ，用 `hyprctl clients -j` 确认 `QQ` 窗口的 `xwayland` 为 `false`。
@@ -323,5 +323,18 @@ install -Dm755 "$bin_dir/screenshot-hidpi" "$data_home/dms/screenshot-hidpi"
 - 用 `gsettings get org.gnome.desktop.interface font-name` 确认 GTK 会话字体为 `Inter 11`。在 GTK 3、GTK 4、libadwaita、Qt 5 和 Qt 6 的界面中核对中英混排。Print Settings 的英文使用 Inter，中文字形回退到 Sarasa UI SC，并使用 Zorin 蓝色样式。
 - 打开 Dux Spotlight，搜索 Keyboard Layout 和 Fcitx 5 Migration Wizard，确认两者都已隐藏。
 - 用 `systemctl status display-manager.service` 核对 greetd，用 `xdg-mime query default inode/directory` 核对 Dux Files。
+
+#### WPS 实机验证
+
+测试环境为 Hyprland 0.57.2、`native-window-controls` 1.12、本机 WPS Writer（`wps-office-365` 12.1.2.29183-1）和 2 倍缩放的内屏。通过应用菜单的 WPS Writer 入口打开一份临时 `.docx`。聚焦文档窗口后，用 `hyprctl -j activewindow` 确认 `initialClass` 为 `wpsoffice`，且 `xwayland`、`floating` 都为 `true`。复测时可用同一命令记录窗口的 `at`、`size` 和 `fullscreen`。
+
+| 验证项 | 操作 | 本机实测结果 |
+| --- | --- | --- |
+| 浮窗焦点描边 | 在空工作区截取桌面作为对照。打开并聚焦浮动主窗，截取窗口和周围区域，比较上、下、左、右四边的中点 | 四边均从桌面背景直接过渡到绿色描边和窗体。外侧与空桌面图的每通道差值不超过 4，未见灰色填充或透明带 |
+| 最大化拖动还原 | 记录浮窗尺寸并最大化。按住标题栏中段的空白处，先轻移鼠标，再拖过 8 个逻辑像素的阈值，保持左键按下 | 轻移时仍为最大化。超过阈值后立即恢复到原来的 `1425 × 746` 逻辑像素，抓取点仍在标题栏内，距窗口上沿 26 个逻辑像素 |
+| 跟随鼠标和松手停止 | 左键保持按下时，在可用区域内继续移动鼠标。记录窗口位置，松手，再单独移动鼠标 | 鼠标向右 43、向下 36 个逻辑像素时，窗口从 `[16, 123]` 移到 `[59, 159]`。松手前后和再次移动鼠标后，窗口位置都为 `[59, 159]` |
+| 拖出屏幕边缘 | 再做一次拖动，使窗口左侧越过屏幕边缘，随后松手并移动鼠标 | 按住时左上角为 `[-27, 159]`。松手后回到 `[8, 159]`，窗口尺寸保持不变。该结果对应可用区约束。[`window-placement.lua`](config/hypr/window-placement.lua) |
+
+验证完成后关闭临时文档窗口并返回原工作区。
 
 快照包含复现上述行为需要的配置和源码。窗口位置、剪贴板、通知、启动器搜索历史、词库与自定义词、缓存、系统登录备份、应用与编译产物留在本机。
