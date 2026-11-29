@@ -139,7 +139,66 @@ AUTO_DOCK_EDGE_EDITS = (
 )
 
 
-def apply_dock_icon_edits(ui, label, replacements):
+APP_ARTWORK_EDITS = (
+    (
+        Path("Common/Paths.qml"),
+        "import qs.Services\n",
+        "import qs.Services\nimport TrayArtwork 1.0\n",
+    ),
+    (
+        Path("Common/Paths.qml"),
+        "    function getAppIcon(appId: string, desktopEntry: var): string {\n",
+        """    ArtworkBounds { id: appArtwork }
+
+    function colloidAppArtwork(source: string): string {
+        const theme = IconThemeService.managedTheme;
+        if (source.startsWith("file://") && /^Colloid(?:-|$)/i.test(theme)
+                && typeof appArtwork.appIconArtwork === "function")
+            return appArtwork.appIconArtwork(source);
+        return source;
+    }
+
+    function getAppIcon(appId: string, desktopEntry: var): string {
+""",
+    ),
+    (
+        Path("Common/Paths.qml"),
+        "            return themedIconPath(desktopEntry.icon);",
+        """            const icon = String(desktopEntry.icon);
+            if (icon.startsWith("/") || icon.startsWith("~/") || icon.startsWith("file://"))
+                return resolveIconUrl(icon);
+            return themedIconPath(icon);""",
+    ),
+    (
+        Path("Modules/Dock/DockAppButton.qml"),
+        "                    return Paths.getAppIcon(appData.appId, cachedDesktopEntry);",
+        """                    const source = Paths.getAppIcon(appData.appId, cachedDesktopEntry);
+                    return Paths.isDmsAppId(appData.appId) ? source : Paths.colloidAppArtwork(source);""",
+    ),
+    (
+        Path("DCommon/Widgets/AppIconRenderer.qml"),
+        "    required property int iconSize\n",
+        "    required property int iconSize\n    property string resolvedAppArtwork: \"\"\n",
+    ),
+    (
+        Path("DCommon/Widgets/AppIconRenderer.qml"),
+        "        return Paths.resolveIconPath(iconValue);",
+        "        return resolvedAppArtwork || Paths.resolveIconPath(iconValue);",
+    ),
+    *(
+        (
+            Path(f"Modals/DLauncherV2/Components/{view}.qml"),
+            "iconValue: root.iconValue\n",
+            "iconValue: root.iconValue\n" + " " * indent
+            + 'resolvedAppArtwork: root.item?.type === "app" && root.item?.iconType === "image"'
+            + ' ? Paths.colloidAppArtwork(Paths.resolveIconUrl(root.iconValue)) : ""\n',
+        )
+        for view, indent in (("LauncherRow", 8), ("LauncherTile", 20))
+    ),
+)
+
+
+def apply_icon_edits(ui, label, replacements):
     edits = {}
     for relative_path, before, after in replacements:
         path = ui / relative_path
@@ -173,9 +232,10 @@ def prepare(binary, cache):
             try:
                 ui = bundled_ui(binary, scratch)
                 apply_tray_rule(ui)
-                apply_dock_icon_edits(ui, "Settings", SETTINGS_ICON_EDITS)
-                apply_dock_icon_edits(ui, "Trash", TRASH_ICON_EDITS)
-                apply_dock_icon_edits(ui, "automatic white edge", AUTO_DOCK_EDGE_EDITS)
+                apply_icon_edits(ui, "Settings", SETTINGS_ICON_EDITS)
+                apply_icon_edits(ui, "Trash", TRASH_ICON_EDITS)
+                apply_icon_edits(ui, "automatic white edge", AUTO_DOCK_EDGE_EDITS)
+                apply_icon_edits(ui, "Colloid app artwork", APP_ARTWORK_EDITS)
                 ui.chmod(ui.stat().st_mode | stat.S_IWUSR)
                 ui.rename(destination)
             finally:

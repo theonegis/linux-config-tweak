@@ -8,10 +8,25 @@
 #include <QtQml/qqml.h>
 #include <algorithm>
 
+#include "app-artwork.h"
+
 class ArtworkBounds : public QObject {
     Q_OBJECT
 public:
     using QObject::QObject;
+
+    Q_INVOKABLE QString appIconArtwork(const QUrl &source) const {
+        if (!source.isLocalFile())
+            return source.toString();
+        const auto parts = source.path().split(u'/');
+        for (qsizetype index = 1; index < parts.size(); ++index) {
+            if ((parts[index - 1] == "icons" || parts[index - 1] == ".icons")
+                && (parts[index] == "Colloid" || parts[index].startsWith("Colloid-")))
+                return source.toString();
+        }
+        return QStringLiteral("image://colloid-app/")
+            + QString::fromLatin1(source.toEncoded().toBase64(QByteArray::Base64UrlEncoding | QByteArray::OmitTrailingEquals));
+    }
 
     Q_INVOKABLE bool needsDockEdgeForSource(const QUrl &source) const {
         if (source.isLocalFile()) {
@@ -135,6 +150,10 @@ class TrayArtworkPlugin : public QQmlExtensionPlugin {
 public:
     void registerTypes(const char *uri) override {
         qmlRegisterType<ArtworkBounds>(uri, 1, 0, "ArtworkBounds");
+    }
+
+    void initializeEngine(QQmlEngine *engine, const char *) override {
+        engine->addImageProvider("colloid-app", new AppArtworkProvider);
     }
 };
 

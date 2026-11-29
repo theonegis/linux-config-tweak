@@ -82,6 +82,7 @@
 - [输入状态监听器](data/dms/tray-uniform/wowtype-mode.py) 每 200 毫秒查询 Fcitx5 D-Bus 的当前输入法和 WowType 自己的模式，只在状态变更时给 QML 发 JSON。短暂没有聚焦的文本框时保留最后已知输入法。使用其他输入法或 WowType 的翻译模式时显示原图标。
 - [托盘启动覆盖](config/systemd/user/dms.service.d/60-tray-uniform.conf) 让 [`prepare.py`](data/dms/tray-uniform/prepare.py) 解出已安装版本的内置 UI，并将原始、定制和新版托盘文件三方合并。合并失败，或定制界面启动后 30 秒内异常退出时，会使用 Dux 内置 UI。运行超过 30 秒后异常退出时，服务重启会继续使用定制界面，避免输入法字标、Settings 和垃圾桶图标一起恢复成默认外观。
 - 同一个启动覆盖为 Dux Settings 和垃圾桶使用 Colloid 图标，并给新加入 Dock 的白色或浅灰色圆角底板加细浅灰边。SVG 和栅格图都先渲染到 128 × 128 再判断，已带边线的图标会跳过。切换 Dux 二进制版本后会重新生成覆盖。若新版改变相关 QML，各组单独跳过并在服务日志记录原因。当前覆盖已在 Dux 2.1.2 验证。
+- Dux 使用 Colloid 系列主题时，Dock 和应用启动器列表、网格共用[图标量测模块](data/dms/tray-uniform/modules/TrayArtwork/app-artwork.h)。来自 Colloid 的图标直接沿用。其他应用的 SVG 或栅格图标先按 128 × 128 量测可见边界、不透明面积和四角。外框接近 Colloid 的图标沿用原图。其余图标按等比例缩放，居中放在约占槽位宽度 `87.5%` 的白色圆角底板上，底板带一圈灰色细边。Dux 识别到新应用后会自动应用这项样式。原始图标文件、应用入口和托盘状态字标保留原样。
 - 可选的 [日历托盘隐藏配置](config/systemd/user/dms.service.d/61-hide-calendar-tray.conf) 给 `dms.service` 设置 `DMS_HIDE_TRAYIDS=dank-calendar`，由 Dux 托盘组件过滤。
 - [高 DPI 截图补丁](patches/dux-shell-2.1.2-screenshot-hidpi.patch) 以输出缩放倍率生成截图工具条和指针提示，使用 Pango/Cairo 渲染浮层文字。只给区域截图调用单独编译的 `screenshot-hidpi`，找不到时回退到 `dms screenshot region`。窗口和全屏截图直接用 Dux 自带命令。[Dux 源码许可证](patches/dux-shell-LICENSE)。
 - [Fcitx5 配置](config/fcitx5/) 将 WowType 设为默认输入法，保留美式键盘。候选栏使用仓库的 [微信输入法 SVG 主题](../fcitx5-theme)，浅色为 `wechat-light`，深色为 `wechat-dark`。当前机器使用 [WowType 用户服务](config/systemd/user/wowtype-fcitx5.service) 和本地 [运行包装器](data/wowtype-runtime/run)。
@@ -90,6 +91,7 @@
 
 - [`greetd/config.toml`](system/etc/greetd/config.toml) 将 Dux Greeter 设为默认登录界面，启动 Hyprland，并使用 `/var/cache/dms-greeter` 保存缓存。当前 `display-manager.service` 对应 `greetd.service`。仓库也保留 [greetd 会话列表](system/etc/greetd/environments) 与 [Hyprland 的 NVIDIA 条件环境脚本](system/etc/profile.d/Hyprland.sh)。
 - Dux Files 同时接管 `Mod+E`、Dock 的固定入口和 `inode/directory` 默认关联。标准会话由 Hyprland 启动钩子同步 D-Bus 激活环境并启动 `hyprland-session.target`。使用 UWSM 会话时，[UWSM 环境](config/uwsm/env) 提供相应的 Qt、GTK、Electron 和光标配置。
+- Dux Files 的设备侧栏依赖 `udisks2`，网络位置依赖 `gvfs`。CachyOS 可用 `sudo pacman -S --needed udisks2 gvfs` 补齐。D-Bus 按需启动两项服务。可用 `dfiles ipc devices.list --json` 和 `dfiles ipc network.mounts --json` 确认两项都返回 `available: true`。
 - GTK 的窗口控件顺序可用 `gsettings set org.gnome.desktop.wm.preferences button-layout ':minimize,maximize,close'` 恢复。GTK 2 保留 ZorinGreen-Light，GTK 3 的 `settings.ini` 按本机会话使用 ZorinBlue-Light。UWSM 下加载 [GTK 3 主题模块](data/gtk-3.0/modules/desktop-theme.c) 时，沿用模块的 ZorinGreen-Light 默认样式及 Firefox、LibreOffice 等应用的例外。图标主题依赖 Colloid-Catppuccin 和派生主题 Colloid-Catppuccin-Uniform。
 - Firefox 的 Hyprland 规则去掉合成器外框。启用 GTK 3 主题模块时，Firefox 进程使用 Adwaita 并清除 GTK 装饰边距和阴影。浏览器界面使用 Firefox 自带的浅色主题。
 - GenOffice 的 Electron 保存确认框使用 GTK 3 绘制。对话框下缘有圆角，顶部空标题栏仍用不同的底色和直角样式。[主题模块](data/gtk-3.0/modules/desktop-theme.c) 只在 GenOffice 进程中将空标题栏的上角和底色对齐到 ZorinGreen-Light 的对话框正文。更新模块后完全退出并重开 GenOffice。
