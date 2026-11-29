@@ -1,3 +1,4 @@
+#include <hyprland/src/desktop/state/FocusState.hpp>
 #include <hyprland/src/desktop/state/WindowState.hpp>
 #include <hyprland/src/desktop/state/ViewHitTester.hpp>
 #include <hyprland/src/desktop/view/Popup.hpp>
@@ -6,10 +7,12 @@
 #include <hyprland/src/desktop/view/window/WindowBackend.hpp>
 #include <hyprland/src/event/EventBus.hpp>
 #include <hyprland/src/helpers/MiscFunctions.hpp>
+#include <hyprland/src/layout/LayoutManager.hpp>
 #include <hyprland/src/layout/algorithm/floating/default/DefaultFloatingAlgorithm.hpp>
 #include <hyprland/src/layout/space/Space.hpp>
 #include <hyprland/src/layout/target/Target.hpp>
 #include <hyprland/src/managers/fullscreen/FullscreenController.hpp>
+#include <hyprland/src/managers/SeatManager.hpp>
 #include <hyprland/src/plugins/PluginAPI.hpp>
 #include <hyprland/src/plugins/HookSystem.hpp>
 #include <hyprland/src/protocols/XDGShell.hpp>
@@ -18,11 +21,15 @@
 #include <hyprland/src/render/ElementRenderer.hpp>
 #include <hyprland/src/render/pass/SurfacePassElement.hpp>
 #include <hyprland/src/output/Monitor.hpp>
+#include <hyprland/src/xwayland/XWayland.hpp>
 
+#include <algorithm>
+#include <optional>
 #include <stdexcept>
 #include <string_view>
 #include <vector>
 #include <dlfcn.h>
+#include <linux/input-event-codes.h>
 
 namespace {
 
@@ -39,6 +46,17 @@ CFunctionHook* geometryUVHook = nullptr;
 CFunctionHook* geometryHitHook = nullptr;
 CFunctionHook* floatingBoundsHook = nullptr;
 CFunctionHook* flClashSurfaceHook = nullptr;
+CFunctionHook* x11ClientMessageHook = nullptr;
+CHyprSignalListener wpsMouseButton;
+CHyprSignalListener wpsMouseMove;
+PHLWINDOWREF wpsDragWindow;
+
+struct WpsTitlebarPress {
+    PHLWINDOWREF window;
+    Vector2D position;
+};
+
+std::optional<WpsTitlebarPress> wpsTitlebarPress;
 
 using FitFloatingBox = CBox (*)(Layout::Floating::CDefaultFloatingAlgorithm*,
     const CBox&, SP<Layout::ITarget>, bool);
@@ -145,6 +163,126 @@ CFunctionHook* installHook(HANDLE handle, const char* name, const void* replacem
     return hook;
 }
 
+bool isWpsWindow(const PHLWINDOW& window) {
+    if (!validMapped(window) || window->isHidden() || !window->backend().isX11() ||
+        window->backend().traits().overrideRedirect)
+        return false;
+
+    const auto& app = window->metadata().initialAppID();
+    return app == "wpsoffice" || app == "wps" || app == "wpp" || app == "et" || app == "wpspdf";
+}
+
+bool isMaximizedWpsTitlebar(const PHLWINDOW& window, const Vector2D& position) {
+    if (!isWpsWindow(window) || Fullscreen::controller()->getFullscreenModes(window).internal != Fullscreen::FSMODE_MAXIMIZED)
+        return false;
+
+    const auto box = window->geometricBox(Desktop::View::IGeometric::GEOMETRIC_CURRENT);
+    const auto local = position - box.pos();
+    // Leave room for WPS's tab controls on the left and account/window buttons on the right.
+    return local.y >= 8 && local.y <= 38 && local.x >= std::max(360.0, box.w * 0.50) &&
+        local.x <= std::min(box.w * 0.80, box.w - 230.0);
+}
+
+bool beginWpsTitlebarDrag(const PHLWINDOW& window, std::optional<Vector2D> maximizedPress = std::nullopt) {
+    const auto surface = window->backend().surface();
+    const auto target = window->layoutTarget();
+    if (!target || !surface || g_pSeatManager->m_state.pointerFocus.lock() != surface ||
+        !g_pInputManager->hasHeldButtons() || g_layoutManager->dragController()->target() || !target->workspace())
+        return false;
+
+    if (maximizedPress && target->floating()) {
+        const auto maximized = target->position();
+        const auto grab = *maximizedPress - maximized.pos();
+        Fullscreen::controller()->setFullscreenMode(window, Fullscreen::FSMODE_NONE);
+        const auto restored = target->position();
+        const Vector2D hotspot{
+            std::clamp(grab.x / maximized.w, 0.0, 1.0) * restored.w,
+            std::clamp(grab.y, 0.0, std::max(0.0, restored.h - 1)),
+        };
+        // Set the restored geometry before starting the native drag so the cursor stays on the title bar.
+        target->setPositionGlobal({g_pInputManager->getMouseCoordsInternal() - hotspot, restored.size()});
+        target->warpPositionSize();
+    }
+
+    g_layoutManager->beginDragTarget(target, MBIND_MOVE);
+    if (g_layoutManager->dragController()->target() != target)
+        return false;
+    wpsDragWindow = window;
+    return true;
+}
+
+bool startWpsTitlebarDrag(const xcb_client_message_event_t& event) {
+    constexpr uint32_t moveDirection = 8; // _NET_WM_MOVERESIZE_MOVE
+    constexpr uint32_t leftButton = 1;    // X11 button number
+    if (event.format != 32 || event.type != HYPRATOMS.at("_NET_WM_MOVERESIZE") ||
+        event.data.data32[2] != moveDirection || event.data.data32[3] != leftButton)
+        return false;
+
+    const auto window = Desktop::focusState()->window();
+    if (!isWpsWindow(window) || window->backend().clientID().id != event.window)
+        return false;
+
+    if (wpsTitlebarPress && wpsTitlebarPress->window.lock() == window)
+        return true; // A maximized title-bar press already waits for the motion threshold.
+
+    const auto position = g_pInputManager->getMouseCoordsInternal();
+    if (isMaximizedWpsTitlebar(window, position) && g_pInputManager->hasHeldButtons()) {
+        // Some WPS windows send the X11 move message on press, before the pointer has moved.
+        wpsTitlebarPress = WpsTitlebarPress{window, position};
+        return true;
+    }
+
+    return beginWpsTitlebarDrag(window);
+}
+
+void handleX11ClientMessage(CXWM* xwm, xcb_client_message_event_t* event) {
+    if (!startWpsTitlebarDrag(*event)) {
+        using HandleMessage = void (*)(CXWM*, xcb_client_message_event_t*);
+        reinterpret_cast<HandleMessage>(x11ClientMessageHook->m_original)(xwm, event);
+    }
+}
+
+void trackWpsTitlebarButton(IPointer::SButtonEvent event, Event::SCallbackInfo& info) {
+    wpsTitlebarPress.reset();
+    if (info.cancelled || event.button != BTN_LEFT)
+        return;
+
+    if (event.state == WL_POINTER_BUTTON_STATE_PRESSED) {
+        const auto surface = Desktop::View::CWLSurface::fromResource(g_pSeatManager->m_state.pointerFocus.lock());
+        const auto pointed = surface ? Desktop::View::CWindow::fromView(surface->view()) : nullptr;
+        if (!isWpsWindow(pointed))
+            return;
+        const auto position = g_pInputManager->getMouseCoordsInternal();
+        const auto focused = Desktop::focusState()->window();
+        if (isMaximizedWpsTitlebar(pointed, position))
+            wpsTitlebarPress = WpsTitlebarPress{pointed, position};
+        else if (focused != pointed && isMaximizedWpsTitlebar(focused, position))
+            wpsTitlebarPress = WpsTitlebarPress{focused, position};
+        return;
+    }
+
+    const auto window = wpsDragWindow.lock();
+    wpsDragWindow.reset();
+    if (const auto target = g_layoutManager->dragController()->target(); window && target && target->window() == window) {
+        // End before the keybind manager handles the event so WPS gets its matching release.
+        g_layoutManager->endDragTarget();
+    }
+}
+
+void dragMaximizedWpsTitlebar(Vector2D position, Event::SCallbackInfo& info) {
+    constexpr double dragThreshold = 8;
+    if (info.cancelled || !wpsTitlebarPress ||
+        position.distanceSq(wpsTitlebarPress->position) < dragThreshold * dragThreshold)
+        return;
+
+    const auto press = *wpsTitlebarPress;
+    wpsTitlebarPress.reset();
+    const auto window = press.window.lock();
+    if (isWpsWindow(window) && Desktop::focusState()->window() == window &&
+        Fullscreen::controller()->getFullscreenModes(window).internal == Fullscreen::FSMODE_MAXIMIZED)
+        beginWpsTitlebarDrag(window, press.position);
+}
+
 void reportWaylandMaximized(const PHLWINDOW& window, bool maximized) {
     if (!validMapped(window) || window->backend().isX11())
         return;
@@ -214,6 +352,10 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
         reinterpret_cast<const void*>(fitFloatingBox));
     flClashSurfaceHook = installHook(handle,
         "_ZN19CSurfacePassElement9getTexBoxEv", reinterpret_cast<const void*>(flClashSurfaceBox));
+    x11ClientMessageHook = installHook(handle,
+        "_ZN4CXWM19handleClientMessageEP26xcb_client_message_event_t", reinterpret_cast<const void*>(handleX11ClientMessage));
+    wpsMouseButton = Event::bus()->m_events.input.mouse.button.listen(trackWpsTitlebarButton);
+    wpsMouseMove = Event::bus()->m_events.input.mouse.move.listen(dragMaximizedWpsTitlebar);
     windowOpened = Event::bus()->m_events.window.open.listen(trackWindow);
     fullscreenChanged = Event::bus()->m_events.window.fullscreen.listen(syncWaylandMaximized);
     windowClosed = Event::bus()->m_events.window.close.listen([](const PHLWINDOW& window) {
@@ -224,13 +366,18 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
     for (const auto& window : Desktop::windowState()->windows())
         trackWindow(window);
 
-    return {"native-window-controls", "Native Wayland window controls and geometry.", "Local configuration", "1.4"};
+    return {"native-window-controls", "Native window controls and geometry.", "Local configuration", "1.6"};
 }
 
 APICALL EXPORT void PLUGIN_EXIT() {
     windowOpened.reset();
     windowClosed.reset();
     fullscreenChanged.reset();
+    wpsMouseMove.reset();
+    wpsMouseButton.reset();
+    wpsTitlebarPress.reset();
+    wpsDragWindow.reset();
+    x11ClientMessageHook->unhook();
     flClashSurfaceHook->unhook();
     floatingBoundsHook->unhook();
     geometryHitHook->unhook();
