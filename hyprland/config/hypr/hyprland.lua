@@ -62,13 +62,13 @@ hl.config({
 })
 
 -- Window and workspace transitions.
-hl.curve("window_arrive", { type = "bezier", points = { { 0.20, 0.82 }, { 0.28, 1.09 } } })
+hl.curve("window_arrive", { type = "bezier", points = { { 0.18, 0.82 }, { 0.30, 1.14 } } })
 hl.curve("window_glide", { type = "bezier", points = { { 0.20, 0.76 }, { 0.26, 1.00 } } })
 hl.curve("window_leave", { type = "bezier", points = { { 0.33, 0.08 }, { 0.62, 0.50 } } })
 
-hl.config({ decoration = { dim_inactive = true, dim_strength = 0.13 } })
-hl.animation({ leaf = "windowsIn", enabled = true, speed = 3.6, bezier = "window_arrive", style = "popin 84%" })
-hl.animation({ leaf = "windowsOut", enabled = true, speed = 2.7, bezier = "window_leave", style = "popin 74%" })
+hl.config({ decoration = { dim_inactive = true, dim_strength = 0.08 } })
+hl.animation({ leaf = "windowsIn", enabled = true, speed = 3.9, bezier = "window_arrive", style = "popin 92%" })
+hl.animation({ leaf = "windowsOut", enabled = true, speed = 3.2, bezier = "window_leave", style = "popin 90%" })
 hl.animation({ leaf = "windowsMove", enabled = true, speed = 3.5, bezier = "window_glide" })
 hl.animation({ leaf = "fade", enabled = true, speed = 2.6, bezier = "window_glide" })
 hl.animation({ leaf = "fadeIn", enabled = true, speed = 2.8, bezier = "window_glide" })
@@ -77,7 +77,13 @@ hl.animation({ leaf = "fadeDim", enabled = true, speed = 2.2, bezier = "window_g
 hl.animation({ leaf = "border", enabled = true, speed = 2.2, bezier = "window_glide" })
 hl.animation({ leaf = "workspaces", enabled = true, speed = 3.6, bezier = "window_glide", style = "slidefade 18%" })
 hl.animation({ leaf = "specialWorkspace", enabled = true, speed = 2.5, bezier = "window_glide", style = "fade" })
-hl.layer_rule({ match = { namespace = "^window-thumbnails$" }, no_anim = true })
+hl.layer_rule({
+	match = { namespace = "^window-thumbnails$" },
+	no_anim = true,
+	blur = true,
+	-- The translucent curtain stays below this threshold so only the panel blurs the background.
+	ignore_alpha = 0.70,
+})
 
 -- New windows float by default. Super+Shift+T can still tile a window.
 hl.window_rule({ match = { class = ".*" }, float = true })
@@ -101,13 +107,24 @@ require("dms.binds")
 hl.config({
 	general = {
 		border_size = 1,
+		col = {
+			active_border = "rgb(316b53)",
+			inactive_border = "rgb(8d978a)",
+		},
 		resize_on_border = true,
 		extend_border_grab_area = 8,
 		snap = { enabled = true, monitor_gap = 8, window_gap = 8 },
 	},
+	decoration = { rounding_power = 3.2 },
 	cursor = { no_warps = true },
 	-- Keep XWayland buffers at their native pixel size on the HiDPI display.
 	xwayland = { force_zero_scaling = true },
+})
+
+hl.layer_rule({
+	match = { namespace = "^dms:dock$" },
+	blur = true,
+	ignore_alpha = 0.2,
 })
 
 local function cycle_windows(forward)

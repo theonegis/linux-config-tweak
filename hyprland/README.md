@@ -43,6 +43,13 @@
 - WPS 浮动主窗在 192 DPI 下会自行绘制一圈 10 个源像素的灰边。插件 1.11 同步向内裁剪主表面及焦点描边。合成器阴影仍用原外框计算，因此 [Lua 规则](config/hypr/window-controls.lua) 关闭 WPS 浮窗在原边界上的阴影，消除焦点描边外的透明带。最大化和对话框继续沿用各自的规则。
 - [`desktop-shortcuts.lua`](config/hypr/desktop-shortcuts.lua) 为 ChatGPT 自绘标题栏补上双击最大化和还原。处理范围限定在中段，避开菜单和控件，保留应用处理点击的机会。最大化时阻止标题栏启动 Wayland 拖动。[`chatgpt.desktop`](data/applications/chatgpt.desktop) 让启动器使用原生 Wayland。
 
+### 暖白与松绿外观
+
+- 普通窗口使用松绿焦点描边 `#316B53` 与灰绿非焦点描边 `#8D978A`。主窗以 16 个逻辑像素的圆角为基准，圆角曲率为 `3.2`，非焦点窗口变暗幅度为 `8%`。窗口打开从 `92%` 尺寸放大并轻微回弹，关闭时缩至 `90%`。窗口样式在 Dux 生成的布局及颜色设置后应用。[`hyprland.lua`](config/hypr/hyprland.lua)
+- Dock 使用任务栏模式，横跨屏幕宽度并贴住下沿，图标居中。图标尺寸为 40 像素，间距为 12 像素，背景不透明度为 90%。Dock 图层以背景模糊呈现磨砂效果，悬停图标按余弦曲线放大到 `112%`。全新安装采用仓库的 Dock 样式。已有 Dock 可在 Dux 的 Dock 外观设置里填入这些数值，沿用自己的固定项目和顺序。[`settings.json`](config/dms/settings.json)
+- 四指上滑和 `Mod+A` 打开暖白色窗口总览。总览上浮 12 像素并淡入，松绿色遮罩压低桌面亮度，选中的缩略图带细描边。标题居中，英文用 Inter，中文回退到 Sarasa UI SC。[`window-thumbnails.qml`](config/hypr/window-thumbnails.qml)
+- `Alt+Tab` 的即时预览参考 Liquid Glass 材质，用暖白半透明渐变、内沿高光和背景模糊构成玻璃面板。Hyprland 图层规则使用 `ignore_alpha = 0.70`，让面板周围较淡的遮罩只压低桌面亮度。松键时立即关闭预览并聚焦选中的窗口。[`window-thumbnails.qml`](config/hypr/window-thumbnails.qml) · [Hyprland 图层规则](https://wiki.hypr.land/0.57.0/configuring/core/rules/layer-rules/) · [Apple 材质设计指南](https://developer.apple.com/design/human-interface-guidelines/materials)
+
 ### GTK 浮动对话框顶部看起来被裁掉
 
 **原因。** Hyprland 0.57.2 为 Wayland `xdg_toplevel` 初始化左、右、上、下四条平铺边，其中也包括堆叠布局里的独立浮动对话框。GTK 收到这些状态后，按四边贴合的窗口绘制，自行省去部分边缘装饰。消息框的上沿因此会显得被切平，带标题栏的对话框也会失去正常的顶部轮廓。即使合成器已经关闭弹窗圆角，GTK 仍会根据收到的平铺状态绘制。[Hyprland 0.57.2 的状态初始化源码](https://github.com/hyprwm/Hyprland/blob/v0.57.2/src/protocols/XDGShell.cpp#L164-L169)

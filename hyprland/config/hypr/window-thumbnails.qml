@@ -19,6 +19,8 @@ ShellRoot {
             pickerIntro.stop();
             panel.scale = 1;
             panel.opacity = 1;
+            panelLift.y = 0;
+            backdrop.opacity = 1;
         }
         if (!overlay.visible) {
             overlay.visible = true;
@@ -138,8 +140,9 @@ ShellRoot {
             Keys.onEscapePressed: root.hidePicker()
 
             Rectangle {
+                id: backdrop
                 anchors.fill: parent
-                color: "#a61b2028"
+                color: root.cycling ? "#49193027" : "#a6193027"
 
                 MouseArea {
                     id: dismiss
@@ -161,8 +164,26 @@ ShellRoot {
                 width: Math.max(1, Math.min(canvas.width - 56, 40 + columns * 306))
                 height: Math.max(1, Math.min(canvas.height - 56, 40 + Math.max(1, rows) * grid.cellHeight))
                 radius: 22
-                color: "#202833"
-                border.color: "#68768a"
+                color: "#f8f5ed"
+                gradient: root.cycling ? glassSurface : null
+                border.color: root.cycling ? "#d9ffffff" : "#d8dfd3"
+                transform: Translate { id: panelLift }
+
+                Gradient {
+                    id: glassSurface
+                    GradientStop { position: 0; color: "#d9fffdf7" }
+                    GradientStop { position: 0.36; color: "#c0f2f5eb" }
+                    GradientStop { position: 1; color: "#b2d6e9dd" }
+                }
+
+                Rectangle {
+                    anchors.fill: parent
+                    anchors.margins: 1
+                    visible: root.cycling
+                    radius: panel.radius - 1
+                    color: "transparent"
+                    border.color: "#4781a491"
+                }
 
                 ParallelAnimation {
                     id: pickerIntro
@@ -170,9 +191,18 @@ ShellRoot {
                     NumberAnimation {
                         target: panel
                         property: "scale"
-                        from: 0.95
+                        from: 0.96
                         to: 1
-                        duration: 200
+                        duration: 220
+                        easing.type: Easing.OutCubic
+                    }
+
+                    NumberAnimation {
+                        target: panelLift
+                        property: "y"
+                        from: 12
+                        to: 0
+                        duration: 220
                         easing.type: Easing.OutCubic
                     }
 
@@ -181,7 +211,16 @@ ShellRoot {
                         property: "opacity"
                         from: 0
                         to: 1
-                        duration: 150
+                        duration: 170
+                        easing.type: Easing.OutQuad
+                    }
+
+                    NumberAnimation {
+                        target: backdrop
+                        property: "opacity"
+                        from: 0
+                        to: 1
+                        duration: 180
                         easing.type: Easing.OutQuad
                     }
                 }
@@ -190,7 +229,7 @@ ShellRoot {
                     anchors.centerIn: parent
                     visible: grid.count === 0
                     text: "没有未最小化的窗口"
-                    color: "#bfcbdc"
+                    color: "#526058"
                     font.pixelSize: 16
                 }
 
@@ -224,10 +263,12 @@ ShellRoot {
                             anchors.fill: parent
                             anchors.margins: 6
                             radius: 12
-                            color: hit.containsMouse || tile.current ? "#36465d" : "#293443"
-                            border.width: hit.containsMouse || tile.current ? 2 : 1
-                            border.color: hit.containsMouse || tile.current ? "#9abbeb" : "#516178"
-                            scale: hit.containsMouse || tile.current ? 1 : 0.97
+                            color: root.cycling
+                                ? (tile.current ? "#95d3eadd" : hit.containsMouse ? "#59ffffff" : "#36fffdf6")
+                                : (tile.current ? "#e2eee5" : hit.containsMouse ? "#eeeee5" : "#f1eee5")
+                            border.width: 1
+                            border.color: tile.current ? "#316b53" : "transparent"
+                            scale: hit.containsMouse || tile.current ? 1 : 0.98
 
                             Behavior on scale {
                                 NumberAnimation { duration: 140; easing.type: Easing.OutCubic }
@@ -272,7 +313,7 @@ ShellRoot {
                                 horizontalAlignment: Text.AlignHCenter
                                 font.family: "Inter"
                                 elide: Text.ElideRight
-                                color: "#f6f8fc"
+                                color: "#22372c"
                                 font.pixelSize: 14
                             }
 
