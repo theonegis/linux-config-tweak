@@ -79,6 +79,7 @@
   "currentThemeName": "green",
   "density": "comfortable",
   "popupTransparency": 0.9,
+  "osdInputMethodEnabled": false,
   "blurLayerOutlineOpacity": 0,
   "blurBorderEnabled": true,
   "blurEnabled": true,

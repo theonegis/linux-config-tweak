@@ -97,6 +97,12 @@
 - [高 DPI 截图补丁](patches/dux-shell-2.1.2-screenshot-hidpi.patch) 以输出缩放倍率生成截图工具条和指针提示，使用 Pango/Cairo 渲染浮层文字。只给区域截图调用单独编译的 `screenshot-hidpi`，找不到时回退到 `dms screenshot region`。窗口和全屏截图直接用 Dux 自带命令。[Dux 源码许可证](patches/dux-shell-LICENSE)。
 - [Fcitx5 配置](config/fcitx5/) 将 WowType 设为默认输入法，保留美式键盘。候选栏使用仓库的 [微信输入法 SVG 主题](../fcitx5-theme)，浅色为 `wechat-light`，深色为 `wechat-dark`。当前机器使用 [WowType 用户服务](config/systemd/user/wowtype-fcitx5.service) 和本地 [运行包装器](data/wowtype-runtime/run)。
 
+### 输入法切换提示
+
+[Dux 设置](config/dms/settings.json) 的 `osdInputMethodEnabled=false` 关闭切换输入法时屏幕下方居中的名称提示。Dux 根据托盘的输入法变化决定是否显示该屏幕提示。顶栏字标仍由输入状态监听器更新，输入光标旁的提示和候选栏仍由 Fcitx5、WowType 管理。
+
+可以运行 `dms ipc call settings set osdInputMethodEnabled false` 在当前会话即时应用，再用 `dms ipc call settings get osdInputMethodEnabled` 确认。按 Ctrl+Space 在美式键盘和 WowType 之间切换时，可用 `hyprctl -j layers` 检查 Dux 是否新增了 `dms:osd` 显示层。
+
 ### 登录、文件管理和应用外观
 
 - [`greetd/config.toml`](system/etc/greetd/config.toml) 将 Dux Greeter 设为默认登录界面，启动 Hyprland，并使用 `/var/cache/dms-greeter` 保存缓存。当前 `display-manager.service` 对应 `greetd.service`。仓库也保留 [greetd 会话列表](system/etc/greetd/environments) 与 [Hyprland 的 NVIDIA 条件环境脚本](system/etc/profile.d/Hyprland.sh)。
