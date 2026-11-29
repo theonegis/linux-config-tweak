@@ -324,6 +324,11 @@ void syncWaylandMaximized(const PHLWINDOW& window) {
 bool isAppPopup(const PHLWINDOW& window) {
     const auto& backend = window->backend();
     const auto traits = backend.traits();
+    // SCX Manager reports its standalone Wayland main window as modal.
+    if (!backend.isX11() && !traits.transient && !traits.overrideRedirect &&
+        window->metadata().initialAppID() == "org.cachyos.scx-manager")
+        return false;
+
     if (traits.modal || traits.transient || traits.overrideRedirect || traits.suggestsNoBorder)
         return true;
 
@@ -418,7 +423,7 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
     for (const auto& window : Desktop::windowState()->windows())
         trackWindow(window);
 
-    return {"native-window-controls", "Native window controls and geometry.", "Local configuration", "1.7"};
+    return {"native-window-controls", "Native window controls and geometry.", "Local configuration", "1.8"};
 }
 
 APICALL EXPORT void PLUGIN_EXIT() {
