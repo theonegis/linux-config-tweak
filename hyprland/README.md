@@ -47,7 +47,7 @@
 
 - 普通窗口使用松绿焦点描边 `#316B53` 与灰绿非焦点描边 `#8D978A`。主窗以 16 个逻辑像素的圆角为基准，圆角曲率为 `3.2`，非焦点窗口变暗幅度为 `8%`。窗口打开从 `92%` 尺寸放大并轻微回弹，关闭时缩至 `90%`。窗口样式在 Dux 生成的布局及颜色设置后应用。[`hyprland.lua`](config/hypr/hyprland.lua)
 - Dock 使用任务栏模式，横跨屏幕宽度并贴住下沿，图标居中。图标尺寸为 40 像素，间距为 12 像素，背景不透明度为 90%。Dock 图层以背景模糊呈现磨砂效果，悬停图标按余弦曲线放大到 `112%`。全新安装采用仓库的 Dock 样式。已有 Dock 可在 Dux 的 Dock 外观设置里填入这些数值，沿用自己的固定项目和顺序。[`settings.json`](config/dms/settings.json)
-- 四指上滑、`Mod+A` 和 `Alt+Tab` 共用参考 Liquid Glass 材质的面板。暖白半透明渐变、内沿高光和背景模糊构成玻璃效果，选中的缩略图带松绿细描边。Hyprland 图层规则用 `ignore_alpha = 0.70` 将模糊限定在面板内。四指上滑和 `Mod+A` 的总览上浮 12 个逻辑像素并淡入，`Alt+Tab` 即时显示预览。[`window-thumbnails.qml`](config/hypr/window-thumbnails.qml) · [Hyprland 图层规则](https://wiki.hypr.land/0.57.0/configuring/core/rules/layer-rules/) · [Apple 材质设计指南](https://developer.apple.com/design/human-interface-guidelines/materials)
+- 四指上滑、`Mod+A` 和 `Alt+Tab` 共用参考 Liquid Glass 材质的面板。暖白半透明渐变、内沿高光和背景模糊构成玻璃效果，选中的缩略图带松绿细描边。面板外的松绿遮罩不透明度约为 `20%`，Hyprland 图层规则用 `ignore_alpha = 0.70` 将模糊限定在面板内。四指上滑和 `Mod+A` 的总览上浮 12 个逻辑像素并淡入，`Alt+Tab` 即时显示预览。[`window-thumbnails.qml`](config/hypr/window-thumbnails.qml) · [Hyprland 图层规则](https://wiki.hypr.land/0.57.0/configuring/core/rules/layer-rules/) · [Apple 材质设计指南](https://developer.apple.com/design/human-interface-guidelines/materials)
 
 ### GTK 浮动对话框顶部看起来被裁掉
 

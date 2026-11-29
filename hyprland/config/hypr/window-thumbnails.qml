@@ -150,7 +150,7 @@ ShellRoot {
             Rectangle {
                 id: backdrop
                 anchors.fill: parent
-                color: "#49193027"
+                color: "#32193027"
 
                 MouseArea {
                     id: dismiss
