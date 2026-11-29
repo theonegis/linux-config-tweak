@@ -30,6 +30,7 @@
 - [`hyprland.lua`](config/hypr/hyprland.lua) 通过全局窗口规则使新窗口默认浮动，保留 Dwindle 供手动平铺。关闭鼠标跟随焦点和自动移动指针，启用可抓取窗口边缘和 8 个逻辑像素的贴边间距。普通窗口使用圆角、阴影、非活跃窗口变暗和打开、关闭、移动动画，最大化使用方角。
 - [`window-placement.lua`](config/hypr/window-placement.lua) 把浮窗的尺寸与显示器相对坐标按应用的 `initial_class` 存入本机 `window-geometry.tsv`。关闭窗口或退出会话时保存，重开时恢复。它保留旧存档格式的读取，并在显示器布局或顶栏、Dock 的保留区域变化时重新约束窗口边界。该状态文件由会话生成。
 - [原生窗口控件插件](config/hypr/plugins/native-window-controls.cpp) 针对 Hyprland 0.57.2 补齐原生 Wayland 最小化事件和 `xdg_toplevel` 最大化状态同步，让应用自己的按钮继续工作。插件还会为有内嵌几何的客户端同步表面的裁切和点击坐标，并在浮窗超过工作区时按边框占用尺寸约束浮窗。
+- FlClash 的 Flutter 内容绘制在 Wayland 子表面上。浮动时，GTK 把子表面放在 `xdg_surface` 的内嵌坐标处。Hyprland 0.57.2 又从窗口内容原点应用了这个偏移，在上边和左边露出黑底并裁掉对边。插件 1.4 在计算纹理位置和裁切范围之前，只对 `com.follow.clash` 中恰好处于该偏移的非弹窗子表面归零偏移，保留原生 Wayland 与最大化状态。
 - [`desktop-shortcuts.lua`](config/hypr/desktop-shortcuts.lua) 为 ChatGPT 自绘标题栏补上双击最大化和还原。处理范围限定在中段，避开菜单和控件，保留应用处理点击的机会。最大化时阻止标题栏启动 Wayland 拖动。[`chatgpt.desktop`](data/applications/chatgpt.desktop) 让启动器使用原生 Wayland。
 
 ### 应用总览、最小化和切换
@@ -52,7 +53,7 @@
 
 - [`greetd/config.toml`](system/etc/greetd/config.toml) 将默认 Greeter 指向 `/usr/bin/dms-greeter --command hyprland`。当前 `display-manager.service` 对应 `greetd.service`。仓库同时保留 [greetd 会话列表](system/etc/greetd/environments) 与 [Hyprland 的 NVIDIA 条件环境脚本](system/etc/profile.d/Hyprland.sh)，用于对照现有安装。
 - Dux Files 同时接管 `Mod+E`、Dock 的固定入口和 `inode/directory` 默认关联。标准会话由 Hyprland 启动钩子同步 D-Bus 激活环境并启动 `hyprland-session.target`。使用 UWSM 会话时，[UWSM 环境](config/uwsm/env) 提供相应的 Qt、GTK、Electron 和光标配置。
-- [Fontconfig](config/fontconfig/conf.d/)、[`qt5ct`](config/qt5ct/) 和 [`qt6ct`](config/qt6ct/) 保存应用字体与回退设置，ChatGPT 单独有 CJK 回退。GTK 2/3 使用 ZorinGreen-Light，GTK 4 使用 Adwaita。GTK 3 的 [主题模块](data/gtk-3.0/modules/desktop-theme.c) 在 UWSM 环境下可加载，并保留对 LibreOffice 的配色例外。图标主题依赖系统已有的 Colloid-Catppuccin 和本机的 Colloid-Catppuccin-Uniform 派生主题。
+- [Fontconfig](config/fontconfig/conf.d/)、[`qt5ct`](config/qt5ct/) 和 [`qt6ct`](config/qt6ct/) 保存应用字体与回退设置，ChatGPT 单独有 CJK 回退。GTK 的窗口控件顺序可用 `gsettings set org.gnome.desktop.wm.preferences button-layout ':minimize,maximize,close'` 恢复。GTK 2/3 使用 ZorinGreen-Light，GTK 4 使用 Adwaita。GTK 3 的 [主题模块](data/gtk-3.0/modules/desktop-theme.c) 在 UWSM 环境下可加载，并保留对 LibreOffice 的配色例外。图标主题依赖系统已有的 Colloid-Catppuccin 和本机的 Colloid-Catppuccin-Uniform 派生主题。
 
 ## 在另一台机器恢复
 
@@ -74,9 +75,9 @@ build_dir=$(mktemp -d)
 
 g++ -std=c++23 -O2 -fPIC -shared $(pkg-config --cflags hyprland) \
   config/hypr/plugins/native-window-controls.cpp \
-  -o "$build_dir/native-window-controls-0.57.2-v1.3.so"
-install -Dm755 "$build_dir/native-window-controls-0.57.2-v1.3.so" \
-  "$config_home/hypr/plugins/native-window-controls-0.57.2-v1.3.so"
+  -o "$build_dir/native-window-controls-0.57.2-v1.4.so"
+install -Dm755 "$build_dir/native-window-controls-0.57.2-v1.4.so" \
+  "$config_home/hypr/plugins/native-window-controls-0.57.2-v1.4.so"
 
 tray=data/dms/tray-uniform/modules/TrayArtwork
 qt_moc=/usr/lib/qt6/moc
@@ -116,6 +117,7 @@ install -Dm755 "$bin_dir/screenshot-hidpi" "$data_home/dms/screenshot-hidpi"
 
 - `hyprctl configerrors` 应为空，`hyprctl plugin list` 应显示与版本匹配的 `native-window-controls`。
 - 在普通浮窗上检查拖动、最小化、从 Dock 恢复。将 Warp 最大化并用 ChatGPT 浮窗覆盖，通过 `Alt+Tab`、`Mod+Tab` 和 Dock 分别切回 Warp，检查能输入且仍是最大化。
+- 在 FlClash 的浮动、最大化和还原状态都检查标题栏四边，确认内容贴合窗口边框。
 - 按住 `Alt+Tab` 观察缩略图，分别用两种松键顺序完成切换。检查四指上滑只列出未最小化的窗口，四指下滑能到桌面。
 - 分别试三种截图和输入状态，检查候选皮肤、托盘字标及窗口缩略图的中英文字体。
 - 用 `systemctl status display-manager.service` 核对 greetd，用 `xdg-mime query default inode/directory` 核对 Dux Files。

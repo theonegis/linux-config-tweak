@@ -16,6 +16,7 @@
 #include <hyprland/src/protocols/core/Compositor.hpp>
 #include <hyprland/src/render/Context.hpp>
 #include <hyprland/src/render/ElementRenderer.hpp>
+#include <hyprland/src/render/pass/SurfacePassElement.hpp>
 #include <hyprland/src/output/Monitor.hpp>
 
 #include <stdexcept>
@@ -37,6 +38,7 @@ CHyprSignalListener fullscreenChanged;
 CFunctionHook* geometryUVHook = nullptr;
 CFunctionHook* geometryHitHook = nullptr;
 CFunctionHook* floatingBoundsHook = nullptr;
+CFunctionHook* flClashSurfaceHook = nullptr;
 
 using FitFloatingBox = CBox (*)(Layout::Floating::CDefaultFloatingAlgorithm*,
     const CBox&, SP<Layout::ITarget>, bool);
@@ -65,6 +67,24 @@ bool hasInsetGeometry(const PHLWINDOW& window, const SP<CWLSurfaceResource>& sur
         box.x + box.w <= surface->m_current.size.x &&
         box.y + box.h <= surface->m_current.size.y &&
         surface->m_current.transform == WL_OUTPUT_TRANSFORM_NORMAL;
+}
+
+using SurfaceTexBox = CBox (*)(CSurfacePassElement*);
+
+CBox flClashSurfaceBox(CSurfacePassElement* element) {
+    const auto original = reinterpret_cast<SurfaceTexBox>(flClashSurfaceHook->m_original);
+    auto& data = element->m_data;
+    const auto& window = data.pWindow;
+    if (!window || data.mainSurface || data.popup || window->metadata().initialAppID() != "com.follow.clash")
+        return original(element);
+
+    const auto geometry = window->backend().geometry().box;
+    if (data.localPos == geometry.pos() && hasInsetGeometry(window, window->backend().surface(), geometry)) {
+        // Flutter puts the entire view in a child surface at the GTK decoration inset.
+        // Remove the inset before Hyprland computes and clips the texture box.
+        data.localPos = {};
+    }
+    return original(element);
 }
 
 using CalculateUV = void (*)(Render::IElementRenderer*, Render::CRenderContext&, PHLWINDOW,
@@ -192,6 +212,8 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
     floatingBoundsHook = installHook(handle,
         "_ZN6Layout8Floating25CDefaultFloatingAlgorithm16fitBoxInWorkAreaERKN9Hyprutils4Math4CBoxENS2_6Memory14CSharedPointerINS_7ITargetEEEb",
         reinterpret_cast<const void*>(fitFloatingBox));
+    flClashSurfaceHook = installHook(handle,
+        "_ZN19CSurfacePassElement9getTexBoxEv", reinterpret_cast<const void*>(flClashSurfaceBox));
     windowOpened = Event::bus()->m_events.window.open.listen(trackWindow);
     fullscreenChanged = Event::bus()->m_events.window.fullscreen.listen(syncWaylandMaximized);
     windowClosed = Event::bus()->m_events.window.close.listen([](const PHLWINDOW& window) {
@@ -202,13 +224,14 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
     for (const auto& window : Desktop::windowState()->windows())
         trackWindow(window);
 
-    return {"native-window-controls", "Native Wayland window controls and geometry.", "Local configuration", "1.3"};
+    return {"native-window-controls", "Native Wayland window controls and geometry.", "Local configuration", "1.4"};
 }
 
 APICALL EXPORT void PLUGIN_EXIT() {
     windowOpened.reset();
     windowClosed.reset();
     fullscreenChanged.reset();
+    flClashSurfaceHook->unhook();
     floatingBoundsHook->unhook();
     geometryHitHook->unhook();
     geometryUVHook->unhook();
