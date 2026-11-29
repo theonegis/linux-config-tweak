@@ -106,6 +106,8 @@ hl.config({
 		snap = { enabled = true, monitor_gap = 8, window_gap = 8 },
 	},
 	cursor = { no_warps = true },
+	-- Keep XWayland buffers at their native pixel size on the HiDPI display.
+	xwayland = { force_zero_scaling = true },
 })
 
 local function cycle_windows(forward)
@@ -139,4 +141,10 @@ require("window-placement")
 hl.window_rule({
     match = { fullscreen_state_internal = 1 },
     rounding = 0,
+})
+
+hl.window_rule({
+    name = "firefox-no-outer-border",
+    match = { class = "^firefox$" },
+    border_size = 0,
 })

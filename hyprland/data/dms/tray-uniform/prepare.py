@@ -66,6 +66,97 @@ def apply_tray_rule(ui):
     widget.write_bytes(merged.stdout)
 
 
+# The built-in Settings entry bypasses desktop-file icon overrides.
+SETTINGS_ICON_EDITS = (
+    (
+        Path("Services/AppSearchService.qml"),
+        'icon: "svg+corner:" + dmsLogoPath + "|settings",\n                cornerIcon: "settings",',
+        'icon: "preferences-system",',
+    ),
+    (
+        Path("Modules/Dock/DockAppButton.qml"),
+        'id: coreIcon\n\n                anchors.centerIn: parent\n',
+        'id: coreIcon\n\n                anchors.centerIn: parent\n'
+        '                width: iconSize\n'
+        '                height: iconSize\n',
+    ),
+)
+
+
+TRASH_ICON_EDITS = (
+    (
+        Path("Modules/Dock/DockTrashButton.qml"),
+        'width: actualIconSize - 4\n            height: actualIconSize - 4',
+        'width: actualIconSize\n            height: actualIconSize',
+    ),
+    (
+        Path("Modules/Dock/DockTrashButton.qml"),
+        'TrashService.isEmpty ? "user-trash" : "user-trash-full"',
+        'TrashService.isEmpty ? "colloid-dock-trash-empty" : "colloid-dock-trash-full"',
+    ),
+)
+
+
+AUTO_DOCK_EDGE_EDITS = (
+    (
+        Path("Modules/Dock/DockAppButton.qml"),
+        'import QtQuick.Effects\n',
+        'import QtQuick.Effects\nimport TrayArtwork 1.0\n',
+    ),
+    (
+        Path("Modules/Dock/DockAppButton.qml"),
+        '            Image {\n                id: iconImg\n',
+        """            ArtworkBounds {
+                id: dockArtwork
+            }
+
+            Image {
+                id: iconImg
+
+                readonly property bool needsEdge: status === Image.Ready
+                    && dockArtwork.needsDockEdgeForSource(source)
+""",
+    ),
+    (
+        Path("Modules/Dock/DockAppButton.qml"),
+        '            Rectangle {\n                width: actualIconSize\n                height: actualIconSize\n                anchors.centerIn: parent\n                visible: !coreIcon.visible',
+        """            Image {
+                anchors.fill: iconImg
+                visible: iconImg.visible && iconImg.needsEdge
+                source: visible ? Paths.resolveIconPath("colloid-dock-white-edge") : ""
+                sourceSize: iconImg.sourceSize
+                opacity: iconImg.opacity
+                smooth: true
+                mipmap: true
+            }
+
+            Rectangle {
+                width: actualIconSize
+                height: actualIconSize
+                anchors.centerIn: parent
+                visible: !coreIcon.visible""",
+    ),
+)
+
+
+def apply_dock_icon_edits(ui, label, replacements):
+    edits = {}
+    for relative_path, before, after in replacements:
+        path = ui / relative_path
+        if not path.is_file():
+            print(f"Dux {label} icon override skipped: {relative_path} is missing", file=sys.stderr)
+            return
+        contents = edits[path] if path in edits else path.read_text(encoding="utf-8")
+        if contents.count(before) != 1:
+            print(f"Dux {label} icon override skipped: {relative_path} changed upstream", file=sys.stderr)
+            return
+        edits[path] = contents.replace(before, after, 1)
+
+    for path, contents in edits.items():
+        path.chmod(0o644)
+        path.write_text(contents, encoding="utf-8")
+
+
 def prepare(binary, cache):
     key = cache_key(binary)
     failed = cache / "failed"
@@ -82,6 +173,9 @@ def prepare(binary, cache):
             try:
                 ui = bundled_ui(binary, scratch)
                 apply_tray_rule(ui)
+                apply_dock_icon_edits(ui, "Settings", SETTINGS_ICON_EDITS)
+                apply_dock_icon_edits(ui, "Trash", TRASH_ICON_EDITS)
+                apply_dock_icon_edits(ui, "automatic white edge", AUTO_DOCK_EDGE_EDITS)
                 ui.chmod(ui.stat().st_mode | stat.S_IWUSR)
                 ui.rename(destination)
             finally:

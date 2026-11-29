@@ -50,6 +50,8 @@
 - [托盘组件](data/dms/tray-uniform/TrayItemIcon.normalized.qml) 从图标透明通道计算可见区域，把图案居中并缩放到 Dux 的标准图标尺寸。相同的图标槽显示输入状态字标：「美」代表美式键盘，「中」代表 WowType 中文模式，「英」代表 WowType 英文模式。字标以 Sarasa UI SC 渲染，沿用原生托盘项目的菜单与点击事件。
 - [输入状态监听器](data/dms/tray-uniform/wowtype-mode.py) 每 200 毫秒查询 Fcitx5 D-Bus 的当前输入法和 WowType 自己的模式，只在状态变更时给 QML 发 JSON。短暂没有聚焦的文本框时保留最后已知输入法。使用其他输入法或 WowType 的翻译模式时显示原图标。
 - [托盘启动覆盖](config/systemd/user/dms.service.d/60-tray-uniform.conf) 让 [`prepare.py`](data/dms/tray-uniform/prepare.py) 解出已安装版本的内置 UI，并将原始、定制和新版托盘文件三方合并。合并失败或定制导致服务失败时，启动脚本回退到 Dux 内置 UI。
+- 同一个启动覆盖为 Dux Settings 和垃圾桶使用 Colloid 图标，并给新加入 Dock 的白色或浅灰色圆角底板加细浅灰边。SVG 和栅格图都先渲染到 128 × 128 再判断，已带边线的图标会跳过。切换 Dux 二进制版本后会重新生成覆盖。若新版改变相关 QML，各组单独跳过并在服务日志记录原因。当前覆盖已在 Dux 2.1.2 验证。
+- 可选的 [日历托盘隐藏配置](config/systemd/user/dms.service.d/61-hide-calendar-tray.conf) 给 `dms.service` 设置 `DMS_HIDE_TRAYIDS=dank-calendar`，由 Dux 托盘组件过滤。
 - [高 DPI 截图补丁](patches/dux-shell-2.1.2-screenshot-hidpi.patch) 以输出缩放倍率生成截图工具条和指针提示，使用 Pango/Cairo 渲染浮层文字。只给区域截图调用单独编译的 `screenshot-hidpi`，找不到时回退到 `dms screenshot region`。窗口和全屏截图直接用 Dux 自带命令。[Dux 源码许可证](patches/dux-shell-LICENSE)。
 - [Fcitx5 配置](config/fcitx5/) 将 WowType 设为默认输入法，保留美式键盘。候选栏使用仓库的 [微信输入法 SVG 主题](../fcitx5-theme)，浅色为 `wechat-light`，深色为 `wechat-dark`。当前机器使用 [WowType 用户服务](config/systemd/user/wowtype-fcitx5.service) 和本地 [运行包装器](data/wowtype-runtime/run)。
 
@@ -58,6 +60,8 @@
 - [`greetd/config.toml`](system/etc/greetd/config.toml) 将默认 Greeter 指向 `/usr/bin/dms-greeter --command hyprland`。当前 `display-manager.service` 对应 `greetd.service`。仓库同时保留 [greetd 会话列表](system/etc/greetd/environments) 与 [Hyprland 的 NVIDIA 条件环境脚本](system/etc/profile.d/Hyprland.sh)，用于对照现有安装。
 - Dux Files 同时接管 `Mod+E`、Dock 的固定入口和 `inode/directory` 默认关联。标准会话由 Hyprland 启动钩子同步 D-Bus 激活环境并启动 `hyprland-session.target`。使用 UWSM 会话时，[UWSM 环境](config/uwsm/env) 提供相应的 Qt、GTK、Electron 和光标配置。
 - GTK 的窗口控件顺序可用 `gsettings set org.gnome.desktop.wm.preferences button-layout ':minimize,maximize,close'` 恢复。GTK 2/3 的配置基线是 ZorinGreen-Light。GTK 3 的 [主题模块](data/gtk-3.0/modules/desktop-theme.c) 在 UWSM 环境下可加载，并保留对 LibreOffice 的配色例外。图标主题依赖系统已有的 Colloid-Catppuccin 和本机的 Colloid-Catppuccin-Uniform 派生主题。
+- Firefox 的 Hyprland 规则去掉合成器外框。启用 GTK 3 主题模块时，Firefox 进程使用 Adwaita 并清除 GTK 装饰边距和阴影。浏览器界面使用 Firefox 自带的浅色主题。
+- `xwayland.force_zero_scaling` 让 XWayland 客户端以原生像素渲染。高 DPI 输出上，WPS 等老应用需要应用或工具包自己的缩放设置。
 
 - GTK 4 会话保留 `Adwaita` 主题名。[用户级主题映射](data/themes/Adwaita) 将普通 GTK 4 应用所用的 `Adwaita/gtk-4.0` 指向 `ZorinBlue-Light/gtk-4.0`。libadwaita 应用在初始化时改用 `Adwaita-empty`，由自己的样式管理器载入外观，继续跟随原有配色和浅色／深色偏好。映射只包含 `gtk-4.0`，普通 GTK 4 应用可直接继承，音量控制也走标准应用入口。[libadwaita 样式实现](https://github.com/GNOME/libadwaita/blob/1.10.0/src/adw-style-manager.c#L411-L436)。
 
@@ -84,6 +88,24 @@ CachyOS 上的 `wemeet-bin` 3.26.10.401-5 自带 Qt Wayland 插件，但包里�
 4. 按照 [WowType 安装说明](https://github.com/Gloridust/WowType) 准备匹配的 Fcitx5 和 WowType。在原机布局里，完整用户运行时放在 `~/.local/share/wowtype-runtime/usr/`，包含 Fcitx5、WowType 插件和词库。照这个布局恢复时启用仓库里的用户服务。使用发行版打包的 WowType 时，按发行版方式启动 Fcitx5 并保留输入法 profile 和主题配置。同一会话只启动一套 Fcitx5。
 5. 将仓库的两个 `fcitx5-theme/wechat-*` 目录放到 `${XDG_DATA_HOME:-$HOME/.local/share}/fcitx5/themes/`。使用 `xdg-mime default dev.duxlabs.files.desktop inode/directory` 恢复文件管理器关联。
 6. 登录配置是系统级别的。确认 `dms-greeter`、Hyprland、Quickshell 和 `greeter` 用户已存在，备份当前 `/etc/greetd/config.toml`，再将仓库中的 `[default_session]` 合入。启用 greetd 后，新设置在下次进入登录界面时生效。
+
+### 恢复 Dock 图标和 Firefox 外观
+
+从 `hyprland` 目录运行图标脚本，使用已安装的 Colloid-Catppuccin 生成派生主题中的 Dock 图标。自定义基底安装路径时传入 `--source-theme`。
+
+```bash
+python3 data/dms/tray-uniform/install-dock-icons.py
+```
+
+在 Dux 的浅色和深色图标设置中选择 `Colloid-Catppuccin-Uniform`。Dock 的 Applications 入口选自定义图标，使用脚本打印的九点 SVG 路径。合并 JSON 时将该路径填入 `dockConfigs[].launcherLogoCustomPath`，并将 `launcherLogoMode` 设为 `custom`。脚本会更新其生成的图标，保留派生主题中其余图标。
+
+完全退出 Firefox，将下列设置合入 `about:profiles` 显示的当前 Firefox 配置目录中的 `user.js`，然后重新打开 Firefox。GTK 3 主题模块的构建和加载方式见下文。
+
+```javascript
+user_pref("extensions.activeThemeID", "firefox-compact-light@mozilla.org");
+user_pref("widget.gtk.non-native-titlebar-buttons.enabled", true);
+user_pref("widget.gtk.libadwaita-colors.enabled", false);
+```
 
 ### 恢复 GTK 4 主题映射
 
@@ -195,6 +217,7 @@ install -Dm755 "$bin_dir/screenshot-hidpi" "$data_home/dms/screenshot-hidpi"
 - 从菜单打开腾讯会议，用 `hyprctl clients -j` 确认 `wemeetapp` 的 `xwayland` 为 `false`，登录窗口大小与当前输出的缩放匹配。用 `xdg-mime query default x-scheme-handler/wemeet` 确认会议链接由同一桌面入口处理。
 - 按住 `Alt+Tab` 观察缩略图，分别用两种松键顺序完成切换。检查四指上滑只列出未最小化的窗口，四指下滑能到桌面。
 - 分别试三种截图和输入状态，检查候选皮肤、托盘字标及窗口缩略图的中英文字体。
+- 检查 Dock 的九点 Applications、Settings、Hylki、Warp 和垃圾桶。加入一个符合 Colloid 底板尺寸的白底图标，确认只出现一道细灰边。可用 `journalctl --user -u dms.service -b` 查看 Dux 更新后的覆盖结果。
 - 用 `gsettings get org.gnome.desktop.interface font-name` 确认 GTK 会话字体为 `Inter 11`。在 GTK 3、GTK 4、libadwaita、Qt 5 和 Qt 6 的界面中核对中英混排。Print Settings 的英文使用 Inter，中文字形回退到 Sarasa UI SC，并使用 Zorin 蓝色样式。
 - 打开 Dux Spotlight，搜索 Keyboard Layout 和 Fcitx 5 Migration Wizard，确认两者都已隐藏。
 - 用 `systemctl status display-manager.service` 核对 greetd，用 `xdg-mime query default inode/directory` 核对 Dux Files。

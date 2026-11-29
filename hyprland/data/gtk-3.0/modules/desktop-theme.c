@@ -11,6 +11,20 @@ static void apply_desktop_theme(GdkDisplayManager *manager, GdkDisplay *display,
     g_autofree char *basename = path ? g_path_get_basename(path) : NULL;
     const char *executable = basename ? basename : g_get_prgname();
 
+    if (g_strcmp0(executable, "firefox") == 0 || g_strcmp0(executable, "firefox-bin") == 0) {
+        g_object_set(settings, "gtk-theme-name", "Adwaita",
+                     "gtk-application-prefer-dark-theme", FALSE, NULL);
+        g_autoptr(GtkCssProvider) provider = gtk_css_provider_new();
+        if (gtk_css_provider_load_from_data(provider,
+                "window.csd decoration, window.solid-csd decoration {"
+                "margin: 0; padding: 0; border: none; box-shadow: none; background: transparent;"
+                "}", -1, NULL)) {
+            gtk_style_context_add_provider_for_screen(screen, GTK_STYLE_PROVIDER(provider),
+                                                      GTK_STYLE_PROVIDER_PRIORITY_USER);
+        }
+        return;
+    }
+
     if (g_strcmp0(executable, "soffice.bin") == 0 || g_strcmp0(executable, "soffice") == 0
         || g_strcmp0(executable, "libreoffice") == 0) {
         g_object_set(settings, "gtk-theme-name", "ZorinBlue-Light",
