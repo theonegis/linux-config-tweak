@@ -1,0 +1,14 @@
+#!/bin/sh
+set -eu
+
+runtime=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
+prefix="$runtime/usr"
+export PATH="$prefix/bin:$PATH"
+export LD_LIBRARY_PATH="$prefix/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+export FCITX_ADDON_DIRS="$prefix/lib/fcitx5"
+export FCITX_DATA_DIRS="$prefix/share/fcitx5"
+export XDG_DATA_DIRS="$prefix/share:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
+
+program=$1
+shift
+exec "$prefix/bin/$program" "$@"

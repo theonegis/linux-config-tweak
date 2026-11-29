@@ -1,0 +1,18 @@
+export BROWSER=firefox
+export TERM=xterm-kitty
+export QT_QPA_PLATFORM="wayland;xcb"
+export QT_QPA_PLATFORMTHEME="qt6ct:qt5ct"
+export QT_PLUGIN_PATH="${XDG_DATA_HOME:-$HOME/.local/share}/qt5ct/plugins${QT_PLUGIN_PATH:+:$QT_PLUGIN_PATH}"
+export GTK2_RC_FILES="${GTK2_RC_FILES:-/etc/gtk-2.0/gtkrc:$HOME/.gtkrc-2.0}:${XDG_CONFIG_HOME:-$HOME/.config}/gtk-2.0/desktop-theme.rc"
+export GTK3_MODULES="${GTK3_MODULES:+$GTK3_MODULES:}${XDG_DATA_HOME:-$HOME/.local/share}/gtk-3.0/modules/libdesktop-theme.so"
+export ELECTRON_OZONE_PLATFORM_HINT=auto
+export HYPRCURSOR_THEME="Bibata-Modern-Ice"
+export HYPRCURSOR_SIZE=24
+export XCURSOR_THEME="Bibata-Modern-Ice"
+export XCURSOR_SIZE=24
+
+# If you have an NVIDIA GPU uncommment the following lines
+# export GBM_BACKEND=nvidia-drm # force GBM as a backend
+# export __GLX_VENDOR_LIBRARY_NAME=nvidia # force GBM as a backend
+# export LIBVA_DRIVER_NAME=nvidia # Hardware acceleration on NVIDIA GPUs
+# export __GL_GSYNC_ALLOWED=1 # Controls if G-Sync capable monitors should use Variable Refresh Rate (VRR)

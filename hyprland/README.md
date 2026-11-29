@@ -1,0 +1,123 @@
+# Hyprland 与 Dux 的堆叠式桌面
+
+这份配置来自 CachyOS 上实际使用的桌面。普通窗口默认浮动，可以重叠、拖动、贴边、最大化和最小化。Dux Shell 提供顶栏、Dock、Spotlight、工作区总览和截图入口。基准版本是 Hyprland 0.57.2、Dux Shell 2.1.2、Quickshell 0.3.2、Qt 6.12.1、Fcitx5 5.1.24 和 WowType 0.7.14。
+
+## 常用操作
+
+这里的 `Mod` 是 `Super` 键。
+
+| 操作 | 行为 |
+| --- | --- |
+| 四指上滑、`Mod+A` | 打开未最小化窗口的实时缩略图，点击即可切换 |
+| 四指下滑 | 关闭缩略图，并逐一最小化窗口以显示桌面 |
+| 四指横滑 | 切换工作区 |
+| 三指拖动 | 由触控板处理拖动 |
+| `Alt+Tab`、`Alt+Shift+Tab` | 打开缩略图并向前或向后选中窗口。组合键全部松开后切换，预览同时关闭 |
+| `Mod+Tab`、`Mod+Shift+Tab` | 直接切换并提升窗口 |
+| `Mod+O`、`Mod+Space` | 分别打开 Dux 工作区总览和 Spotlight |
+| `Mod+H`、`Mod+M` | 分别最小化窗口、切换最大化 |
+| `Mod+W`、`Mod+Q` | 分别关闭当前窗口、关闭同一应用类的窗口 |
+| `Mod+Shift+T` | 切换当前窗口的浮动状态 |
+| `Mod+E`、`Mod+Enter`、`Mod+K` | 分别打开 Dux Files、Warp、Kitty |
+| `Mod+S` 或 `Print` | 交互式选择截图区域 |
+| `Mod+Alt+S` | 截取焦点窗口 |
+| `Mod+Ctrl+S` | 截取整屏 |
+
+## 实现细节
+
+### 默认浮动、窗口边界和位置记忆
+
+- [`hyprland.lua`](config/hypr/hyprland.lua) 通过全局窗口规则使新窗口默认浮动，保留 Dwindle 供手动平铺。关闭鼠标跟随焦点和自动移动指针，启用可抓取窗口边缘和 8 个逻辑像素的贴边间距。普通窗口使用圆角、阴影、非活跃窗口变暗和打开、关闭、移动动画，最大化使用方角。
+- [`window-placement.lua`](config/hypr/window-placement.lua) 把浮窗的尺寸与显示器相对坐标按应用的 `initial_class` 存入本机 `window-geometry.tsv`。关闭窗口或退出会话时保存，重开时恢复。它保留旧存档格式的读取，并在显示器布局或顶栏、Dock 的保留区域变化时重新约束窗口边界。该状态文件由会话生成。
+- [原生窗口控件插件](config/hypr/plugins/native-window-controls.cpp) 针对 Hyprland 0.57.2 补齐原生 Wayland 最小化事件和 `xdg_toplevel` 最大化状态同步，让应用自己的按钮继续工作。插件还会为有内嵌几何的客户端同步表面的裁切和点击坐标，并在浮窗超过工作区时按边框占用尺寸约束浮窗。
+- [`desktop-shortcuts.lua`](config/hypr/desktop-shortcuts.lua) 为 ChatGPT 自绘标题栏补上双击最大化和还原。处理范围限定在中段，避开菜单和控件，保留应用处理点击的机会。最大化时阻止标题栏启动 Wayland 拖动。[`chatgpt.desktop`](data/applications/chatgpt.desktop) 让启动器使用原生 Wayland。
+
+### 应用总览、最小化和切换
+
+- [`window-thumbnails.qml`](config/hypr/window-thumbnails.qml) 使用 Quickshell 的 Hyprland 窗口列表和 Wayland `ScreencopyView`。它按焦点历史排序，过滤未映射、Wayland 已最小化和放在 `special:minimized-*` 的窗口。缩略图获取不到内容时使用应用图标。窗口标题居中，英文使用 Inter，简体中文通过 [Fontconfig 回退配置](config/hypr/window-thumbnails-fonts.conf) 使用 Sarasa UI SC。
+- [`open-apps.sh`](config/hypr/open-apps.sh) 在会话启动时预热缩略图服务，以 IPC 执行打开、选择、确认和关闭，使用 `flock` 串行化冷启动期间的按键事件。缩略图进程设置 `QS_DISABLE_DMABUF=1`，这套桌面用共享内存捕获。Lua 同时处理 Alt 和 Tab 的释放顺序，等两键都释放才确认。
+- [`window-actions.lua`](config/hypr/window-actions.lua) 给每个最小化窗口分配独立的特殊工作区。Dock 激活窗口时，Lua 把它移回当前工作区并提升窗口。普通浮窗在聚焦前提升，最大化窗口获得焦点时会把同一工作区里其他未固定的浮窗移到后方，保持目标窗口的最大化状态。
+- Warp 曾出现顶栏显示已聚焦、ChatGPT 窗口却仍盖在前面的现象。浮窗的焦点与叠放顺序是两份状态，给最大化窗口焦点还可能留下普通浮窗压在它上面。窗口缩略图、`Mod+Tab` 和 Dock 最终都使用上述置前逻辑。
+
+### Dux 顶栏、Dock、截图和输入法
+
+- [Dux 设置](config/dms/settings.json) 保存顶栏布局、绿色主题、模糊、Dock 的居中任务栏样式和图标大小。开启 `restoreSpecialWorkspaceOnClick`，配合最小化逻辑。[`session.json`](state/dms/session.json) 保存用于恢复的 Dock 固定项目与浅色模式。Dux 生成的颜色、显示器、输入和快捷键模块在 [`config/hypr/dms/`](config/hypr/dms/)。
+- [托盘组件](data/dms/tray-uniform/TrayItemIcon.normalized.qml) 从图标透明通道计算可见区域，把图案居中并缩放到 Dux 的标准图标尺寸。相同的图标槽显示输入状态字标：「美」代表美式键盘，「中」代表 WowType 中文模式，「英」代表 WowType 英文模式。字标以 Sarasa UI SC 渲染，沿用原生托盘项目的菜单与点击事件。
+- [输入状态监听器](data/dms/tray-uniform/wowtype-mode.py) 每 200 毫秒查询 Fcitx5 D-Bus 的当前输入法和 WowType 自己的模式，只在状态变更时给 QML 发 JSON。短暂没有聚焦的文本框时保留最后已知输入法。使用其他输入法或 WowType 的翻译模式时显示原图标。
+- [托盘启动覆盖](config/systemd/user/dms.service.d/60-tray-uniform.conf) 让 [`prepare.py`](data/dms/tray-uniform/prepare.py) 解出已安装版本的内置 UI，并将原始、定制和新版托盘文件三方合并。合并失败或定制导致服务失败时，启动脚本回退到 Dux 内置 UI。
+- [高 DPI 截图补丁](patches/dux-shell-2.1.2-screenshot-hidpi.patch) 以输出缩放倍率生成截图工具条和指针提示，使用 Pango/Cairo 渲染浮层文字。只给区域截图调用单独编译的 `screenshot-hidpi`，找不到时回退到 `dms screenshot region`。窗口和全屏截图直接用 Dux 自带命令。[Dux 源码许可证](patches/dux-shell-LICENSE)。
+- [Fcitx5 配置](config/fcitx5/) 将 WowType 设为默认输入法，保留美式键盘。候选栏使用仓库的 [微信输入法 SVG 主题](../fcitx5-theme)，浅色为 `wechat-light`，深色为 `wechat-dark`。当前机器使用 [WowType 用户服务](config/systemd/user/wowtype-fcitx5.service) 和本地 [运行包装器](data/wowtype-runtime/run)。
+
+### 登录、文件管理和应用外观
+
+- [`greetd/config.toml`](system/etc/greetd/config.toml) 将默认 Greeter 指向 `/usr/bin/dms-greeter --command hyprland`。当前 `display-manager.service` 对应 `greetd.service`。仓库同时保留 [greetd 会话列表](system/etc/greetd/environments) 与 [Hyprland 的 NVIDIA 条件环境脚本](system/etc/profile.d/Hyprland.sh)，用于对照现有安装。
+- Dux Files 同时接管 `Mod+E`、Dock 的固定入口和 `inode/directory` 默认关联。标准会话由 Hyprland 启动钩子同步 D-Bus 激活环境并启动 `hyprland-session.target`。使用 UWSM 会话时，[UWSM 环境](config/uwsm/env) 提供相应的 Qt、GTK、Electron 和光标配置。
+- [Fontconfig](config/fontconfig/conf.d/)、[`qt5ct`](config/qt5ct/) 和 [`qt6ct`](config/qt6ct/) 保存应用字体与回退设置，ChatGPT 单独有 CJK 回退。GTK 2/3 使用 ZorinGreen-Light，GTK 4 使用 Adwaita。GTK 3 的 [主题模块](data/gtk-3.0/modules/desktop-theme.c) 在 UWSM 环境下可加载，并保留对 LibreOffice 的配色例外。图标主题依赖系统已有的 Colloid-Catppuccin 和本机的 Colloid-Catppuccin-Uniform 派生主题。
+
+## 在另一台机器恢复
+
+1. 先对照文件版本和本机现有配置。按需将 `config/`、`data/`、`state/` 里的选定文件放到 `${XDG_CONFIG_HOME:-$HOME/.config}`、`${XDG_DATA_HOME:-$HOME/.local/share}`、`${XDG_STATE_HOME:-$HOME/.local/state}` 的同名路径。已有 Dux 设置和固定项目时，可分别合并 `settings.json` 和 `session.json` 的键。Dux 可在修改主题和显示设置时重新生成部分 `hypr/dms/` 模块。
+2. 安装 Hyprland、Dux Shell、Dux Files、Quickshell、XDG Desktop Portal Hyprland、Fontconfig、Inter 和 Sarasa UI SC。托盘扩展还需要 Git 和 Python 的 `dbus` 模块。保留字标和面板样式时，另外安装对应的桌面字体、Colloid 图标和 Bibata 光标。缺少派生图标主题时，可在 Dux 与 GTK/Qt 设置里选择已安装的 Colloid-Catppuccin。
+3. 使用下面的命令构建需要的插件。确认 Hyprland 插件的头文件和运行中的版本、ABI 一致。Dux 托盘服务和 WowType 用户服务的 `ExecStart` 使用默认的 `~/.local/share`，自定义 `XDG_DATA_HOME` 时同步调整 service、QML 中的启动路径。
+4. 按照 [WowType 安装说明](https://github.com/Gloridust/WowType) 准备匹配的 Fcitx5 和 WowType。在原机布局里，完整用户运行时放在 `~/.local/share/wowtype-runtime/usr/`，包含 Fcitx5、WowType 插件和词库。照这个布局恢复时启用仓库里的用户服务。使用发行版打包的 WowType 时，按发行版方式启动 Fcitx5 并保留输入法 profile 和主题配置。同一会话只启动一套 Fcitx5。
+5. 将仓库的两个 `fcitx5-theme/wechat-*` 目录放到 `${XDG_DATA_HOME:-$HOME/.local/share}/fcitx5/themes/`。使用 `xdg-mime default dev.duxlabs.files.desktop inode/directory` 恢复文件管理器关联。
+6. 登录配置是系统级别的。确认 `dms-greeter`、Hyprland、Quickshell 和 `greeter` 用户已存在，备份当前 `/etc/greetd/config.toml`，再将仓库中的 `[default_session]` 合入。启用 greetd 后，新设置在下次进入登录界面时生效。
+
+### 构建本地插件
+
+下面的命令从本目录运行。Hyprland 插件使用 `pkg-config hyprland` 提供的头文件路径，TrayArtwork 使用 Qt 6 的 `moc` 与开发库。
+
+```bash
+config_home="${XDG_CONFIG_HOME:-$HOME/.config}"
+data_home="${XDG_DATA_HOME:-$HOME/.local/share}"
+build_dir=$(mktemp -d)
+
+g++ -std=c++23 -O2 -fPIC -shared $(pkg-config --cflags hyprland) \
+  config/hypr/plugins/native-window-controls.cpp \
+  -o "$build_dir/native-window-controls-0.57.2-v1.3.so"
+install -Dm755 "$build_dir/native-window-controls-0.57.2-v1.3.so" \
+  "$config_home/hypr/plugins/native-window-controls-0.57.2-v1.3.so"
+
+tray=data/dms/tray-uniform/modules/TrayArtwork
+qt_moc=/usr/lib/qt6/moc
+"$qt_moc" $(pkg-config --cflags Qt6Qml Qt6Quick) "$tray/alpha-bounds.cpp" \
+  -o "$build_dir/alpha-bounds.moc"
+g++ -std=c++17 -O2 -fPIC -shared -I"$build_dir" "$tray/alpha-bounds.cpp" \
+  $(pkg-config --cflags --libs Qt6Qml Qt6Quick) -o "$build_dir/libtrayartwork.so"
+install -Dm755 "$build_dir/libtrayartwork.so" \
+  "$data_home/dms/tray-uniform/modules/TrayArtwork/libtrayartwork.so"
+
+# 使用 UWSM 的 GTK 3 主题模块时才需要构建这一项。
+cc -O2 -fPIC -shared data/gtk-3.0/modules/desktop-theme.c \
+  $(pkg-config --cflags --libs gtk+-3.0 gmodule-2.0) -o "$build_dir/libdesktop-theme.so"
+install -Dm755 "$build_dir/libdesktop-theme.so" \
+  "$data_home/gtk-3.0/modules/libdesktop-theme.so"
+
+systemctl --user daemon-reload
+```
+
+Hyprland 原生窗口插件在新会话启动时加载。构建托盘扩展并安装好 Dux 服务覆盖文件后，可在 Hyprland 会话中用 `systemctl --user restart dms.service` 刷新 Shell。
+
+### 构建区域截图助手
+
+在 [Dux Shell v2.1.2](https://github.com/duxlabs-dev/dux-shell/tree/v2.1.2) 的源码根目录执行下面的命令。它需要 Go 1.27.3、C 编译器和提供 `pangocairo` 的开发库。将 `snapshot` 设置为本配置目录的绝对路径。
+
+```bash
+git apply --check "$snapshot/patches/dux-shell-2.1.2-screenshot-hidpi.patch"
+git apply "$snapshot/patches/dux-shell-2.1.2-screenshot-hidpi.patch"
+cd core
+data_home="${XDG_DATA_HOME:-$HOME/.local/share}"
+bin_dir=$(mktemp -d)
+CGO_ENABLED=1 go build -trimpath -ldflags="-s -w" -o "$bin_dir/screenshot-hidpi" ./cmd/dms
+install -Dm755 "$bin_dir/screenshot-hidpi" "$data_home/dms/screenshot-hidpi"
+```
+
+### 验证恢复结果
+
+- `hyprctl configerrors` 应为空，`hyprctl plugin list` 应显示与版本匹配的 `native-window-controls`。
+- 在普通浮窗上检查拖动、最小化、从 Dock 恢复。将 Warp 最大化并用 ChatGPT 浮窗覆盖，通过 `Alt+Tab`、`Mod+Tab` 和 Dock 分别切回 Warp，检查能输入且仍是最大化。
+- 按住 `Alt+Tab` 观察缩略图，分别用两种松键顺序完成切换。检查四指上滑只列出未最小化的窗口，四指下滑能到桌面。
+- 分别试三种截图和输入状态，检查候选皮肤、托盘字标及窗口缩略图的中英文字体。
+- 用 `systemctl status display-manager.service` 核对 greetd，用 `xdg-mime query default inode/directory` 核对 Dux Files。
+
+快照包含复现上述行为需要的配置和源码。窗口位置、剪贴板、通知、启动器搜索历史、词库与自定义词、缓存、系统登录备份、应用与编译产物留在本机。

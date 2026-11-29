@@ -1,0 +1,13 @@
+[Unit]
+Description=Fcitx 5 input method with WowType
+PartOf=graphical-session.target
+After=graphical-session-pre.target
+
+[Service]
+Type=dbus
+BusName=org.fcitx.Fcitx5
+ExecStart=%h/.local/share/wowtype-runtime/run fcitx5
+Restart=on-failure
+
+[Install]
+WantedBy=graphical-session.target

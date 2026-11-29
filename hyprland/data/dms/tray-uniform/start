@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+set -u
+
+directory=$(cd -- "$(dirname -- "$0")" && pwd)
+if [[ -z ${XDG_RUNTIME_DIR:-} ]]; then
+    if [[ ${1:-} == service-stopped ]]; then exit 0; fi
+    exec /usr/bin/dms run --session
+fi
+
+cache="$XDG_RUNTIME_DIR/dms-tray-uniform"
+attempt="$cache/attempt"
+if [[ ${1:-} == service-stopped ]]; then
+    if [[ -f "$attempt" && -n ${SERVICE_RESULT:-} && "$SERVICE_RESULT" != success ]]; then
+        mv -f -- "$attempt" "$cache/failed"
+        printf '%s\n' "Dux tray customization did not start cleanly; the next launch will use the bundled UI." >&2
+    else
+        rm -f -- "$attempt"
+    fi
+    exit 0
+fi
+
+if ui=$(/usr/bin/python3 "$directory/prepare.py" /usr/bin/dms) && [[ -f "$ui/shell.qml" ]]; then
+    if printf '%s\n' "${ui##*/}" > "$attempt"; then
+        export QML_IMPORT_PATH="$directory/modules${QML_IMPORT_PATH:+:$QML_IMPORT_PATH}"
+        exec /usr/bin/dms -c "$ui" run --session
+    fi
+fi
+rm -f -- "$attempt"
+exec /usr/bin/dms run --session

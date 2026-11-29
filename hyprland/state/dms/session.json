@@ -1,0 +1,14 @@
+{
+  "configVersion": 7,
+  "isLightMode": true,
+  "dockPins": {
+    "dock": [
+      "dev.duxlabs.files",
+      "google-chrome",
+      "wechat",
+      "com.microsoft.VSCode",
+      "dev.warp.Warp",
+      "chatgpt"
+    ]
+  }
+}

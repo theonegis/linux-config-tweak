@@ -1,0 +1,347 @@
+--- a/core/internal/screenshot/region_render.go
++++ b/core/internal/screenshot/region_render.go
+@@ -2,6 +2,7 @@
+ 
+ import (
+ 	"fmt"
++	"image"
+ 	"math"
+ 	"runtime"
+ 	"slices"
+@@ -11,9 +12,7 @@
+ )
+ 
+ const (
+-	fontCharW = 8
+-	fontCharH = 12
+-	fontStep  = fontCharW + 1
++	fontCharH = 20
+ )
+ 
+ func scaleFactor(scale float64) int {
+@@ -22,58 +21,6 @@
+ 		return 1
+ 	}
+ 	return s
+-}
+-
+-var fontGlyphs = map[rune][fontCharH]uint8{
+-	'0': {0x3C, 0x66, 0x66, 0x6E, 0x76, 0x66, 0x66, 0x66, 0x66, 0x3C, 0x00, 0x00},
+-	'1': {0x18, 0x38, 0x78, 0x18, 0x18, 0x18, 0x18, 0x18, 0x18, 0x7E, 0x00, 0x00},
+-	'2': {0x3C, 0x66, 0x66, 0x06, 0x0C, 0x18, 0x30, 0x60, 0x66, 0x7E, 0x00, 0x00},
+-	'3': {0x3C, 0x66, 0x06, 0x06, 0x1C, 0x06, 0x06, 0x06, 0x66, 0x3C, 0x00, 0x00},
+-	'4': {0x0C, 0x1C, 0x3C, 0x6C, 0xCC, 0xCC, 0xFE, 0x0C, 0x0C, 0x1E, 0x00, 0x00},
+-	'5': {0x7E, 0x60, 0x60, 0x60, 0x7C, 0x06, 0x06, 0x06, 0x66, 0x3C, 0x00, 0x00},
+-	'6': {0x1C, 0x30, 0x60, 0x60, 0x7C, 0x66, 0x66, 0x66, 0x66, 0x3C, 0x00, 0x00},
+-	'7': {0x7E, 0x66, 0x06, 0x06, 0x0C, 0x18, 0x18, 0x18, 0x18, 0x18, 0x00, 0x00},
+-	'8': {0x3C, 0x66, 0x66, 0x66, 0x3C, 0x66, 0x66, 0x66, 0x66, 0x3C, 0x00, 0x00},
+-	'9': {0x3C, 0x66, 0x66, 0x66, 0x3E, 0x06, 0x06, 0x06, 0x0C, 0x38, 0x00, 0x00},
+-	'x': {0x00, 0x00, 0x00, 0x66, 0x66, 0x3C, 0x18, 0x3C, 0x66, 0x66, 0x00, 0x00},
+-	'C': {0x3C, 0x66, 0x60, 0x60, 0x60, 0x60, 0x60, 0x60, 0x66, 0x3C, 0x00, 0x00},
+-	'D': {0x7C, 0x66, 0x66, 0x66, 0x66, 0x66, 0x66, 0x66, 0x66, 0x7C, 0x00, 0x00},
+-	'E': {0x7E, 0x60, 0x60, 0x60, 0x7C, 0x60, 0x60, 0x60, 0x60, 0x7E, 0x00, 0x00},
+-	'P': {0x7C, 0x66, 0x66, 0x66, 0x7C, 0x60, 0x60, 0x60, 0x60, 0x60, 0x00, 0x00},
+-	'R': {0x7C, 0x66, 0x66, 0x66, 0x7C, 0x6C, 0x66, 0x66, 0x66, 0x66, 0x00, 0x00},
+-	'S': {0x3C, 0x66, 0x60, 0x60, 0x3C, 0x06, 0x06, 0x06, 0x66, 0x3C, 0x00, 0x00},
+-	'a': {0x00, 0x00, 0x00, 0x3C, 0x06, 0x3E, 0x66, 0x66, 0x66, 0x3E, 0x00, 0x00},
+-	'c': {0x00, 0x00, 0x00, 0x3C, 0x66, 0x60, 0x60, 0x60, 0x66, 0x3C, 0x00, 0x00},
+-	'd': {0x00, 0x00, 0x06, 0x06, 0x06, 0x3E, 0x66, 0x66, 0x66, 0x3E, 0x00, 0x00},
+-	'e': {0x00, 0x00, 0x00, 0x3C, 0x66, 0x66, 0x7E, 0x60, 0x60, 0x3C, 0x00, 0x00},
+-	'g': {0x00, 0x00, 0x00, 0x3E, 0x66, 0x66, 0x66, 0x3E, 0x06, 0x7C, 0x00, 0x00},
+-	'h': {0x00, 0x60, 0x60, 0x60, 0x7C, 0x66, 0x66, 0x66, 0x66, 0x66, 0x00, 0x00},
+-	'i': {0x00, 0x18, 0x00, 0x38, 0x18, 0x18, 0x18, 0x18, 0x18, 0x3C, 0x00, 0x00},
+-	'm': {0x00, 0x00, 0x00, 0x76, 0x6B, 0x6B, 0x6B, 0x6B, 0x6B, 0x6B, 0x00, 0x00},
+-	'n': {0x00, 0x00, 0x00, 0x7C, 0x66, 0x66, 0x66, 0x66, 0x66, 0x66, 0x00, 0x00},
+-	'o': {0x00, 0x00, 0x00, 0x3C, 0x66, 0x66, 0x66, 0x66, 0x66, 0x3C, 0x00, 0x00},
+-	'p': {0x00, 0x00, 0x00, 0x7C, 0x66, 0x66, 0x66, 0x7C, 0x60, 0x60, 0x00, 0x00},
+-	'r': {0x00, 0x00, 0x00, 0x6E, 0x76, 0x60, 0x60, 0x60, 0x60, 0x60, 0x00, 0x00},
+-	's': {0x00, 0x00, 0x00, 0x3E, 0x60, 0x60, 0x3C, 0x06, 0x06, 0x7C, 0x00, 0x00},
+-	't': {0x00, 0x18, 0x18, 0x7E, 0x18, 0x18, 0x18, 0x18, 0x18, 0x0E, 0x00, 0x00},
+-	'u': {0x00, 0x00, 0x00, 0x66, 0x66, 0x66, 0x66, 0x66, 0x66, 0x3E, 0x00, 0x00},
+-	'v': {0x00, 0x00, 0x00, 0x66, 0x66, 0x66, 0x3C, 0x3C, 0x18, 0x18, 0x00, 0x00},
+-	'w': {0x00, 0x00, 0x00, 0x63, 0x63, 0x63, 0x6B, 0x7F, 0x77, 0x63, 0x00, 0x00},
+-	'z': {0x00, 0x00, 0x00, 0x7E, 0x0C, 0x18, 0x30, 0x60, 0x60, 0x7E, 0x00, 0x00},
+-	'l': {0x38, 0x18, 0x18, 0x18, 0x18, 0x18, 0x18, 0x18, 0x18, 0x3C, 0x00, 0x00},
+-	'+': {0x00, 0x00, 0x00, 0x18, 0x18, 0x7E, 0x18, 0x18, 0x00, 0x00, 0x00, 0x00},
+-	' ': {0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00},
+-	':': {0x00, 0x00, 0x18, 0x18, 0x00, 0x00, 0x00, 0x18, 0x18, 0x00, 0x00, 0x00},
+-	'/': {0x00, 0x02, 0x06, 0x0C, 0x18, 0x18, 0x30, 0x60, 0x40, 0x00, 0x00, 0x00},
+-	'[': {0x3C, 0x30, 0x30, 0x30, 0x30, 0x30, 0x30, 0x30, 0x30, 0x3C, 0x00, 0x00},
+-	']': {0x3C, 0x0C, 0x0C, 0x0C, 0x0C, 0x0C, 0x0C, 0x0C, 0x0C, 0x3C, 0x00, 0x00},
+-	'b': {0x00, 0x60, 0x60, 0x60, 0x7C, 0x66, 0x66, 0x66, 0x66, 0x7C, 0x00, 0x00},
+-	'f': {0x00, 0x0E, 0x18, 0x18, 0x7E, 0x18, 0x18, 0x18, 0x18, 0x18, 0x00, 0x00},
+-	'j': {0x00, 0x0C, 0x00, 0x1C, 0x0C, 0x0C, 0x0C, 0x0C, 0x0C, 0x4C, 0x38, 0x00},
+-	'k': {0x00, 0x60, 0x60, 0x60, 0x66, 0x6C, 0x78, 0x6C, 0x66, 0x66, 0x00, 0x00},
+-	'q': {0x00, 0x00, 0x00, 0x3E, 0x66, 0x66, 0x66, 0x3E, 0x06, 0x06, 0x00, 0x00},
+-	'y': {0x00, 0x00, 0x00, 0x66, 0x66, 0x66, 0x66, 0x3E, 0x06, 0x7C, 0x00, 0x00},
+-	'-': {0x00, 0x00, 0x00, 0x00, 0x00, 0x7E, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00},
+ }
+ 
+ type OverlayStyle struct {
+@@ -409,7 +356,12 @@
+ 	}
+ 	var label dirtyRect
+ 	if bounds.labelText != "" {
+-		label, _ = labelRect(bounds, buf.Width, buf.Height)
++		var hud dirtyRect
++		if !r.selection.dragging {
++			x, y, w, h := r.hudDimensions(buf.Width, buf.Height, r.hudScale(os.output.effectiveScale()))
++			hud = dirtyRect{x, y, x + w, y + h}
++		}
++		label = labelRect(bounds, buf.Width, buf.Height, hud)
+ 	}
+ 	return &overlay{
+ 		interior:    dirtyRect{bounds.x, bounds.y, bounds.x + bounds.w, bounds.y + bounds.h},
+@@ -743,8 +695,8 @@
+ 	key, desc string
+ }
+ 
+-func (h hudItem) width(step int) int {
+-	return (len(h.key) + 1 + len(h.desc)) * step
++func (h hudItem) width(scale int) int {
++	return overlayHelpText(h.key, scale).Rect.Dx() + overlayHelpText(" "+h.desc, scale).Rect.Dx()
+ }
+ 
+ func (r *RegionSelector) hudItems() []hudItem {
+@@ -773,13 +725,13 @@
+ 	scale = scaleFactor(float64(scale))
+ 	charH := fontCharH * scale
+ 	padding, itemSpacing := 12*scale, 24*scale
+-	margin := 20 * scale
++	// Keep the controls above the 82-logical-pixel bottom Dock.
++	margin := 90 * scale
+ 
+ 	items := r.hudItems()
+ 	totalW := 0
+-	step := fontStep * scale
+ 	for i, item := range items {
+-		totalW += item.width(step)
++		totalW += item.width(scale)
+ 		if i < len(items)-1 {
+ 			totalW += itemSpacing
+ 		}
+@@ -801,19 +753,19 @@
+ 	hudX, hudY, hudW, hudH := r.hudDimensions(bufW, bufH, scale)
+ 	style := LoadOverlayStyle()
+ 	r.fillRect(data, stride, bufW, bufH, hudX, hudY, hudW, hudH,
+-		style.BackgroundR, style.BackgroundG, style.BackgroundB, style.BackgroundA, format)
++		style.BackgroundR, style.BackgroundG, style.BackgroundB, 255, format)
+ 
+ 	padding, itemSpacing := 12*scale, 24*scale
+-	step := fontStep * scale
+ 	items := r.hudItems()
+ 
+ 	tx, ty := hudX+padding, hudY+padding
+ 	for i, item := range items {
+-		r.drawTextScaled(data, stride, bufW, bufH, tx, ty, item.key,
+-			style.AccentR, style.AccentG, style.AccentB, format, scale)
+-		r.drawTextScaled(data, stride, bufW, bufH, tx+len(item.key)*step, ty, " "+item.desc,
+-			style.TextR, style.TextG, style.TextB, format, scale)
+-		tx += item.width(step)
++		key := overlayHelpText(item.key, scale)
++		desc := overlayHelpText(" "+item.desc, scale)
++		blendText(data, stride, bufW, bufH, tx, ty, key, style.AccentR, style.AccentG, style.AccentB, format)
++		tx += key.Rect.Dx()
++		blendText(data, stride, bufW, bufH, tx, ty, desc, style.TextR, style.TextG, style.TextB, format)
++		tx += desc.Rect.Dx()
+ 
+ 		if i < len(items)-1 {
+ 			tx += itemSpacing
+@@ -867,23 +819,23 @@
+ 	}
+ }
+ 
+-func labelRect(b selectionRenderBounds, bufW, bufH int) (dirtyRect, string) {
++func labelRect(b selectionRenderBounds, bufW, bufH int, hud dirtyRect) dirtyRect {
+ 	scale := scaleFactor(b.scaleX)
+ 	text := b.labelText
+ 	charH := fontCharH * scale
+-	step := fontStep * scale
+-	textW := len(text) * step
++	textW := overlayText(text, scale).Rect.Dx()
+ 	padX := 4 * scale
+ 	padY := 2 * scale
+ 	offsetY := 8 * scale
+ 
+-	tx := b.x + (b.w-textW)/2
+-	ty := b.y + b.h + offsetY
+-	if ty+charH > bufH {
+-		ty = b.y - charH - offsetY
+-	}
+-	tx = clamp(tx, 0, bufW-textW)
+-	return dirtyRect{x1: tx - padX, y1: ty - padY, x2: tx + textW + padX, y2: ty + charH + padY}, text
++	tx := clamp(b.x+(b.w-textW)/2, padX, max(padX, bufW-textW-padX))
++	below := b.y + b.h + offsetY
++	label := dirtyRect{tx - padX, below - padY, tx + textW + padX, below + charH + padY}
++	if label.y2 > bufH || !label.intersect(hud).empty() {
++		above := max(padY, b.y-charH-offsetY)
++		label.y1, label.y2 = above-padY, above+charH+padY
++	}
++	return label
+ }
+ 
+ func (r *RegionSelector) drawLabel(data []byte, stride, bufW, bufH int, o *overlay, format uint32) {
+@@ -931,51 +883,29 @@
+ }
+ 
+ func (r *RegionSelector) drawTextScaled(data []byte, stride, bufW, bufH, x, y int, text string, cr, cg, cb uint8, format uint32, scale int) {
+-	scale = scaleFactor(float64(scale))
+-	step := fontStep * scale
+-	for i, ch := range text {
+-		r.drawChar(data, stride, bufW, bufH, x+i*step, y, ch, cr, cg, cb, format, scale)
+-	}
+-}
+-
+-func (r *RegionSelector) drawChar(data []byte, stride, bufW, bufH, x, y int, ch rune, cr, cg, cb uint8, format uint32, scale int) {
+-	glyph, ok := fontGlyphs[ch]
+-	if !ok {
+-		return
+-	}
+-
+-	scale = scaleFactor(float64(scale))
+-
+-	c0, c2 := cb, cr
++	blendText(data, stride, bufW, bufH, x, y, overlayText(text, scaleFactor(float64(scale))), cr, cg, cb, format)
++}
++
++func blendText(data []byte, stride, bufW, bufH, x, y int, glyph *image.Alpha, cr, cg, cb uint8, format uint32) {
++	first, last := cb, cr
+ 	if formatIsBGR(format) {
+-		c0, c2 = cr, cb
+-	}
+-
+-	for row := range fontCharH {
+-		bits := glyph[row]
+-		for dy := range scale {
+-			py := y + row*scale + dy
+-			if py < 0 || py >= bufH {
++		first, last = cr, cb
++	}
++	for row := max(0, -y); row < min(glyph.Rect.Dy(), bufH-y); row++ {
++		for col := max(0, -x); col < min(glyph.Rect.Dx(), bufW-x); col++ {
++			coverage := uint32(glyph.Pix[row*glyph.Stride+col])
++			if coverage == 0 {
+ 				continue
+ 			}
+-			rowOff := py * stride
+-			for col := range fontCharW {
+-				if (bits & (1 << (7 - col))) == 0 {
+-					continue
+-				}
+-				baseX := x + col*scale
+-				for dx := range scale {
+-					px := baseX + dx
+-					if px < 0 || px >= bufW {
+-						continue
+-					}
+-					off := rowOff + px*4
+-					if off+3 >= len(data) {
+-						continue
+-					}
+-					data[off], data[off+1], data[off+2], data[off+3] = c0, cg, c2, 255
+-				}
+-			}
++			off := (y+row)*stride + (x+col)*4
++			if off+3 >= len(data) {
++				continue
++			}
++			remaining := 255 - coverage
++			data[off] = uint8((uint32(first)*coverage + uint32(data[off])*remaining + 127) / 255)
++			data[off+1] = uint8((uint32(cg)*coverage + uint32(data[off+1])*remaining + 127) / 255)
++			data[off+2] = uint8((uint32(last)*coverage + uint32(data[off+2])*remaining + 127) / 255)
++			data[off+3] = 255
+ 		}
+ 	}
+ }
+--- /dev/null
++++ b/core/internal/screenshot/overlay_font.go
+@@ -0,0 +1,89 @@
++package screenshot
++
++/*
++#cgo pkg-config: pangocairo
++#include <pango/pangocairo.h>
++#include <stdlib.h>
++#include <string.h>
++
++typedef struct {
++    unsigned char *pixels;
++    int width, height, stride;
++} OverlayText;
++
++static OverlayText overlay_text(const char *text, int size, int height) {
++    cairo_surface_t *probe = cairo_image_surface_create(CAIRO_FORMAT_A8, 1, 1);
++    cairo_t *cr = cairo_create(probe);
++    PangoLayout *layout = pango_cairo_create_layout(cr);
++    PangoFontDescription *font = pango_font_description_new();
++    pango_font_description_set_family(font, "Inter,Helvetica,Sarasa UI SC,OPPOSans");
++    pango_font_description_set_absolute_size(font, size * PANGO_SCALE);
++    pango_layout_set_font_description(layout, font);
++    pango_layout_set_text(layout, text, -1);
++    pango_layout_set_single_paragraph_mode(layout, TRUE);
++    PangoRectangle ink, logical;
++    pango_layout_get_pixel_extents(layout, &ink, &logical);
++    cairo_destroy(cr);
++    cairo_surface_destroy(probe);
++
++    int left = MIN(0, ink.x);
++    int width = MAX(1, MAX(logical.width, ink.x + ink.width) - left);
++    cairo_surface_t *mask = cairo_image_surface_create(CAIRO_FORMAT_A8, width, height);
++    cr = cairo_create(mask);
++    cairo_set_antialias(cr, CAIRO_ANTIALIAS_GRAY);
++    cairo_set_source_rgba(cr, 1, 1, 1, 1);
++    cairo_move_to(cr, -left, (height - logical.height) / 2.0 - logical.y);
++    pango_cairo_show_layout(cr, layout);
++    cairo_destroy(cr);
++    cairo_surface_flush(mask);
++
++    OverlayText result = { NULL, width, height, cairo_image_surface_get_stride(mask) };
++    if (cairo_surface_status(mask) == CAIRO_STATUS_SUCCESS) {
++        size_t length = (size_t)result.stride * height;
++        result.pixels = malloc(length);
++        if (result.pixels) memcpy(result.pixels, cairo_image_surface_get_data(mask), length);
++    }
++    cairo_surface_destroy(mask);
++    pango_font_description_free(font);
++    g_object_unref(layout);
++    return result;
++}
++*/
++import "C"
++
++import (
++	"image"
++	"sync"
++	"unsafe"
++)
++
++func overlayText(text string, scale int) *image.Alpha {
++	input := C.CString(text)
++	defer C.free(unsafe.Pointer(input))
++	mask := C.overlay_text(input, C.int(14*scale), C.int(fontCharH*scale))
++	if mask.pixels == nil {
++		return image.NewAlpha(image.Rectangle{})
++	}
++	defer C.free(unsafe.Pointer(mask.pixels))
++	return &image.Alpha{
++		Pix:    C.GoBytes(unsafe.Pointer(mask.pixels), mask.height*mask.stride),
++		Stride: int(mask.stride),
++		Rect:   image.Rect(0, 0, int(mask.width), int(mask.height)),
++	}
++}
++
++// The HUD has a fixed set of labels, shared by all output render buffers.
++var overlayHelpMasks sync.Map
++
++func overlayHelpText(text string, scale int) *image.Alpha {
++	type cacheKey struct {
++		text  string
++		scale int
++	}
++	key := cacheKey{text, scale}
++	if mask, ok := overlayHelpMasks.Load(key); ok {
++		return mask.(*image.Alpha)
++	}
++	mask, _ := overlayHelpMasks.LoadOrStore(key, overlayText(text, scale))
++	return mask.(*image.Alpha)
++}
