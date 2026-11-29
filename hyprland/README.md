@@ -88,6 +88,26 @@ CachyOS 上的 `wemeet-bin` 3.26.10.401-5 自带 Qt Wayland 插件，但包里�
 
 ## 在另一台机器恢复
 
+### 一键安装
+
+先安装 Python 3.11 以上、Hyprland 0.57.2 或更新的 Lua 版本、带用户服务的 Dux Shell、Quickshell 和常用桌面依赖。完整安装还需要 C/C++ 编译器、`pkg-config`、Qt 6 QML/Quick 和 GTK 3 开发文件。Hyprland 0.57.2 需要同版本的 Hyprland 开发头文件。安装 Colloid-Catppuccin 后，脚本会生成配套的 Dock 图标。
+
+克隆完整仓库后，以目标桌面的普通用户运行。建议先退出图形桌面，在 TTY 运行。
+
+```bash
+./hyprland/install.py --dry-run
+./hyprland/install.py
+```
+
+- 脚本遵循 XDG 配置、数据和状态目录。它先准备配置和编译插件，再将即将替换的现有文件备份到 `${XDG_STATE_HOME:-$HOME/.local/state}/hyprland-stacking/backups/` 下的时间戳目录。每份备份的 `manifest.json` 列出原路径、备份相对路径和本次新建的文件。恢复时将备份文件复制回原路径，按需移除清单中 `backup` 为 `null` 的文件。
+- 已有 `hypr/dms/outputs.lua` 原样保留。独立的静态 `hl.monitor({...})` 调用和常见旧版 `monitor = ...` 行可以迁移到该模块。脚本遇到无法确定的动态规则或自定义布局时会停止。请先把活动的显示器规则集中在 `hypr/dms/outputs.lua`，再运行脚本。
+- 已有的 Dux 显示器配置、顶栏和 Dock 的屏幕分配及当前会话状态保留。新账户会获得仓库的默认顶栏、Dock 和自动匹配的显示器规则。
+- 脚本会将 Dux 加入 Hyprland 会话的用户服务。0.57.2 专用原生窗口插件只在对应版本编译。`--config-only` 仅安装配置及资源，适合已有插件或有意跳过本次构建的机器。发行版包、greetd、Firefox 配置档案及下文的应用专用设置按需配置。
+
+完成后重新登录 Hyprland。若用户的 systemd 实例仍在运行，例如启用了 linger，在登录前运行 `systemctl --user daemon-reload` 以载入新的 Dux 服务覆盖。
+
+### 手动恢复
+
 1. 先对照文件版本和本机现有配置。按需将 `config/`、`data/`、`state/` 里的选定文件放到 `${XDG_CONFIG_HOME:-$HOME/.config}`、`${XDG_DATA_HOME:-$HOME/.local/share}`、`${XDG_STATE_HOME:-$HOME/.local/state}` 的同名路径。已有 Dux 设置和固定项目时，可分别合并 `settings.json` 和 `session.json` 的键。Dux 可在修改主题和显示设置时重新生成部分 `hypr/dms/` 模块。
 2. 安装 Hyprland、Dux Shell、Dux Files、Quickshell、XDG Desktop Portal Hyprland、Fontconfig、Inter 和 Sarasa UI SC。托盘扩展还需要 Git 和 Python 的 `dbus` 模块。保留字标和面板样式时，另外安装对应的桌面字体、Colloid 图标和 Bibata 光标。缺少派生图标主题时，可在 Dux 与 GTK/Qt 设置里选择已安装的 Colloid-Catppuccin。
 3. 使用下面的命令构建需要的插件。确认 Hyprland 插件的头文件和运行中的版本、ABI 一致。Dux 托盘服务和 WowType 用户服务的 `ExecStart` 使用默认的 `~/.local/share`，自定义 `XDG_DATA_HOME` 时同步调整 service、QML 中的启动路径。
