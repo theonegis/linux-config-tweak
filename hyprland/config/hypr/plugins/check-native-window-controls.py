@@ -121,8 +121,8 @@ def run(*command, env=None, timeout=5):
     return result.stdout.strip()
 
 
-def query(command, env=None):
-    return json.loads(run("hyprctl", "-j", command, env=env))
+def query(command, env=None, timeout=5):
+    return json.loads(run("hyprctl", "-j", command, env=env, timeout=timeout))
 
 
 def session_build(hyprland):
@@ -130,19 +130,29 @@ def session_build(hyprland):
     runtime = os.environ.get("XDG_RUNTIME_DIR")
     if not signature or not runtime:
         raise ValueError("请在当前 Hyprland 会话内运行")
-    instance = next((item for item in query("instances") if item["instance"] == signature), None)
-    if not instance or not instance.get("wl_socket"):
-        raise ValueError("找不到当前会话的 Wayland 套接字")
-    running = query("version")
+    # The startup callback can run before hyprctl serves a complete JSON reply.
+    deadline = time.monotonic() + 5
+    while True:
+        try:
+            instance = next((item for item in query("instances", timeout=1) if item["instance"] == signature), None)
+            if not instance or not instance.get("wl_socket"):
+                raise ValueError("找不到当前会话的 Wayland 套接字")
+            socket = Path(runtime) / instance["wl_socket"]
+            if not socket.is_socket():
+                raise ValueError(f"无法连接当前 Wayland 套接字 {socket}")
+            running = query("version", timeout=1)
+            break
+        except (ValueError, subprocess.TimeoutExpired) as error:
+            if time.monotonic() >= deadline:
+                raise ValueError(f"等待当前 Hyprland 会话就绪超时：{error}") from error
+            time.sleep(0.1)
+
     installed = json.loads(run(hyprland, "--version-json"))
     build = installed.get("abiHash")
     active_exe = Path("/proc") / str(instance["pid"]) / "exe"
     if (not build or running.get("abiHash") != build or running.get("version") != installed.get("version")
             or not hyprland.samefile(active_exe)):
         raise ValueError("磁盘上的 Hyprland 与当前会话不同，需重新登录后检查")
-    socket = Path(runtime) / instance["wl_socket"]
-    if not socket.is_socket():
-        raise ValueError(f"无法连接当前 Wayland 套接字 {socket}")
     return installed, socket
 
 
@@ -306,6 +316,14 @@ def pointer_command(process, command):
         raise ValueError(f"WPS 虚拟鼠标验证失败（{command}）")
 
 
+def position_test_pointer(process, x, y):
+    # Clients bind the pointer after it adds the seat capability. Send a
+    # second position so the click carries valid surface coordinates.
+    pointer_command(process, f"move {x + 5} {y}")
+    time.sleep(0.2)
+    pointer_command(process, f"move {x} {y}")
+
+
 def verify_wps_drag(env, process, window, current_window, fixture, request_log):
     address = window["address"]
     response = run("hyprctl", "eval",
@@ -322,7 +340,7 @@ def verify_wps_drag(env, process, window, current_window, fixture, request_log):
     x, y = maximized["at"]
     width = maximized["size"][0]
     title_x, title_y = x + width * 3 // 5, y + 24
-    pointer_command(process, f"move {title_x} {title_y}")
+    position_test_pointer(process, title_x, title_y)
     pointer_command(process, "button 1")
     if request_log:
         wait_for(lambda: "sent _NET_WM_MOVERESIZE" in request_log.read_text(errors="replace"),
@@ -470,7 +488,7 @@ def verify_qt_dialog(env, monitor, pointer_probe, probe, output, app_id=None):
         width, height = dialog["size"]
         with subprocess_group([pointer_probe, "pointer", str(monitor["width"]), str(monitor["height"])],
                               env, output, interactive=True) as pointer:
-            pointer_command(pointer, f"move {x + width // 2} {y + height // 2}")
+            position_test_pointer(pointer, x + width // 2, y + height // 2)
             pointer_command(pointer, "button 1")
             pointer_command(pointer, "button 0")
             if fixture.wait(timeout=4) != 0:
