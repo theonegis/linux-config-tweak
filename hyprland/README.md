@@ -19,7 +19,8 @@
 | `Mod+D` | 最小化应用窗口以显示桌面，再按一次恢复这一批窗口 |
 | `Ctrl+Alt+方向键` | 在当前屏幕移动焦点浮窗，每次 48 个逻辑像素，支持长按 |
 | `Mod+Alt+方向键` | 将焦点窗口移到相邻屏幕，鼠标同时移到目标屏幕中央 |
-| `Mod+Ctrl+方向键` 或 `Mod+Shift+方向键` | 将鼠标单独移到相邻屏幕中央 |
+| `Mod+Ctrl+方向键` | 将鼠标单独移到相邻屏幕中央 |
+| `Mod+Shift+方向键` | 将焦点窗口贴靠到当前屏幕的左、右、上或下半区 |
 | `Mod+W`、`Mod+Q` | 分别关闭当前窗口、关闭同一应用类的窗口 |
 | `Mod+Shift+T` | 切换当前窗口的浮动状态 |
 | `Mod+E`、`Mod+Enter`、`Mod+K` | 分别打开 Strata、Warp、Kitty |
@@ -86,8 +87,8 @@ XWayland 窗口提供有效的 `_GTK_FRAME_EXTENTS` 时，插件会按四边声�
 ### 应用总览、最小化和切换
 
 - [`window-thumbnails.qml`](config/hypr/window-thumbnails.qml) 使用 Quickshell 的 Hyprland 窗口列表和 Wayland `ScreencopyView`，按焦点历史排列已映射的窗口。`Mod+A` 和四指上滑的总览包含最小化窗口，点击任意缩略图会关闭总览并激活对应窗口，最小化的窗口会先恢复。没有打开的窗口时，这两个操作直接结束。`Alt+Tab` 只在未最小化的窗口间循环，图标模式暂停窗口捕获。缩略图获取不到内容时显示应用图标。标题居中，英文使用 Inter，简体中文通过 [Fontconfig 回退配置](config/hypr/window-thumbnails-fonts.conf) 使用 Sarasa UI SC。
-- [`open-apps.sh`](config/hypr/open-apps.sh) 在会话启动时预热缩略图服务，以 IPC 执行打开、选择、确认和关闭，使用 `flock` 串行化冷启动期间的按键事件。缩略图进程设置 `QS_DISABLE_DMABUF=1`，这套桌面用共享内存捕获。图标切换在 Alt 松开时确认。
-- [`WindowStack.qml`](config/hypr/WindowStack.qml) 为 `Mod+Tab` 显示沿斜向排开的透视窗口。卡片左边较高，窗口越远，尺寸越小，间距也越紧。最前方的预览实时更新，后方显示窗口快照。每次按 Tab，窗口沿同一条路径前移并循环回到队尾。切换使用与 `Alt+Tab` 相同的未最小化窗口列表，按键顺序由 Hyprland 事件传递，松开最后一个 Super 键时才激活选中的窗口。叠放布局参考 [CKFlip3D 的 Cascade 演示](https://github.com/CYMERKAROL/CKFlip3D#showcase)。
+- [`open-apps.sh`](config/hypr/open-apps.sh) 在会话启动时预热缩略图服务，并通过 IPC 打开或关闭总览。缩略图进程设置 `QS_DISABLE_DMABUF=1`，这套桌面用共享内存捕获。图标切换和三维切换的按键及确认事件由 Hyprland 直接传给 Quickshell。一次切换期间保持窗口列表顺序，松开对应的修饰键后激活选中的窗口。
+- [`WindowStack.qml`](config/hypr/WindowStack.qml) 为 `Mod+Tab` 显示沿斜向排开的透视窗口。卡片左边较高，窗口越远，尺寸越小，间距也越紧。卡片使用窗口快照，连续按 Tab 时沿原方向平滑移动并循环回到队尾。叠放布局参考 [CKFlip3D 的 Cascade 演示](https://github.com/CYMERKAROL/CKFlip3D#showcase)。
 - [`window-actions.lua`](config/hypr/window-actions.lua) 为 `Mod+D` 记录本次最小化的窗口及其工作区。再次按键恢复这一批窗口，并回到原焦点。已经最小化的窗口可以继续通过 Dock 恢复。
 - [`window-actions.lua`](config/hypr/window-actions.lua) 给每个最小化窗口分配独立的特殊工作区。Dock 激活窗口时，Lua 把它移回当前工作区并提升窗口。普通浮窗在聚焦前提升，最大化窗口获得焦点时会把同一工作区里其他未固定的浮窗移到后方，保持目标窗口的最大化状态。
 - Warp 曾出现顶栏显示已聚焦、ChatGPT 窗口却仍盖在前面的现象。浮窗的焦点与叠放顺序是两份状态，给最大化窗口焦点还可能留下普通浮窗压在它上面。窗口缩略图、`Mod+Tab` 和 Dock 最终都使用上述置前逻辑。
@@ -99,7 +100,7 @@ XWayland 窗口提供有效的 `_GTK_FRAME_EXTENTS` 时，插件会按四边声�
 - [输入状态监听器](data/dms/tray-uniform/wowtype-mode.py) 每 200 毫秒查询 Fcitx5 D-Bus 的当前输入法和 WowType 自己的模式，只在状态变更时给 QML 发 JSON。短暂没有聚焦的文本框时保留最后已知输入法。使用其他输入法或 WowType 的翻译模式时显示原图标。
 - [托盘启动覆盖](config/systemd/user/dms.service.d/60-tray-uniform.conf) 让 [`prepare.py`](data/dms/tray-uniform/prepare.py) 解出已安装版本的内置 UI，并将原始、定制和新版托盘文件三方合并。合并失败，或定制界面启动后 30 秒内异常退出时，会使用 Dux 内置 UI。运行超过 30 秒后异常退出时，服务重启会继续使用定制界面，避免输入法字标、Settings 和垃圾桶图标一起恢复成默认外观。
 - 同一个启动覆盖为 Dux Settings 和垃圾桶使用 Colloid 图标，并给新加入 Dock 的白色或浅灰色圆角底板加细浅灰边。SVG 和栅格图都先渲染到 128 × 128 再判断，已带边线的图标会跳过。切换 Dux 二进制版本后会重新生成覆盖。若新版改变相关 QML，各组单独跳过并在服务日志记录原因。当前覆盖已在 Dux 2.1.2 验证。
-- Dux 使用 Colloid 系列主题时，Dock 和应用启动器列表、网格共用[图标量测模块](data/dms/tray-uniform/modules/TrayArtwork/app-artwork.h)。来自 Colloid 的图标直接沿用。其他应用的 SVG 或栅格图标先按 128 × 128 量测可见边界、不透明面积和四角。外框接近 Colloid 的图标沿用原图。其余图标按等比例缩放，居中放在约占槽位宽度 `87.5%` 的白色圆角底板上，底板带一圈灰色细边。Dux 识别到新应用后会自动应用这项样式。原始图标文件、应用入口和托盘状态字标保留原样。
+- Dux 使用 Colloid 系列主题时，Dock 和应用启动器列表、网格共用[图标量测模块](data/dms/tray-uniform/modules/TrayArtwork/app-artwork.h)。优先使用主题中的同名或对应功能的图标。保留原图时，规则外框按可见尺寸等比例缩放，不规则图形放在宽度约为槽位 `87.5%` 的白色圆角底板上。图标安装脚本为 PdfCraft、WordCraft 和 Yazi 安装对应功能的 Colloid 图标，为 R 使用主题里的同名图标，并将 Strata 原图按比例缩小。
 - 可选的 [日历托盘隐藏配置](config/systemd/user/dms.service.d/61-hide-calendar-tray.conf) 给 `dms.service` 设置 `DMS_HIDE_TRAYIDS=dank-calendar`，由 Dux 托盘组件过滤。
 - [高 DPI 截图补丁](patches/dux-shell-2.1.2-screenshot-hidpi.patch) 以输出缩放倍率生成截图工具条和指针提示，使用 Pango/Cairo 渲染浮层文字。只给区域截图调用单独编译的 `screenshot-hidpi`，找不到时回退到 `dms screenshot region`。窗口和全屏截图直接用 Dux 自带命令。[Dux 源码许可证](patches/dux-shell-LICENSE)。
 - [Fcitx5 配置](config/fcitx5/) 将 WowType 设为默认输入法，保留美式键盘。候选栏使用仓库的 [微信输入法 SVG 主题](../fcitx5-theme)，浅色为 `wechat-light`，深色为 `wechat-dark`。当前机器使用 [WowType 用户服务](config/systemd/user/wowtype-fcitx5.service) 和本地 [运行包装器](data/wowtype-runtime/run)。
@@ -149,11 +150,12 @@ strata --install-portal
 - `xwayland.force_zero_scaling` 让 XWayland 客户端以原生像素渲染。WowType 的[启动前步骤](config/systemd/user/wowtype-fcitx5.service.d/20-xwayland-dpi.conf) 运行 [`set-xwayland-dpi`](data/wowtype-runtime/set-xwayland-dpi)，按内屏或首个活动输出的缩放倍率计算 `96 × scale`，将结果写到 XWayland 的 `Xft.dpi`，保留其它 X 资源。它为 WPS 候选框和 Synology Drive 提供 DPI。本机 2 倍缩放时为 192。
 - Dux 和 UWSM 使用 Bibata-Modern-Ice，尺寸为 24。`set-xwayland-dpi` 也用会话的 `XCURSOR_THEME` 和 `XCURSOR_SIZE` 设置 XWayland 的默认指针，使继承该指针的 ONLYOFFICE 保存确认框与编辑区的指针尺寸一致。
 
-- 普通 GTK 4 应用使用 ZorinBlue-Light。现有会话主题名为 `Adwaita` 时，[用户级主题映射](data/themes/Adwaita) 也会将 `Adwaita/gtk-4.0` 指向 `ZorinBlue-Light/gtk-4.0`。libadwaita 应用在初始化时改用 `Adwaita-empty`，由自己的样式管理器载入外观，继续跟随原有配色和浅色／深色偏好。[libadwaita 样式实现](https://github.com/GNOME/libadwaita/blob/1.10.0/src/adw-style-manager.c#L411-L436)。
+- 普通 GTK 4 应用通过主题名使用 ZorinBlue-Light。现有会话主题名为 `Adwaita` 时，[用户级主题映射](data/themes/Adwaita) 也会将 `Adwaita/gtk-4.0` 指向 `ZorinBlue-Light/gtk-4.0`。libadwaita 由自己的样式管理器载入外观，继续读取系统浅色／深色偏好。[libadwaita 样式实现](https://github.com/GNOME/libadwaita/blob/1.10.0/src/adw-style-manager.c#L411-L436)。
 
 ### GTK 与 Qt 界面主题、字体和应用入口
 
 - GTK 3、GTK 4 和 libadwaita 使用会话的 `org.gnome.desktop.interface font-name`。GTK 3 和 GTK 4 的 `settings.ini` 都记录 `Inter 11`，供未提供会话设置的环境使用。
+- Dux 的界面和标题字体使用 Inter。[微信的 Fontconfig 规则](config/fontconfig/conf.d/54-wechat-cjk-default.conf) 将微信请求的默认中文字体匹配到 Sarasa UI SC。
 - [`qt5ct`](config/qt5ct/qt5ct.conf) 和 [`qt6ct`](config/qt6ct/qt6ct.conf) 将通用界面字体设为 `Inter 11`。[`hyprland.lua`](config/hypr/hyprland.lua) 与 [UWSM 环境](config/uwsm/env) 设置 `QT_QPA_PLATFORMTHEME=qt6ct:qt5ct`，让 Qt 5 和 Qt 6 各自找到对应插件。[Fontconfig 回退](config/fontconfig/conf.d/52-qt-ui-fallback.conf) 用 Sarasa UI SC 补齐 Inter 缺少的中文字符，ChatGPT 另有 [CJK 回退配置](config/fontconfig/conf.d/53-chatgpt-cjk.conf)。
 - Qt 5 和 Qt 6 的 Qt Widgets 应用通过 `qt5ct`、`qt6ct` 的 `style=kvantum` 读取默认样式，并共用 [Kvantum 的 KvMojaveMixed 主题](config/Kvantum/kvantum.kvconfig)。应用自行指定的样式继续生效，例如腾讯会议启动器为自带的 Qt 运行时选择 Fusion。
 - [Print Settings 的桌面入口](data/applications/system-config-printer.desktop) 启用 `ZorinBlue-Light`，并通过 `FONTCONFIG_FILE` 为该进程加载[专用字体配置](config/fontconfig/system-config-printer.conf)。它包含系统 Fontconfig 配置，并在应用请求 GTK 的默认 Adwaita Sans 时优先匹配 Inter 和 Sarasa UI SC。
@@ -255,7 +257,7 @@ else
 fi
 ```
 
-关闭并重开应用以读取主题。音量控制应使用 Zorin 蓝色样式，GNOME 计算器应保留 libadwaita 外观。
+旧配置曾把 Zorin 样式和素材链接到 `~/.config/gtk-4.0/`。GTK 4 会把这里的 `gtk.css` 当作用户样式加载，连 libadwaita 应用也会受到影响。安装器会备份并移除这三个已知的 Zorin 链接。若通过 Dux 的「Apply GTK colors」手动添加了调色板，请从 GTK 4 用户样式中移除对应的 `dank-colors.css` 导入。关闭并重开应用以读取样式。音量控制应使用 Zorin 蓝色样式，GNOME 计算器应保留 libadwaita 外观。
 
 ### 恢复界面主题、字体和应用入口
 

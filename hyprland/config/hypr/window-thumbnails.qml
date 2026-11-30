@@ -13,9 +13,10 @@ ShellRoot {
     property string mode: "overview"
     property string startingAddress: ""
     property int steps: 0
+    property list<HyprlandToplevel> cycleWindows: []
 
     readonly property bool cycling: mode !== "overview"
-    readonly property int startingIndex: Math.max(0, windows.findIndex(window => window.address === startingAddress))
+    readonly property int startingIndex: Math.max(0, cycleWindows.findIndex(window => window?.address === startingAddress))
     readonly property int selection: cycling ? selectedIndex() : -1
 
     function showPicker(animate: bool): void {
@@ -40,11 +41,12 @@ ShellRoot {
     function hidePicker(): void {
         overlay.visible = false;
         mode = "overview";
+        cycleWindows = [];
         pickerIntro.stop();
     }
 
     function selectedIndex(): int {
-        const count = windows.length;
+        const count = cycleWindows.length;
         if (!count)
             return -1;
         return ((startingIndex + steps) % count + count) % count;
@@ -60,9 +62,11 @@ ShellRoot {
     }
 
     function step(direction: int, requestedMode: string): void {
-        if (!windows.length)
-            return;
         if (mode !== requestedMode) {
+            if (!windows.length)
+                return;
+            // Keep order and delegates stable when the overlay receives focus.
+            cycleWindows = windows.slice();
             startingAddress = Hyprland.activeToplevel?.address ?? "";
             steps = direction;
             mode = requestedMode;
@@ -75,7 +79,7 @@ ShellRoot {
     function confirmSelection(requestedMode: string): void {
         if (mode !== requestedMode)
             return;
-        const window = windows[selection] ?? null;
+        const window = cycleWindows[selection] ?? null;
         if (window)
             focusWindow(window);
         else
@@ -107,38 +111,54 @@ ShellRoot {
         return (first < 0 ? Number.MAX_SAFE_INTEGER : first) - (second < 0 ? Number.MAX_SAFE_INTEGER : second);
     })
     readonly property list<HyprlandToplevel> windows: mappedWindows.filter(window => !root.isMinimized(window))
-    readonly property list<HyprlandToplevel> pickerWindows: cycling ? windows : mappedWindows
+    readonly property list<HyprlandToplevel> pickerWindows: cycling ? cycleWindows : mappedWindows
     onWindowsChanged: {
-        if (cycling && !windows.length)
+        if (!cycling)
+            return;
+        const index = selection;
+        const selected = cycleWindows[index];
+        const available = cycleWindows.filter(window => window && windows.includes(window));
+        if (available.length === cycleWindows.length)
+            return;
+        if (!available.length) {
             hidePicker();
-        else
-            Qt.callLater(root.updateSelection);
+            return;
+        }
+        cycleWindows = available;
+        const survivor = available.indexOf(selected);
+        steps = (survivor >= 0 ? survivor : index % available.length) - startingIndex;
+        Qt.callLater(root.updateSelection);
     }
     onMappedWindowsChanged: {
         if (!cycling && overlay?.visible && !mappedWindows.length)
             hidePicker();
     }
 
-    Component.onCompleted: Hyprland.refreshToplevels()
+    function refreshWindows(): void { Hyprland.refreshToplevels(); }
+
+    Component.onCompleted: refreshWindows()
 
     Connections {
         target: Hyprland
         function onRawEvent(event) {
             if (["activewindowv2", "closewindow", "openwindow", "movewindowv2"].includes(event.name))
-                Hyprland.refreshToplevels();
+                Qt.callLater(root.refreshWindows);
             if (event.name !== "custom")
                 return;
             switch (event.data) {
             case "window-stack:next": root.step(1, "stack"); break;
             case "window-stack:previous": root.step(-1, "stack"); break;
             case "window-stack:confirm": root.confirmSelection("stack"); break;
+            case "window-icons:next": root.step(1, "icons"); break;
+            case "window-icons:previous": root.step(-1, "icons"); break;
+            case "window-icons:confirm": root.confirmSelection("icons"); break;
             }
         }
     }
 
     IpcHandler {
         target: "windows"
-        function prepare(): void { Hyprland.refreshToplevels(); }
+        function prepare(): void { root.refreshWindows(); }
         function open(): void {
             if (!root.mappedWindows.length)
                 return;
@@ -188,7 +208,7 @@ ShellRoot {
                 anchors.fill: parent
                 active: overlay.visible && root.mode === "stack"
                 sourceComponent: WindowStack {
-                    windows: root.windows
+                    windows: root.cycleWindows
                     selectedIndex: root.selection
                     cyclePosition: root.startingIndex + root.steps
                 }

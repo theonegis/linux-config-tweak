@@ -27,7 +27,7 @@ Item {
     }
 
     Behavior on position {
-        NumberAnimation { duration: 230; easing.type: Easing.OutCubic }
+        SmoothedAnimation { velocity: 10; maximumEasingTime: 85 }
     }
 
     Repeater {
@@ -118,7 +118,8 @@ Item {
                                 width: Math.min(parent.width, parent.height * aspect)
                                 height: width / aspect
                                 captureSource: slot.modelData.wayland
-                                live: slot.selected
+                                // A static capture keeps content visible while cards animate.
+                                live: false
                             }
 
                             IconImage {

@@ -14,6 +14,16 @@ public:
         return QUrl::fromEncoded(QByteArray::fromBase64(id.toLatin1(), QByteArray::Base64UrlEncoding));
     }
 
+    static bool isColloidThemeIcon(const QUrl &source) {
+        const auto parts = source.path().split(u'/');
+        for (qsizetype index = 1; index < parts.size(); ++index) {
+            if ((parts[index - 1] == "icons" || parts[index - 1] == ".icons")
+                && (parts[index] == "Colloid" || parts[index].startsWith("Colloid-")))
+                return true;
+        }
+        return false;
+    }
+
     QImage requestImage(const QString &id, QSize *size, const QSize &requestedSize) override {
         const QUrl source = sourceUrl(id);
         if (!source.isLocalFile())
@@ -36,6 +46,7 @@ public:
         const QRect targetPlate(margin, margin, canvas - 2 * margin, canvas - 2 * margin);
         const QRect sourcePlate = visibleBounds(image, 208);
         const Plate plate = detectPlate(image);
+        const bool themed = isColloidThemeIcon(source);
         if (plate == Plate::Rounded && sourcePlate == targetPlate)
             return image;
 
@@ -44,21 +55,23 @@ public:
         result.fill(Qt::transparent);
         QPainter painter(&result);
         painter.setRenderHints(QPainter::Antialiasing | QPainter::SmoothPixmapTransform);
-        if (plate != Plate::None) {
-            // Fit a vendor's existing plate instead of adding a second backing.
-            const qreal scaleX = qreal(targetPlate.width()) / sourcePlate.width();
-            const qreal scaleY = qreal(targetPlate.height()) / sourcePlate.height();
-            const QRectF target(targetPlate.x() - sourcePlate.x() * scaleX,
-                                targetPlate.y() - sourcePlate.y() * scaleY,
+        if (plate != Plate::None || (!themed && hasRegularSilhouette(image, sourcePlate))) {
+            const QSize body = themed ? targetPlate.size()
+                                      : sourcePlate.size().scaled(targetPlate.size(), Qt::KeepAspectRatio);
+            const QRect frame(QPoint((canvas - body.width()) / 2, (canvas - body.height()) / 2), body);
+            const qreal scaleX = qreal(frame.width()) / sourcePlate.width();
+            const qreal scaleY = qreal(frame.height()) / sourcePlate.height();
+            const QRectF target(frame.x() - sourcePlate.x() * scaleX,
+                                frame.y() - sourcePlate.y() * scaleY,
                                 image.width() * scaleX, image.height() * scaleY);
-            if (plate == Plate::Square) {
+            if (themed && plate == Plate::Square) {
                 QPainterPath clip;
                 clip.addRoundedRect(targetPlate, 24 * unit, 24 * unit);
                 painter.setClipPath(clip);
             }
             painter.drawImage(target, image);
             painter.end();
-            return alignRasterBounds(result, targetPlate);
+            return alignRasterBounds(result, frame);
         }
 
         painter.setPen(Qt::NoPen);
@@ -112,6 +125,28 @@ private:
         if (area)
             *area = count;
         return count ? QRect(QPoint(left, top), QPoint(right, bottom)) : QRect();
+    }
+
+    static bool hasRegularSilhouette(const QImage &image, const QRect &bounds) {
+        if (bounds.isEmpty())
+            return false;
+
+        // Normalize the alpha mask for comparison so a filled ellipse or
+        // rectangle has the same weight regardless of its aspect ratio.
+        constexpr int side = 64;
+        const QImage mask = image.copy(bounds).scaled(side, side, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
+        const auto opaqueAt = [&mask](int x, int y) { return qAlpha(mask.pixel(x, y)) >= 208; };
+        int area = 0, horizontalDifference = 0, verticalDifference = 0;
+        for (int y = 0; y < side; ++y) {
+            for (int x = 0; x < side; ++x) {
+                const bool opaque = opaqueAt(x, y);
+                area += opaque;
+                horizontalDifference += opaque != opaqueAt(side - x - 1, y);
+                verticalDifference += opaque != opaqueAt(x, side - y - 1);
+            }
+        }
+        return area >= .60 * side * side
+            && horizontalDifference <= .08 * side * side && verticalDifference <= .08 * side * side;
     }
 
     static Plate detectPlate(const QImage &image) {

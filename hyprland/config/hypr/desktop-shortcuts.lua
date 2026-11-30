@@ -90,17 +90,17 @@ end)
 
 bind("A", hl.dsp.exec_cmd(open_apps_command), "Open apps")
 local icon_switch_pending = false
-local function select_window_icon(argument)
+local function select_window_icon(direction)
 	return function()
 		icon_switch_pending = true
-		hl.exec_cmd(open_apps_command .. argument)
+		hl.dispatch(hl.dsp.event("window-icons:" .. direction))
 	end
 end
 
 hl.unbind("ALT + TAB")
 hl.unbind("ALT + SHIFT + TAB")
-hl.bind("ALT + TAB", select_window_icon(" --next"), { description = "Next window icon" })
-hl.bind("ALT + SHIFT + TAB", select_window_icon(" --previous"), { description = "Previous window icon" })
+hl.bind("ALT + TAB", select_window_icon("next"), { description = "Next window icon" })
+hl.bind("ALT + SHIFT + TAB", select_window_icon("previous"), { description = "Previous window icon" })
 
 local stack_switch_pending = false
 local function select_window_preview(direction)
@@ -124,7 +124,7 @@ hl.on("input.keyboard.key", function(keycode, _, state)
 	local other_alt = other_alt_by_keycode[keycode]
 	if icon_switch_pending and other_alt and not hl.is_key_down(other_alt) then
 		icon_switch_pending = false
-		hl.exec_cmd(open_apps_command .. " --confirm")
+		hl.dispatch(hl.dsp.event("window-icons:confirm"))
 	end
 	local other_super = other_super_by_keycode[keycode]
 	if stack_switch_pending and other_super and not hl.is_key_down(other_super) then

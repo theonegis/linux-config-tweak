@@ -140,6 +140,53 @@ local function move_window_and_cursor(dx, dy)
 	end
 end
 
+local function is_auxiliary_window(window)
+	for _, tag in ipairs(window.tags or {}) do
+		if tag == "app-popup" or tag == "app-popup*" or tag == "app-popup-framed" or tag == "app-popup-framed*" then
+			return true
+		end
+	end
+	return is_auxiliary_size(window.initial_class, window.size.x, window.size.y)
+end
+
+local function snap_window_to_half(dx, dy)
+	local window = hl.get_active_window()
+	if not window or not window.monitor or not window.workspace or window.workspace.special
+		or is_auxiliary_window(window) then
+		return
+	end
+
+	local area = work_area(window.monitor)
+	local gap = 4 -- Each half contributes half of the 8px gap.
+	if dx < 0 then
+		area.right = math.floor((area.x + area.right) / 2) - gap
+	elseif dx > 0 then
+		area.x = math.floor((area.x + area.right) / 2) + gap
+	elseif dy < 0 then
+		area.bottom = math.floor((area.y + area.bottom) / 2) - gap
+	else
+		area.y = math.floor((area.y + area.bottom) / 2) + gap
+	end
+	local width, height = area.right - area.x, area.bottom - area.y
+	if width < 1 or height < 1 then
+		return
+	end
+
+	local selector = "address:" .. window.address
+	if window.fullscreen ~= 0 then
+		hl.dispatch(hl.dsp.window.fullscreen_state({ window = selector, internal = 0, client = 0, action = "set" }))
+	end
+	if not window.floating then
+		hl.dispatch(hl.dsp.window.float({ window = selector, action = "set" }))
+	end
+	local target = hl.get_window(selector)
+	if not target or not target.floating or target.fullscreen ~= 0 then
+		return
+	end
+	hl.dispatch(hl.dsp.window.resize({ window = selector, x = width, y = height, relative = false }))
+	hl.dispatch(hl.dsp.window.move({ window = selector, x = area.x, y = area.y, relative = false }))
+end
+
 local move_step = 48
 for _, direction in ipairs({
 	{ "Left", -1, 0 }, { "Right", 1, 0 }, { "Up", 0, -1 }, { "Down", 0, 1 },
@@ -157,26 +204,20 @@ for _, direction in ipairs({
 		move_window_and_cursor(dx, dy)
 	end, { description = "Move window and pointer to the monitor " .. key:lower() })
 
-	local function move_cursor()
+	local cursor_shortcut = "SUPER + CTRL + " .. key:lower()
+	hl.unbind(cursor_shortcut)
+	hl.bind(cursor_shortcut, function()
 		local target = adjacent_monitor(hl.get_monitor_at_cursor(), dx, dy)
 		if target then
 			move_cursor_to_monitor(target)
 		end
-	end
-	for _, modifiers in ipairs({ "SUPER + CTRL + ", "SUPER + SHIFT + " }) do
-		local cursor_shortcut = modifiers .. key:lower()
-		hl.unbind(cursor_shortcut)
-		hl.bind(cursor_shortcut, move_cursor, { description = "Move pointer to the monitor " .. key:lower() })
-	end
-end
+	end, { description = "Move pointer to the monitor " .. key:lower() })
 
-local function is_auxiliary_window(window)
-	for _, tag in ipairs(window.tags or {}) do
-		if tag == "app-popup" or tag == "app-popup*" or tag == "app-popup-framed" or tag == "app-popup-framed*" then
-			return true
-		end
-	end
-	return is_auxiliary_size(window.initial_class, window.size.x, window.size.y)
+	local snap_shortcut = "SUPER + SHIFT + " .. key:lower()
+	hl.unbind(snap_shortcut)
+	hl.bind(snap_shortcut, function()
+		snap_window_to_half(dx, dy)
+	end, { description = "Snap window to the " .. key:lower() .. " half" })
 end
 
 local function app_key(window)

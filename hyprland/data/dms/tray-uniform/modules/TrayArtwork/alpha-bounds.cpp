@@ -26,7 +26,7 @@ public:
         QUrl artwork = source;
         if (source.scheme() == "image" && source.host() == "colloid-app") {
             artwork = AppArtworkProvider::sourceUrl(source.path().mid(1));
-            if (!isColloidThemeIcon(artwork))
+            if (!AppArtworkProvider::isColloidThemeIcon(artwork))
                 return false;
         }
         if (artwork.isLocalFile()) {
@@ -44,18 +44,6 @@ public:
         return false;
     }
 
-private:
-    static bool isColloidThemeIcon(const QUrl &source) {
-        const auto parts = source.path().split(u'/');
-        for (qsizetype index = 1; index < parts.size(); ++index) {
-            if ((parts[index - 1] == "icons" || parts[index - 1] == ".icons")
-                && (parts[index] == "Colloid" || parts[index].startsWith("Colloid-")))
-                return true;
-        }
-        return false;
-    }
-
-public:
     bool needsDockEdge(const QVariant &grab) const {
         const QImage image = qvariant_cast<QImage>(grab).convertToFormat(QImage::Format_RGBA8888);
         if (image.size() != QSize(128, 128))

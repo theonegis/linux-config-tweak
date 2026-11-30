@@ -434,12 +434,21 @@ def apply(stage, homes, dry_run):
                 source.chmod((target.stat().st_mode & 0o777) | (source.stat().st_mode & 0o100))
             if not unchanged(source, target):
                 changed.append((bucket, relative, source, target, exists(target)))
+    legacy_gtk4 = Path("/usr/share/themes/ZorinBlue-Light/gtk-4.0")
+    for name in ("assets", "gtk-dark.css", "gtk.css"):
+        relative = Path("gtk-4.0") / name
+        target = homes["config"] / relative
+        if target.is_symlink() and target.readlink() == legacy_gtk4 / name:
+            changed.append(("config", relative, None, target_for(homes["config"], relative), True))
     if not changed:
         print("配置已是当前版本。")
         return
     if dry_run:
-        for _, _, _, target, had_file in changed:
-            print(f"{'备份并替换' if had_file else '新建'} {target}")
+        for _, _, source, target, had_file in changed:
+            action = "备份并替换" if had_file else "新建"
+            if source is None:
+                action = "备份并移除"
+            print(f"{action} {target}")
         return
 
     backups = homes["state"] / BACKUPS
@@ -448,7 +457,7 @@ def apply(stage, homes, dry_run):
     snapshot(changed, backup)
     print(f"备份目录 {backup}", flush=True)
     change_files(changed, backup)
-    print(f"安装完成，共写入 {len(changed)} 个文件。请重新登录 Hyprland。")
+    print(f"安装完成，共变更 {len(changed)} 个文件。请重新登录 Hyprland。")
 
 
 def latest_backup(state):

@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""Build the Dock assets from a locally installed Colloid-Catppuccin theme."""
+"""Build Dock and application icons for a locally installed Colloid-Catppuccin theme."""
 
 import argparse
+import math
 import os
 import shutil
 import tempfile
@@ -37,7 +38,27 @@ def centered_art(icon, scale):
     return ET.SubElement(icon, tag("g"), transform=f"translate(32 32) scale({scale}) translate(-32 -32)")
 
 
-def build_icons(source, target):
+def scaled_strata(data_dirs):
+    name = "io.github.lgse.Strata"
+    for directory in data_dirs:
+        path = directory / "icons/hicolor/scalable/apps" / f"{name}.svg"
+        if not path.is_file():
+            continue
+        try:
+            icon = ET.parse(path).getroot()
+            x, y, width, height = map(float, icon.get("viewBox", "").replace(",", " ").split())
+        except (ET.ParseError, ValueError, OSError):
+            continue
+        if not all(map(math.isfinite, (x, y, width, height))) or min(width, height) <= 0:
+            continue
+        # Keep the original artwork and add only the standard 1/16 canvas margin.
+        pad_x, pad_y = width / 14, height / 14
+        icon.set("viewBox", f"{x - pad_x:g} {y - pad_y:g} {width + 2 * pad_x:g} {height + 2 * pad_y:g}")
+        return icon
+    return None
+
+
+def build_icons(source, target, data_dirs=()):
     apps = source / "apps/scalable"
     places = source / "places/scalable"
     chrome = ET.parse(apps / "google-chrome.svg").getroot()
@@ -86,9 +107,16 @@ def build_icons(source, target):
         icons[name] = icon
 
     aliases = {
+        "ai.storyteller.pdfcraft": "com.github.jeromerobert.pdfarranger",
+        "ai.storyteller.wordcraft": "accessories-text-editor",
         "co.hyprlab.Hylki": "internet-mail",
         "kbd-layout-viewer5": "preferences-desktop-keyboard-shortcuts",
+        "yazi": "file-manager",
     }
+    strata_theme = apps / "io.github.lgse.Strata.svg"
+    strata = ET.parse(strata_theme).getroot() if strata_theme.is_file() else scaled_strata(data_dirs)
+    if strata is not None:
+        icons["io.github.lgse.Strata"] = strata
 
     target.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="dock-icons-", dir=target) as temporary:
@@ -96,9 +124,35 @@ def build_icons(source, target):
         for name, icon in icons.items():
             ET.ElementTree(icon).write(staging / f"{name}.svg", encoding="utf-8", xml_declaration=True)
         for name, stock in aliases.items():
-            shutil.copyfile(apps / f"{stock}.svg", staging / f"{name}.svg")
+            original = apps / f"{name}.svg"
+            if not original.is_file():
+                original = apps / f"{stock}.svg"
+            if original.is_file():
+                shutil.copyfile(original, staging / f"{name}.svg")
         for path in staging.iterdir():
             path.replace(target / path.name)
+
+
+def use_themed_r(source, data_dirs):
+    if not (source / "apps/scalable/R.svg").is_file():
+        return
+    target = data_dirs[0] / "applications/r.desktop"
+    entry = next((directory / "applications/r.desktop" for directory in data_dirs
+                  if (directory / "applications/r.desktop").is_file()), None)
+    if entry is None:
+        return
+    lines = entry.read_text(encoding="utf-8").splitlines(keepends=True)
+    try:
+        icon = lines.index("Icon=/usr/share/pixmaps/r.png\n")
+    except ValueError:
+        return
+    lines[icon] = "Icon=R\n"
+    target.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="r-icon-", dir=target.parent) as temporary:
+        staged = Path(temporary) / target.name
+        staged.write_text("".join(lines), encoding="utf-8")
+        staged.chmod(entry.stat().st_mode & 0o777)
+        staged.replace(target)
 
 
 def main():
@@ -112,7 +166,11 @@ def main():
     target = theme / "apps/scalable"
     if source == theme.resolve():
         parser.error("--source-theme must name the base theme")
-    build_icons(source, target)
+    data_dirs = [args.data_home.absolute(), Path(data_home)]
+    system_dirs = os.environ.get("XDG_DATA_DIRS") or "/usr/local/share:/usr/share"
+    data_dirs.extend(path for path in map(Path, system_dirs.split(":")) if path.is_absolute())
+    build_icons(source, target, data_dirs)
+    use_themed_r(source, data_dirs)
     index = theme / "index.theme"
     if not index.exists():
         index.write_text(f"""[Icon Theme]

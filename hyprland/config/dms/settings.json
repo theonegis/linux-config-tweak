@@ -200,7 +200,7 @@
   "floatingWindowSyncGlobal": true,
   "iconThemeDark": "Colloid-Catppuccin-Uniform",
   "iconThemeLight": "Colloid-Catppuccin-Uniform",
-  "fontFamily": "OPPOSans M",
+  "fontFamily": "Inter",
   "monoFontFamily": "JetBrains Maple Mono Medium",
-  "displayFontFamily": "Inter Display Medium"
+  "displayFontFamily": "Inter"
 }
