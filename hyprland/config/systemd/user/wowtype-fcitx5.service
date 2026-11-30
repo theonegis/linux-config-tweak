@@ -7,6 +7,8 @@ After=graphical-session-pre.target
 Type=dbus
 BusName=org.fcitx.Fcitx5
 ExecStart=%h/.local/share/wowtype-runtime/run fcitx5
+# Load WowType when the controller is ready instead of waiting for Fcitx's preload timer.
+ExecStartPost=-/usr/bin/busctl --user --quiet --auto-start=no --timeout=2s call org.fcitx.Fcitx5 /controller org.fcitx.Fcitx.Controller1 GetConfig s fcitx://config/addon/wowtype
 Restart=on-failure
 
 [Install]
