@@ -43,7 +43,7 @@ hl.on("window.active", function(window)
 
 	local address = window.address
 	local minimized_workspace = minimized_prefix .. address
-	if window.workspace.name ~= minimized_workspace then
+	if window.workspace.addressable_name ~= minimized_workspace then
 		if window.floating or window.fullscreen == 1 then
 			hl.timer(function()
 				local focused = hl.get_active_window()
@@ -60,12 +60,14 @@ hl.on("window.active", function(window)
 		local focused = hl.get_active_window()
 		local workspace = hl.get_active_workspace()
 		if focused and focused.address == address and focused.workspace
-			and focused.workspace.name == minimized_workspace and workspace then
-			hl.dispatch(hl.dsp.window.move({
-				window = "address:" .. address,
-				workspace = tostring(workspace.id),
-				follow = true,
-			}))
+			and focused.workspace.addressable_name == minimized_workspace and workspace then
+			if not window_actions.restore_desktop_window(focused) then
+				hl.dispatch(hl.dsp.window.move({
+					window = "address:" .. address,
+					workspace = workspace.addressable_name,
+					follow = true,
+				}))
+			end
 			local restored = hl.get_active_window()
 			if restored and restored.address == address then
 				window_actions.present(restored)
@@ -135,6 +137,7 @@ bind("space", hl.dsp.exec_cmd("dms ipc call spotlight toggle"), "Spotlight searc
 bind("Q", quit_focused_app, "Quit focused app")
 bind("M", hl.dsp.window.fullscreen({ mode = "maximized", action = "toggle" }), "Maximize or restore window")
 bind("H", minimize_focused_window, "Minimize window to dock")
+bind("D", window_actions.toggle_desktop, "Show desktop or restore windows")
 bind("I", hl.dsp.exec_cmd("dms ipc call settings focusOrToggle"), "Dux Settings")
 bind("Return", hl.dsp.exec_cmd("gtk-launch dev.warp.Warp"), "Open Warp")
 bind("K", hl.dsp.exec_cmd("gtk-launch kitty"), "Open Kitty")

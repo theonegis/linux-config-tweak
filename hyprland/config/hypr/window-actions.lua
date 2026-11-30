@@ -1,4 +1,5 @@
 local actions = { minimized_prefix = "special:minimized-" }
+local desktop_snapshot
 
 function actions.present(window)
 	local workspace = window.workspace
@@ -49,7 +50,7 @@ function actions.minimize(window)
 
 	-- A separate special workspace lets each dock icon restore just its window.
 	local destination = actions.minimized_prefix .. window.address
-	if window.workspace.name ~= destination then
+	if window.workspace.addressable_name ~= destination then
 		hl.dispatch(hl.dsp.window.move({
 			window = "address:" .. window.address,
 			workspace = destination,
@@ -57,5 +58,98 @@ function actions.minimize(window)
 		}))
 	end
 end
+
+local function restore_window(entry)
+	local window = hl.get_window(entry.selector)
+	if not window or window.stable_id ~= entry.id or not window.workspace
+		or window.workspace.addressable_name ~= entry.minimized_workspace then
+		return false
+	end
+
+	local origin_exists = hl.get_workspace(entry.workspace) ~= nil
+	hl.dispatch(hl.dsp.window.move({ window = entry.selector, workspace = entry.workspace, follow = false }))
+	window = hl.get_window(entry.selector)
+	if not window or not window.workspace or window.workspace.addressable_name ~= entry.workspace then
+		return false
+	end
+	if not origin_exists and not window.workspace.special and entry.monitor
+		and window.monitor and window.monitor.name ~= entry.monitor and hl.get_monitor(entry.monitor) then
+		hl.dispatch(hl.dsp.workspace.move({ workspace = entry.workspace, monitor = entry.monitor }))
+	end
+	if window.fullscreen ~= entry.fullscreen or window.fullscreen_client ~= entry.fullscreen_client then
+		hl.dispatch(hl.dsp.window.fullscreen_state({
+			window = entry.selector, internal = entry.fullscreen, client = entry.fullscreen_client, action = "set",
+		}))
+	end
+	if entry.pinned then
+		hl.dispatch(hl.dsp.window.pin({ window = entry.selector, action = "enable" }))
+	end
+	return true
+end
+
+function actions.restore_desktop_window(window)
+	local entry = desktop_snapshot and desktop_snapshot.by_address[window.address]
+	return entry ~= nil and restore_window(entry)
+end
+
+local function restore_desktop()
+	local snapshot = desktop_snapshot
+	desktop_snapshot = nil
+	for _, entry in ipairs(snapshot.windows) do
+		restore_window(entry)
+	end
+	local focused = snapshot.focused and hl.get_window(snapshot.focused.selector)
+	if focused and focused.stable_id == snapshot.focused.id and focused.workspace
+		and focused.workspace.addressable_name == snapshot.focused.workspace then
+		actions.activate(snapshot.focused.selector)
+	end
+end
+
+function actions.toggle_desktop()
+	if desktop_snapshot then
+		restore_desktop()
+		return
+	end
+
+	local active = hl.get_active_window()
+	local snapshot = { windows = {}, by_address = {} }
+	for _, window in ipairs(hl.get_windows()) do
+		local workspace = window.workspace
+		if window.mapped and workspace and (not workspace.special or workspace.visible)
+			and not workspace.addressable_name:find(actions.minimized_prefix, 1, true) then
+			local address = window.address
+			local entry = {
+				selector = "address:" .. address, id = window.stable_id,
+				workspace = workspace.addressable_name, monitor = window.monitor and window.monitor.name,
+				minimized_workspace = actions.minimized_prefix .. address,
+				fullscreen = window.fullscreen, fullscreen_client = window.fullscreen_client, pinned = window.pinned,
+			}
+			snapshot.windows[#snapshot.windows + 1] = entry
+			snapshot.by_address[address] = entry
+			if active and address == active.address then
+				snapshot.focused = entry
+			end
+		end
+	end
+	if #snapshot.windows == 0 then
+		return
+	end
+	desktop_snapshot = snapshot
+	for _, entry in ipairs(snapshot.windows) do
+		local window = hl.get_window(entry.selector)
+		if window and window.workspace and window.workspace.addressable_name == entry.workspace then
+			if entry.pinned then
+				hl.dispatch(hl.dsp.window.pin({ window = entry.selector, action = "disable" }))
+			end
+			actions.minimize(window)
+		end
+	end
+end
+
+hl.on("config.unload", function()
+	if desktop_snapshot then
+		restore_desktop()
+	end
+end)
 
 return actions
