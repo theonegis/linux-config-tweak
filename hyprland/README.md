@@ -47,7 +47,9 @@
 
 ### 暖白与松绿外观
 
-- 普通窗口使用松绿焦点描边 `#316B53` 与灰绿非焦点描边 `#8D978A`。主窗以 16 个逻辑像素的圆角为基准，圆角曲率为 `3.2`，非焦点窗口变暗幅度为 `8%`。窗口打开从 `92%` 尺寸放大并轻微回弹，关闭时缩至 `90%`。窗口样式在 Dux 生成的布局及颜色设置后应用。[`hyprland.lua`](config/hypr/hyprland.lua)
+- 普通窗口使用松绿焦点描边 `#316B53` 与灰绿非焦点描边 `#8D978A`。主窗以 16 个逻辑像素的圆角为基准，圆角曲率为 `3.2`，非焦点窗口变暗幅度为 `8%`。窗口样式在 Dux 生成的布局及颜色设置后应用。[`hyprland.lua`](config/hypr/hyprland.lua)
+- 窗口打开时从上方滑入，约 155 毫秒。最大化与还原在原窗口和目标区域之间缩放，约 145 毫秒。关闭时向中心轻缩至原尺寸的 96%，同时在约 120 毫秒内渐隐。[`hyprland.lua`](config/hypr/hyprland.lua)
+- 单独最小化窗口时，插件让窗口快照从当前位置向下滑动并淡出，约 130 毫秒。实际窗口立即隐藏，可从 Dock 恢复。插件未加载时直接最小化。批量显示桌面采用即时切换。[`window-actions.lua`](config/hypr/window-actions.lua) · [`native-window-controls.cpp`](config/hypr/plugins/native-window-controls.cpp)
 - Dock 只在主屏 `eDP-1` 底部显示，使用任务栏模式，横跨主屏宽度，图标居中。图标尺寸为 40 像素，间距为 12 像素，背景不透明度为 90%。Dock 图层以背景模糊呈现磨砂效果，悬停图标按余弦曲线放大到 `112%`。全新安装采用仓库的 Dock 样式。已有 Dock 可在 Dux 的 Dock 外观设置里填入这些数值，沿用自己的固定项目和顺序。[`settings.json`](config/dms/settings.json)
 - 四指上滑、`Mod+A` 和 `Alt+Tab` 共用参考 Liquid Glass 材质的面板。暖白半透明渐变、内沿高光和背景模糊构成玻璃效果，选中的项目带松绿细描边。面板外的松绿遮罩不透明度约为 `20%`，Hyprland 图层规则用 `ignore_alpha = 0.70` 将模糊限定在面板内。四指上滑和 `Mod+A` 的总览上浮 12 个逻辑像素并淡入，`Alt+Tab` 即时显示图标，图标面板和图标按 1.2 倍布局，图标网格的外边距为 10 个逻辑像素。[`window-thumbnails.qml`](config/hypr/window-thumbnails.qml) · [Hyprland 图层规则](https://wiki.hypr.land/0.57.0/configuring/core/rules/layer-rules/) · [Apple 材质设计指南](https://developer.apple.com/design/human-interface-guidelines/materials)
 
@@ -61,7 +63,7 @@
 
 **修复策略。** 窗口处于浮动状态且未最大化或全屏时，插件清除发给原生 Wayland 对话框的四条平铺边，用原先的尺寸发送新的 `configure` 事件。弹窗类型或窗口状态变化时重新计算，窗口退出适用范围时恢复 Hyprland 的平铺边标记。GTK 或 libadwaita 可继续绘制自己的标题栏和圆角。
 
-**插件机制与版本。** Hyprland 官方提供 C++ 插件接口和 `hyprctl plugin load` 加载命令。仓库自行维护 `native-window-controls` 的实现，编译后的 `.so` 在 Hyprland 进程内运行。插件 1.12 以 Hyprland 0.57.2 为基准，加载时检查 ABI。升级后的编译和验证由[升级检查](#原生窗口插件升级检查)触发。[Hyprland 官方插件文档](https://wiki.hypr.land/hyprland-plugins/using-plugins/)
+**插件机制与版本。** Hyprland 官方提供 C++ 插件接口和 `hyprctl plugin load` 加载命令。仓库自行维护 `native-window-controls` 的实现，编译后的 `.so` 在 Hyprland 进程内运行。插件以 Hyprland 0.57.2 为基准，加载时检查 ABI。升级后的编译和验证由[升级检查](#原生窗口插件升级检查)触发。[Hyprland 官方插件文档](https://wiki.hypr.land/hyprland-plugins/using-plugins/)
 
 | 实现文件 | 职责 |
 | --- | --- |
@@ -72,7 +74,7 @@
 
 此前 GenOffice 的保存确认框还有一处 GTK 3 样式调整。该调整针对空标题栏的上角和底色，由 GTK 3 主题模块加载。[`data/gtk-3.0/modules/desktop-theme.c`](data/gtk-3.0/modules/desktop-theme.c)
 
-**验证。** 用 `hyprctl plugin list` 确认加载了 `native-window-controls` 1.18。可用 `hyprctl -j clients` 查看弹窗标签，再以地址查询 `hyprctl getprop 'address:<窗口地址>' rounding`。带有 `app-popup-opaque` 的弹窗应为 `12`，其余由应用绘制边缘的弹窗应为 `0`。两类的 `border_size` 都应为 `0`。
+**验证。** 用 `hyprctl plugin list` 确认加载了 `native-window-controls` 1.19。可用 `hyprctl -j clients` 查看弹窗标签，再以地址查询 `hyprctl getprop 'address:<窗口地址>' rounding`。带有 `app-popup-opaque` 的弹窗应为 `12`，其余由应用绘制边缘的弹窗应为 `0`。两类的 `border_size` 都应为 `0`。
 
 XWayland 窗口提供有效的 `_GTK_FRAME_EXTENTS` 时，插件会按四边声明的边距，将系统描边画到内容边缘。ONLYOFFICE 的浮动主窗口还会按同一边距裁去外圈，并让窗口内容与描边共用 Hyprland 的圆角。窗口规则关闭该浮窗外圈原有的阴影和模糊。插件响应边距属性的更新，窗口大小和输入区域仍由客户端管理。WPS 使用它自己的裁切规则。
 
@@ -317,7 +319,7 @@ hyprctl reload
 
 编译以及 Wayland 和 XWayland 测试全部通过后才登记并加载构建产物。相同构建下次登录可复用通过验证的二进制，脚本会校验其摘要。失败时本次启动跳过插件加载，可查看 `${XDG_STATE_HOME:-$HOME/.local/state}/native-window-controls/last-check.log`。
 
-依赖包括 Python 3.11 以上、提供 GTK 4 绑定的 PyGObject、`dbus-run-session`、`g++`、`cc`、`pkg-config`、匹配 Hyprland 版本的开发头文件，以及 Xwayland、`grim`、XCB 和 Wayland 客户端开发文件。
+依赖包括 Python 3.11 以上、提供 GTK 4 绑定的 PyGObject、`dbus-run-session`、`g++`、`cc`、`pkg-config`、匹配合成器构建的 Hyprland 和 Lua 开发头文件，以及 Xwayland、`grim`、XCB 和 Wayland 客户端开发文件。
 
 在 Hyprland 会话中手动重新编译并检查，保留当前会话中的插件状态。
 

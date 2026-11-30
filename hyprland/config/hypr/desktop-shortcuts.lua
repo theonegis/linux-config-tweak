@@ -174,7 +174,7 @@ hl.gesture({
 	action = function()
 		hl.exec_cmd(open_apps_command .. " --close")
 		for _, window in ipairs(hl.get_windows()) do
-			window_actions.minimize(window)
+			window_actions.minimize(window, false)
 		end
 	end,
 })

@@ -62,17 +62,16 @@ hl.config({
 })
 
 -- Window and workspace transitions.
-hl.curve("window_arrive", { type = "bezier", points = { { 0.18, 0.82 }, { 0.30, 1.14 } } })
+hl.curve("window_arrive", { type = "bezier", points = { { 0.20, 0.65 }, { 0.30, 1.00 } } })
 hl.curve("window_glide", { type = "bezier", points = { { 0.20, 0.76 }, { 0.26, 1.00 } } })
-hl.curve("window_leave", { type = "bezier", points = { { 0.33, 0.08 }, { 0.62, 0.50 } } })
 
 hl.config({ decoration = { dim_inactive = true, dim_strength = 0.08 } })
-hl.animation({ leaf = "windowsIn", enabled = true, speed = 3.9, bezier = "window_arrive", style = "popin 92%" })
-hl.animation({ leaf = "windowsOut", enabled = true, speed = 3.2, bezier = "window_leave", style = "popin 90%" })
-hl.animation({ leaf = "windowsMove", enabled = true, speed = 3.5, bezier = "window_glide" })
+hl.animation({ leaf = "windowsIn", enabled = true, speed = 1.55, bezier = "window_arrive", style = "slide top" })
+hl.animation({ leaf = "windowsOut", enabled = true, speed = 1.2, bezier = "window_arrive", style = "popin 96%" })
+hl.animation({ leaf = "windowsMove", enabled = true, speed = 1.45, bezier = "window_arrive" })
 hl.animation({ leaf = "fade", enabled = true, speed = 2.6, bezier = "window_glide" })
-hl.animation({ leaf = "fadeIn", enabled = true, speed = 2.8, bezier = "window_glide" })
-hl.animation({ leaf = "fadeOut", enabled = true, speed = 2.7, bezier = "window_leave" })
+hl.animation({ leaf = "fadeIn", enabled = true, speed = 1.1, bezier = "window_glide" })
+hl.animation({ leaf = "fadeOut", enabled = true, speed = 1.2, bezier = "linear" })
 hl.animation({ leaf = "fadeDim", enabled = true, speed = 2.2, bezier = "window_glide" })
 hl.animation({ leaf = "border", enabled = true, speed = 2.2, bezier = "window_glide" })
 hl.animation({ leaf = "workspaces", enabled = true, speed = 3.6, bezier = "window_glide", style = "slidefade 18%" })

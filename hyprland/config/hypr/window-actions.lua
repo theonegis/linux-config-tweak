@@ -42,7 +42,7 @@ function actions.activate(selector)
 	end
 end
 
-function actions.minimize(window)
+function actions.minimize(window, animate)
 	window = window or hl.get_active_window()
 	if not window or not window.workspace then
 		return
@@ -51,6 +51,10 @@ function actions.minimize(window)
 	-- A separate special workspace lets each dock icon restore just its window.
 	local destination = actions.minimized_prefix .. window.address
 	if window.workspace.addressable_name ~= destination then
+		local controls = hl.plugin and hl.plugin.native_window_controls
+		if animate ~= false and not window.pinned and controls and controls.slide_minimize then
+			controls.slide_minimize(window.address, destination)
+		end
 		hl.dispatch(hl.dsp.window.move({
 			window = "address:" .. window.address,
 			workspace = destination,
@@ -141,7 +145,7 @@ function actions.toggle_desktop()
 			if entry.pinned then
 				hl.dispatch(hl.dsp.window.pin({ window = entry.selector, action = "disable" }))
 			end
-			actions.minimize(window)
+			actions.minimize(window, false)
 		end
 	end
 end

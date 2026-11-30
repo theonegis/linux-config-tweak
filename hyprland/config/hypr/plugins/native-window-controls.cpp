@@ -1,3 +1,4 @@
+#include <hyprland/src/config/ConfigValue.hpp>
 #include <hyprland/src/desktop/state/FocusState.hpp>
 #include <hyprland/src/desktop/state/WindowState.hpp>
 #include <hyprland/src/desktop/state/ViewHitTester.hpp>
@@ -12,6 +13,8 @@
 #include <hyprland/src/layout/algorithm/floating/default/DefaultFloatingAlgorithm.hpp>
 #include <hyprland/src/layout/space/Space.hpp>
 #include <hyprland/src/layout/target/Target.hpp>
+#include <hyprland/src/managers/eventLoop/EventLoopManager.hpp>
+#include <hyprland/src/managers/eventLoop/EventLoopTimer.hpp>
 #include <hyprland/src/managers/fullscreen/FullscreenController.hpp>
 #include <hyprland/src/managers/SeatManager.hpp>
 #include <hyprland/src/plugins/PluginAPI.hpp>
@@ -20,15 +23,18 @@
 #include <hyprland/src/protocols/core/Compositor.hpp>
 #include <hyprland/src/render/Context.hpp>
 #include <hyprland/src/render/ElementRenderer.hpp>
+#include <hyprland/src/render/Framebuffer.hpp>
 #include <hyprland/src/render/Renderer.hpp>
 #include <hyprland/src/render/Texture.hpp>
 #include <hyprland/src/render/pass/BorderPassElement.hpp>
 #include <hyprland/src/render/pass/SurfacePassElement.hpp>
+#include <hyprland/src/render/pass/TexPassElement.hpp>
 #include <hyprland/src/output/Monitor.hpp>
 #include <hyprland/src/xwayland/XWayland.hpp>
 
 #include <algorithm>
 #include <array>
+#include <chrono>
 #include <cstdlib>
 #include <fstream>
 #include <memory>
@@ -38,6 +44,7 @@
 #include <vector>
 #include <dlfcn.h>
 #include <linux/input-event-codes.h>
+#include <lua.hpp>
 
 namespace {
 
@@ -84,6 +91,94 @@ struct WpsTitlebarPress {
 };
 
 std::optional<WpsTitlebarPress> wpsTitlebarPress;
+
+constexpr auto minimizeDuration = std::chrono::milliseconds(130);
+
+struct MinimizeSlide {
+    PHLWINDOWREF window;
+    PHLMONITORREF monitor;
+    PHLWORKSPACEREF origin;
+    std::string destination;
+    SP<Render::IFramebuffer> snapshot;
+    CBox damage;
+    Vector2D size;
+    double travel;
+    Time::steady_tp started;
+};
+
+std::optional<MinimizeSlide> minimizeSlide;
+SP<CEventLoopTimer> minimizeTimer;
+CHyprSignalListener minimizeRender;
+
+void clearMinimizeSlide() {
+    if (!minimizeSlide)
+        return;
+    if (const auto monitor = minimizeSlide->monitor.lock())
+        monitor->addDamage(minimizeSlide->damage);
+    minimizeSlide.reset();
+}
+
+int startMinimizeSlide(lua_State* lua) {
+    const std::string_view address = luaL_checkstring(lua, 1);
+    const std::string_view destination = luaL_checkstring(lua, 2);
+    const CConfigValue<Config::INTEGER> animations("animations:enabled");
+    if (!animations.good() || !*animations)
+        return 0;
+
+    for (const auto& window : Desktop::windowState()->windows()) {
+        if (!validMapped(window) || std::format("0x{:x}", reinterpret_cast<uintptr_t>(window.get())) != address)
+            continue;
+        const auto monitor = window->m_monitor.lock();
+        const auto origin = window->m_workspace;
+        if (!monitor || !origin || (monitor->m_activeWorkspace != origin && monitor->m_activeSpecialWorkspace != origin) ||
+            window->isHidden() || window->m_ruleApplicator->noAnim().valueOrDefault() ||
+            window->m_ruleApplicator->noScreenShare().valueOrDefault())
+            break;
+        auto snapshot = g_pHyprRenderer->makeSnapshotFB(window);
+        if (!snapshot || !snapshot->getTexture())
+            break;
+
+        clearMinimizeSlide();
+        auto damage = window->getFullWindowBoundingBox().translate(-monitor->m_position).scale(monitor->m_scale);
+        const double travel = std::clamp(damage.h * 0.23, 48.0 * monitor->m_scale, 144.0 * monitor->m_scale);
+        damage.h += travel;
+        minimizeSlide = MinimizeSlide{window, monitor, origin, std::string(destination), std::move(snapshot),
+                                     damage.round(), monitor->m_transformedSize, travel, Time::steadyNow()};
+        minimizeTimer->updateTimeout(minimizeDuration);
+        monitor->addDamage(minimizeSlide->damage);
+        break;
+    }
+    return 0;
+}
+
+void renderMinimizeSlide(const Event::SRenderStageEvent& event) {
+    if (!minimizeSlide || event.stage != RENDER_POST_WINDOWS || !event.context || event.monitor != minimizeSlide->monitor)
+        return;
+    auto& context = event.context->get();
+    if (context.m_mode != Render::RENDER_MODE_NORMAL || context.m_renderingSnapshot || context.m_renderingCapture)
+        return;
+
+    const auto& slide = *minimizeSlide;
+    const auto window = slide.window.lock();
+    const auto origin = slide.origin.lock();
+    const auto& monitor = event.monitor;
+    if (!validMapped(window) || window->workspaceAddress() != slide.destination || !origin ||
+        (monitor->m_activeSpecialWorkspace ? monitor->m_activeSpecialWorkspace : monitor->m_activeWorkspace) != origin ||
+        monitor->m_transformedSize != slide.size) {
+        clearMinimizeSlide();
+        return;
+    }
+
+    const double progress = std::clamp(std::chrono::duration<double>(Time::steadyNow() - slide.started) /
+        std::chrono::duration<double>(minimizeDuration), 0.0, 1.0);
+    const double opacity = 1.0 - progress;
+    Render::IHyprRenderer::addPassElement(context, makeUnique<CTexPassElement>(CTexPassElement::SRenderData{
+        .tex = slide.snapshot->getTexture(),
+        .box = {0, slide.travel * (1.0 - opacity * opacity), slide.size.x, slide.size.y},
+        .a = static_cast<float>(opacity),
+    }));
+    monitor->addDamage(slide.damage);
+}
 
 using FitFloatingBox = CBox (*)(Layout::Floating::CDefaultFloatingAlgorithm*,
     const CBox&, SP<Layout::ITarget>, bool);
@@ -831,10 +926,22 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
     for (const auto& window : Desktop::windowState()->windows())
         trackWindow(window);
 
-    return {"native-window-controls", "Native window controls and geometry.", "Local configuration", "1.18"};
+    if (HyprlandAPI::addLuaFunction(handle, "native_window_controls", "slide_minimize", startMinimizeSlide)) {
+        minimizeTimer = makeShared<CEventLoopTimer>(std::nullopt, [](SP<CEventLoopTimer>, void*) { clearMinimizeSlide(); }, nullptr);
+        g_pEventLoopManager->addTimer(minimizeTimer);
+        minimizeRender = Event::bus()->m_events.render.stage.listen(renderMinimizeSlide);
+    }
+
+    return {"native-window-controls", "Native window controls and geometry.", "Local configuration", "1.19"};
 }
 
 APICALL EXPORT void PLUGIN_EXIT() {
+    minimizeRender.reset();
+    if (minimizeTimer) {
+        g_pEventLoopManager->removeTimer(minimizeTimer);
+        minimizeTimer.reset();
+    }
+    clearMinimizeSlide();
     windowOpened.reset();
     windowClosed.reset();
     fullscreenChanged.reset();
