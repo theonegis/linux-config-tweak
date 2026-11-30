@@ -197,17 +197,25 @@ ShellRoot {
             Rectangle {
                 id: panel
                 visible: root.mode !== "stack"
-                readonly property int contentMargin: root.cycling ? 8 : 20
+                readonly property real iconScale: root.mode === "icons" ? 1.2 : 1
+                readonly property int iconCellWidth: scaled(94)
+                readonly property int contentMargin: root.cycling ? scaled(8) : 20
                 readonly property int columns: Math.max(1, Math.min(
                     root.cycling ? 12 : 4,
-                    Math.floor((canvas.width - 76) / (root.cycling ? 94 : 258)),
+                    root.cycling
+                        ? Math.floor((canvas.width - 56 - 2 * contentMargin) / iconCellWidth)
+                        : Math.floor((canvas.width - 76) / 258),
                     grid.count))
                 readonly property int rows: Math.ceil(grid.count / columns)
 
+                function scaled(value: int): int {
+                    return Math.round(value * iconScale);
+                }
+
                 anchors.centerIn: parent
-                width: Math.max(1, Math.min(canvas.width - 56, 2 * contentMargin + columns * (root.cycling ? 94 : 306)))
+                width: Math.max(1, Math.min(canvas.width - 56, 2 * contentMargin + columns * (root.cycling ? iconCellWidth : 306)))
                 height: Math.max(1, Math.min(canvas.height - 56, 2 * contentMargin + Math.max(1, rows) * grid.cellHeight))
-                radius: 22
+                radius: scaled(22)
                 border.color: "#d9ffffff"
                 transform: Translate { id: panelLift }
 
@@ -270,7 +278,7 @@ ShellRoot {
                     anchors.fill: parent
                     anchors.margins: panel.contentMargin
                     cellWidth: Math.floor(width / panel.columns)
-                    cellHeight: root.cycling ? 90 : Math.max(124, Math.min(220, Math.round(cellWidth * 0.69)))
+                    cellHeight: root.cycling ? panel.scaled(90) : Math.max(124, Math.min(220, Math.round(cellWidth * 0.69)))
                     model: root.pickerWindows
                     clip: true
                     cacheBuffer: 0
@@ -297,8 +305,8 @@ ShellRoot {
 
                         Rectangle {
                             anchors.fill: parent
-                            anchors.margins: 6
-                            radius: 12
+                            anchors.margins: panel.scaled(6)
+                            radius: panel.scaled(12)
                             color: tile.current ? "#95d3eadd" : hit.containsMouse ? "#59ffffff" : "#36fffdf6"
                             border.width: 1
                             border.color: tile.current ? "#316b53" : "transparent"
@@ -318,8 +326,8 @@ ShellRoot {
 
                             Item {
                                 anchors.fill: parent
-                                anchors.margins: 8
-                                anchors.bottomMargin: root.cycling ? 8 : 34
+                                anchors.margins: panel.scaled(8)
+                                anchors.bottomMargin: root.cycling ? panel.scaled(8) : 34
                                 clip: true
 
                                 Loader {
@@ -334,7 +342,7 @@ ShellRoot {
 
                                 IconImage {
                                     anchors.centerIn: parent
-                                    implicitSize: root.cycling ? 62 : 42
+                                    implicitSize: root.cycling ? panel.scaled(62) : 42
                                     visible: !preview.item?.hasContent
                                     source: tile.iconSource
                                 }
