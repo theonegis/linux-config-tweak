@@ -1,6 +1,7 @@
 #!/usr/bin/python3
 import ctypes as c
 import json
+import os
 import re
 import subprocess
 
@@ -19,17 +20,37 @@ x.XResourceManagerString.restype = c.c_char_p
 x.XInternAtom.argtypes = [c.c_void_p, c.c_char_p, c.c_int]
 x.XInternAtom.restype = c.c_ulong
 x.XChangeProperty.argtypes = [c.c_void_p, c.c_ulong, c.c_ulong, c.c_ulong, c.c_int, c.c_int, c.c_char_p, c.c_int]
+x.XDefineCursor.argtypes = [c.c_void_p, c.c_ulong, c.c_ulong]
+x.XFreeCursor.argtypes = [c.c_void_p, c.c_ulong]
 x.XCloseDisplay.argtypes = [c.c_void_p]
 display = x.XOpenDisplay(None)
 if not display:
     raise SystemExit('Could not open XWayland display')
 try:
+    root = x.XDefaultRootWindow(display)
     current = x.XResourceManagerString(display) or b''
     lines = [line for line in current.splitlines() if not re.match(rb'^\s*Xft\.dpi\s*:', line)]
     lines.append(f'Xft.dpi:\t{dpi}'.encode())
     data = b'\n'.join(lines) + b'\n'
     if current != data:
-        x.XChangeProperty(display, x.XDefaultRootWindow(display), x.XInternAtom(display, b'RESOURCE_MANAGER', 0),
+        x.XChangeProperty(display, root, x.XInternAtom(display, b'RESOURCE_MANAGER', 0),
                           x.XInternAtom(display, b'STRING', 0), 8, 0, data, len(data))
+
+    # X11 dialogs can inherit Hyprland's output-scaled root cursor.
+    theme = os.environ.get('XCURSOR_THEME')
+    size = os.environ.get('XCURSOR_SIZE', '')
+    if theme and re.fullmatch(r'[1-9][0-9]{0,3}', size):
+        xcursor = c.CDLL('libXcursor.so.1')
+        xcursor.XcursorSetTheme.argtypes = [c.c_void_p, c.c_char_p]
+        xcursor.XcursorSetDefaultSize.argtypes = [c.c_void_p, c.c_int]
+        xcursor.XcursorLibraryLoadCursor.argtypes = [c.c_void_p, c.c_char_p]
+        xcursor.XcursorLibraryLoadCursor.restype = c.c_ulong
+        xcursor.XcursorSetTheme(display, os.fsencode(theme))
+        xcursor.XcursorSetDefaultSize(display, int(size))
+        cursor = xcursor.XcursorLibraryLoadCursor(display, b'left_ptr')
+        if not cursor:
+            raise SystemExit(f'Could not load the XWayland cursor theme {theme}')
+        x.XDefineCursor(display, root, cursor)
+        x.XFreeCursor(display, cursor)
 finally:
     x.XCloseDisplay(display)

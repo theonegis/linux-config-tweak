@@ -108,6 +108,8 @@ static void paint(xcb_connection_t *connection, xcb_window_t window, xcb_gcontex
 
 static int x11_window(const char *mode)
 {
+    const int alpha_dialog = strcmp(mode, "alpha-dialog") == 0;
+    const int dialog = alpha_dialog || strcmp(mode, "opaque-dialog") == 0;
     const int request_on_press = strcmp(mode, "request") == 0;
     const int office_frame = strcmp(mode, "office-frame") == 0;
     const int declared_frame = office_frame || strcmp(mode, "declared-frame") == 0;
@@ -127,22 +129,51 @@ static int x11_window(const char *mode)
     const xcb_screen_t *screen = screens.data;
     const xcb_window_t window = xcb_generate_id(connection);
     const xcb_gcontext_t gc = xcb_generate_id(connection);
-    uint16_t width = 580, height = 360;
-    const uint32_t attrs[] = {0xff00ff, XCB_EVENT_MASK_EXPOSURE | XCB_EVENT_MASK_STRUCTURE_NOTIFY |
-        XCB_EVENT_MASK_BUTTON_PRESS};
-    xcb_create_window(connection, XCB_COPY_FROM_PARENT, window, screen->root, 0, 0, width, height,
-                      0, XCB_WINDOW_CLASS_INPUT_OUTPUT, screen->root_visual,
-                      XCB_CW_BACK_PIXEL | XCB_CW_EVENT_MASK, attrs);
+    uint16_t width = dialog ? 240 : 580, height = dialog ? 150 : 360;
+    xcb_visualid_t visual = screen->root_visual;
+    xcb_colormap_t colormap = screen->default_colormap;
+    if (alpha_dialog) {
+        xcb_depth_iterator_t depths = xcb_screen_allowed_depths_iterator(screen);
+        while (depths.rem && depths.data->depth != 32)
+            xcb_depth_next(&depths);
+        if (!depths.rem || !depths.data->visuals_len) {
+            xcb_disconnect(connection);
+            return 1;
+        }
+        visual = xcb_depth_visuals(depths.data)->visual_id;
+        colormap = xcb_generate_id(connection);
+        xcb_create_colormap(connection, XCB_COLORMAP_ALLOC_NONE, colormap, screen->root, visual);
+    }
+    const uint32_t attrs[] = {alpha_dialog ? 0 : 0xff00ff, 0,
+        XCB_EVENT_MASK_EXPOSURE | XCB_EVENT_MASK_STRUCTURE_NOTIFY | XCB_EVENT_MASK_BUTTON_PRESS, colormap};
+    xcb_create_window(connection, alpha_dialog ? 32 : XCB_COPY_FROM_PARENT, window, screen->root, 0, 0,
+                      width, height, 0, XCB_WINDOW_CLASS_INPUT_OUTPUT, visual,
+                      XCB_CW_BACK_PIXEL | XCB_CW_BORDER_PIXEL | XCB_CW_EVENT_MASK | XCB_CW_COLORMAP, attrs);
     static const char wps_class[] = "wpsoffice\0wpsoffice";
     static const char frame_class[] = "nwc-frame-probe\0nwc-frame-probe";
     static const char office_class[] = "DesktopEditors\0ONLYOFFICE";
-    const char *title = frame_probe ? "nwc-frame-probe" : "nwc-wps-probe";
-    const char *wm_class = office_frame ? office_class : frame_probe ? frame_class : wps_class;
-    const size_t wm_class_size = office_frame ? sizeof(office_class) : frame_probe ? sizeof(frame_class) : sizeof(wps_class);
+    static const char dialog_class[] = "nwc-popup-probe\0nwc-popup-probe";
+    const char *title = dialog ? "nwc-popup-probe" : frame_probe ? "nwc-frame-probe" : "nwc-wps-probe";
+    const char *wm_class = dialog ? dialog_class : office_frame ? office_class : frame_probe ? frame_class : wps_class;
+    const size_t wm_class_size = dialog ? sizeof(dialog_class) :
+        office_frame ? sizeof(office_class) : frame_probe ? sizeof(frame_class) : sizeof(wps_class);
     xcb_change_property(connection, XCB_PROP_MODE_REPLACE, window, XCB_ATOM_WM_CLASS, XCB_ATOM_STRING,
                         8, wm_class_size, wm_class);
     xcb_change_property(connection, XCB_PROP_MODE_REPLACE, window, XCB_ATOM_WM_NAME, XCB_ATOM_STRING,
                         8, strlen(title), title);
+    if (dialog) {
+        static const char type_name[] = "_NET_WM_WINDOW_TYPE";
+        static const char dialog_name[] = "_NET_WM_WINDOW_TYPE_DIALOG";
+        xcb_intern_atom_reply_t *type = xcb_intern_atom_reply(connection,
+            xcb_intern_atom(connection, 0, sizeof(type_name) - 1, type_name), NULL);
+        xcb_intern_atom_reply_t *value = xcb_intern_atom_reply(connection,
+            xcb_intern_atom(connection, 0, sizeof(dialog_name) - 1, dialog_name), NULL);
+        if (type && value)
+            xcb_change_property(connection, XCB_PROP_MODE_REPLACE, window, type->atom,
+                                XCB_ATOM_ATOM, 32, 1, &value->atom);
+        free(type);
+        free(value);
+    }
     if (declared_frame) {
         const char name[] = "_GTK_FRAME_EXTENTS";
         xcb_intern_atom_reply_t *extents = xcb_intern_atom_reply(connection,
@@ -176,8 +207,21 @@ static int x11_window(const char *mode)
             width = size->width;
             height = size->height;
         }
-        if (type == XCB_EXPOSE || type == XCB_CONFIGURE_NOTIFY)
-            paint(connection, window, gc, width, height, frame_probe ? declared_inset : wps_inset);
+        if (type == XCB_EXPOSE || type == XCB_CONFIGURE_NOTIFY) {
+            if (dialog) {
+                const uint32_t color = 0xff40c8f0;
+                const xcb_rectangle_t rects[] = {{2, 0, width - 4, height}, {0, 2, width, height - 4}};
+                xcb_change_gc(connection, gc, XCB_GC_FOREGROUND, &color);
+                if (alpha_dialog)
+                    xcb_poly_fill_rectangle(connection, window, gc, 2, rects);
+                else {
+                    const xcb_rectangle_t rect = {0, 0, width, height};
+                    xcb_poly_fill_rectangle(connection, window, gc, 1, &rect);
+                }
+                xcb_flush(connection);
+            } else
+                paint(connection, window, gc, width, height, frame_probe ? declared_inset : wps_inset);
+        }
         if (type == XCB_BUTTON_PRESS && request_on_press) {
             const xcb_button_press_event_t *button = (const void *)event;
             const xcb_client_message_event_t move = {

@@ -276,6 +276,29 @@ def office_frame_corners(env, window):
     return True
 
 
+def dialog_corners(env, window, client_corners):
+    x, y = window["at"]
+    width, height = window["size"]
+    blue = bytes((64, 200, 240))
+    prefix = b"P6\n12 12\n255\n"
+    for right, bottom in ((False, False), (True, False), (False, True), (True, True)):
+        cx = x + width - 12 if right else x
+        cy = y + height - 12 if bottom else y
+        screenshot = subprocess.check_output(("grim", "-s", "1", "-t", "ppm",
+                                              "-g", f"{cx},{cy} 12x12", "-"), env=env, timeout=5)
+        if not screenshot.startswith(prefix) or len(screenshot) != len(prefix) + 12 * 12 * 3:
+            raise ValueError("XWayland 弹窗圆角验证收到意外的截图尺寸")
+        def pixel(inset):
+            step = 11 - inset if right else inset
+            row = 11 - inset if bottom else inset
+            offset = len(prefix) + (12 * row + step) * 3
+            return screenshot[offset:offset + 3]
+
+        if pixel(0) == blue or pixel(10) != blue or (pixel(2) == blue) != client_corners:
+            return False
+    return True
+
+
 def pointer_command(process, command):
     process.stdin.write(command + "\n")
     process.stdin.flush()
@@ -347,6 +370,21 @@ def verify_xwayland(env, nested, monitor, probe, output):
     if monitor["x"] or monitor["y"] or monitor["scale"] != 1 or monitor["width"] < 800 or monitor["height"] < 480:
         raise ValueError("WPS 验证无法使用当前嵌套输出尺寸")
     env = dict(env, DISPLAY=wait_for(display_name, nested, "XWayland 显示"))
+    for mode, radius in (("opaque-dialog", "12"), ("alpha-dialog", "0")):
+        with subprocess_group([probe, "window", mode], env, output) as fixture:
+            def current_dialog():
+                return next((c for c in query("clients", env) if c.get("pid") == fixture.pid
+                             and c["title"] == "nwc-popup-probe" and c["mapped"]), None)
+
+            window = wait_for(current_dialog, fixture, f"XWayland {mode}")
+            selector = f'address:{window["address"]}'
+            actual = run("hyprctl", "getprop", selector, "rounding", env=env)
+            if not window["xwayland"] or "app-popup" not in window["tags"] or actual != radius:
+                raise ValueError(f"XWayland {mode} 的圆角为 {actual}，应为 {radius}")
+            if run("hyprctl", "getprop", selector, "border_size", env=env) != "0":
+                raise ValueError(f"XWayland {mode} 仍使用合成器描边")
+            wait_for(lambda: dialog_corners(env, window, radius == "0"), fixture, f"XWayland {mode} 四角")
+    LOG.info("XWayland 实心和自绘圆角弹窗验证通过")
     for mode in ("no-request", "request"):
         with subprocess_group([probe, "window", mode], env, output) as fixture:
             def current_window():
@@ -384,7 +422,7 @@ def verify_gtk_dialog(env, marker, output, framed=False):
         fixture_env["GTK_THEME"] = "ZorinBlue-Light"
     marker.unlink(missing_ok=True)
     popup_tag = "app-popup-framed" if framed else "app-popup"
-    expected_rounding = "12" if framed else "0"
+    expected_rounding = "0" if framed else "12"
     with subprocess_group([sys.executable, "-c", FIXTURE, marker], fixture_env, output) as fixture:
         def valid_dialog():
             clients = {client["title"]: client for client in query("clients", env)
@@ -400,17 +438,18 @@ def verify_gtk_dialog(env, marker, output, framed=False):
             for client, expected in ((main, "12"), (dialog, expected_rounding)):
                 if run("hyprctl", "getprop", f'address:{client["address"]}', "rounding", env=env) != expected:
                     return False
+            if run("hyprctl", "getprop", f'address:{dialog["address"]}', "border_size", env=env) != "0":
+                return False
             return True
 
-        wait_for(valid_dialog, fixture, "可安全描边的 GTK 对话框" if framed else "GTK 普通窗口与浮动弹窗")
-    LOG.info("%s验证通过", "可安全描边的 GTK 对话框" if framed else "GTK 普通窗口与浮动弹窗")
+        wait_for(valid_dialog, fixture, "自绘圆角的 GTK 对话框" if framed else "GTK 普通窗口与浮动弹窗")
+    LOG.info("%s验证通过", "自绘圆角的 GTK 对话框" if framed else "GTK 普通窗口与浮动弹窗")
 
 
 def verify_qt_dialog(env, monitor, pointer_probe, probe, output, app_id=None):
     qt_env = dict(env, QT_QPA_PLATFORM="wayland", QT_QPA_PLATFORMTHEME="", QT_STYLE_OVERRIDE="Fusion")
     argv = [probe, app_id] if app_id else [probe]
     tag = "app-popup" if app_id else "app-popup-framed"
-    expected_rounding = "0" if app_id else "12"
     with subprocess_group(argv, qt_env, output) as fixture:
         def ready():
             clients = {c['title']: c for c in query("clients", env) if c.get("pid") == fixture.pid and c.get("mapped")}
@@ -419,7 +458,10 @@ def verify_qt_dialog(env, monitor, pointer_probe, probe, output, app_id=None):
                 return None
             if {"app-popup", "app-popup-framed"}.intersection(main["tags"]):
                 return None
-            if run("hyprctl", "getprop", f'address:{dialog["address"]}', "rounding", env=env) != expected_rounding:
+            selector = f'address:{dialog["address"]}'
+            if run("hyprctl", "getprop", selector, "rounding", env=env) != "12":
+                return None
+            if run("hyprctl", "getprop", selector, "border_size", env=env) != "0":
                 return None
             return dialog
 

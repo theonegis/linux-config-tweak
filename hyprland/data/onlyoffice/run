@@ -1,0 +1,11 @@
+#!/bin/sh
+
+theme_module="${XDG_DATA_HOME:-$HOME/.local/share}/gtk-3.0/modules/libdesktop-theme.so"
+if [ -r "$theme_module" ]; then
+    case ":${GTK3_MODULES:-}:" in
+        *":$theme_module:"*) ;;
+        *) export GTK3_MODULES="${GTK3_MODULES:+$GTK3_MODULES:}$theme_module" ;;
+    esac
+fi
+
+exec /usr/bin/onlyoffice-desktopeditors "$@"

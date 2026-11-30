@@ -3,6 +3,10 @@
     "hyprland"
   ],
   "configVersion": 42,
+  "cursorSettings": {
+    "theme": "Bibata-Modern-Ice",
+    "size": 24
+  },
   "dockConfigs": [
     {
       "id": "dock",

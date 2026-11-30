@@ -9,14 +9,20 @@ for _, tag in ipairs({ "app-popup", "app-popup-framed" }) do
 		no_glow = true,
 		no_dim = true,
 		dim_around = false,
+		border_size = 0,
+		rounding = 0,
 	})
 end
 hl.window_rule({
 	name = "app-popup-appearance",
 	match = { tag = "app-popup" },
 	decorate = false,
-	border_size = 0,
-	rounding = 0,
+})
+
+hl.window_rule({
+	name = "opaque-dialog-corners",
+	match = { tag = "app-popup-opaque" },
+	rounding = 12,
 })
 
 -- The WPS crop moves the focus ring inside the client frame. Skip the shadow at the old edge.

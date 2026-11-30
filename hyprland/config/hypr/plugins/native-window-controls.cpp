@@ -21,6 +21,7 @@
 #include <hyprland/src/render/Context.hpp>
 #include <hyprland/src/render/ElementRenderer.hpp>
 #include <hyprland/src/render/Renderer.hpp>
+#include <hyprland/src/render/Texture.hpp>
 #include <hyprland/src/render/pass/BorderPassElement.hpp>
 #include <hyprland/src/render/pass/SurfacePassElement.hpp>
 #include <hyprland/src/output/Monitor.hpp>
@@ -55,6 +56,7 @@ struct TrackedWindow {
 
 const std::string appPopupTag = "app-popup";
 const std::string framedPopupTag = "app-popup-framed";
+const std::string opaquePopupTag = "app-popup-opaque";
 using LookupX11Surface = SP<CXWaylandSurface> (*)(CXWM*, xcb_window_t);
 LookupX11Surface lookupX11Surface = nullptr;
 std::vector<TrackedWindow> trackedWindows;
@@ -149,6 +151,8 @@ bool hasPopupTag(const PHLWINDOW& window) {
     const auto& tags = window->m_ruleApplicator->m_tagKeeper;
     return tags.isTagged(appPopupTag, true) || tags.isTagged(framedPopupTag, true);
 }
+
+void setAppPopupTag(const PHLWINDOW& window, bool popup);
 
 bool cropWpsFrame(const PHLWINDOW& window) {
     return isWpsWindow(window) && window->isFloating() &&
@@ -469,6 +473,8 @@ void handleX11Property(CXWM* xwm, xcb_property_notify_event_t* event) {
     const auto extents = event->state == XCB_PROPERTY_DELETE ? FrameExtents{} : readFrameExtents(event->window);
     if (extents != tracked->frameExtents) {
         tracked->frameExtents = extents;
+        if (hasPopupTag(window))
+            setAppPopupTag(window, true);
         g_pHyprRenderer->damageWindow(window, true);
     }
 }
@@ -692,6 +698,36 @@ bool hasFramablePopupGeometry(const PHLWINDOW& window) {
     return CRegion(body.x + 16, body.y + 16, body.w - 32, body.h - 32).subtract(state.opaque).empty();
 }
 
+bool hasOpaquePopupBody(const PHLWINDOW& window, bool framed) {
+    const auto& backend = window->backend();
+    if (!window->isFloating() || backend.traits().overrideRedirect ||
+        Fullscreen::controller()->getFullscreenModes(window).internal != Fullscreen::FSMODE_NONE)
+        return false;
+
+    const auto surface = backend.surface();
+    if (!surface || surface->hasVisibleSubsurface())
+        return false;
+    const auto& state = surface->m_current;
+    if (!state.texture || state.transform != WL_OUTPUT_TRANSFORM_NORMAL || state.size.x <= 0 || state.size.y <= 0)
+        return false;
+
+    const CBox fullSurface{{}, state.size};
+    auto body = fullSurface;
+    if (backend.isX11()) {
+        const auto tracked = std::ranges::find_if(trackedWindows, [&window](const TrackedWindow& item) { return item.window == window; });
+        if (tracked == trackedWindows.end() || tracked->frameExtents != FrameExtents{})
+            return false;
+    } else {
+        body = backend.geometry().box;
+        if (!framed && body != fullSurface)
+            return false;
+    }
+
+    // Preserve client shapes when opacity or input leaves any part of the visible rectangle uncovered.
+    const bool opaque = state.texture->m_opaque || CRegion(body).subtract(state.opaque).empty();
+    return opaque && CRegion(body).subtract(state.effectiveInputRegion()).empty();
+}
+
 void setAppPopupTag(const PHLWINDOW& window, bool popup) {
     auto& rules = *window->m_ruleApplicator;
     const bool framed = popup && hasFramablePopupGeometry(window);
@@ -701,7 +737,8 @@ void setAppPopupTag(const PHLWINDOW& window, bool popup) {
     };
     const bool plainChanged = updateTag(appPopupTag, popup && !framed);
     const bool framedChanged = updateTag(framedPopupTag, framed);
-    if (plainChanged || framedChanged)
+    const bool opaqueChanged = updateTag(opaquePopupTag, popup && hasOpaquePopupBody(window, framed));
+    if (plainChanged || framedChanged || opaqueChanged)
         rules.propertiesChanged(Desktop::Rule::RULE_PROP_TAG);
 }
 
@@ -727,8 +764,7 @@ void trackWindow(const PHLWINDOW& window) {
     auto popupTraits = window->backend().m_events.traitsChanged.listen(refreshPopup);
     auto popupMetadata = window->backend().m_events.metadataChanged.listen(refreshPopup);
     auto popupCommit = window->backend().m_events.commit.listen([weakWindow](bool) {
-        if (const auto target = weakWindow.lock(); validMapped(target) &&
-            !target->backend().isX11() && hasPopupTag(target))
+        if (const auto target = weakWindow.lock(); validMapped(target) && hasPopupTag(target))
             setAppPopupTag(target, true);
     });
     auto& tracked = trackedWindows.emplace_back(weakWindow, std::move(stateRequest), std::move(popupTraits),
@@ -795,7 +831,7 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
     for (const auto& window : Desktop::windowState()->windows())
         trackWindow(window);
 
-    return {"native-window-controls", "Native window controls and geometry.", "Local configuration", "1.17"};
+    return {"native-window-controls", "Native window controls and geometry.", "Local configuration", "1.18"};
 }
 
 APICALL EXPORT void PLUGIN_EXIT() {
