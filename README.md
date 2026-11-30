@@ -25,6 +25,10 @@ Office软件使用GenOffice，IDE有了AI之后使用的也不是很多了
 
 使用`input-remapper`把不常用的Caps按键映射为macOS的行为（因为我的主力电脑是macOS，这样可以保持行为的一致性）
 
+MateBook 的内置键盘使用 [Caps Tap Hold](input-remapper-2/presets/AT%20Translated%20Set%202%20keyboard/Caps%20Tap%20Hold.json)。轻按发送 `Ctrl+Space`，长按切换大写锁定。恢复时把对应的预设目录复制到 `~/.config/input-remapper-2/presets/`，并把仓库 [配置](input-remapper-2/config.json) 中对应设备的 `autoload` 条目合入现有配置。
+
+安装并启用 Input Remapper 的系统服务后，可以把[登录自启动配置](input-remapper-2/systemd/user/graphical-session.target.d/50-input-remapper-autoload.conf) 放到 `~/.config/systemd/user/graphical-session.target.d/`，然后执行 `systemctl --user daemon-reload`。它让图形登录触发 Input Remapper 软件包提供的自启动项。当前会话可用 `input-remapper-control --command autoload` 立即加载预设。
+
 使用`input-remapper`把不常用的Caps按键映射为鼠标左键，这样按住Caps就可以做选中，拖动了，比默认的双击拖动好用一些（目前没有在这样使用）
 
 ## 风扇 / 温度控制（多机注意）

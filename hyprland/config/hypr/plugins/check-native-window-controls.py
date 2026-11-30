@@ -80,6 +80,34 @@ loop.run()
 """
 
 
+MAXIMIZE_FIXTURE = """
+import sys
+import gi
+gi.require_version("Gtk", "4.0")
+from gi.repository import GLib, Gtk
+
+Gtk.init()
+windows = {
+    "a": Gtk.Window(title="nwc-maximize-a", default_width=320, default_height=180),
+    "b": Gtk.Window(title="nwc-maximize-b", default_width=380, default_height=240),
+}
+for window in windows.values():
+    window.set_child(Gtk.Label(label=window.get_title()))
+    window.present()
+
+def request(*args):
+    name, action = sys.stdin.readline().split()
+    if action == "maximize":
+        windows[name].maximize()
+    else:
+        windows[name].unmaximize()
+    return True
+
+GLib.io_add_watch(sys.stdin, GLib.PRIORITY_DEFAULT, GLib.IO_IN, request)
+GLib.MainLoop().run()
+"""
+
+
 def xdg(name, fallback):
     value = Path(os.environ.get(name) or fallback)
     return value if value.is_absolute() else fallback
@@ -192,6 +220,34 @@ def wps_frame_pixels(env, window):
     return True
 
 
+def declared_frame_pixels(env, window, declared):
+    x, y = window["at"]
+    width, height = window["size"]
+    strips = (
+        (f"{x-4},{y+height//2} 32x1", 32, 1, 13, False),
+        (f"{x+width-28},{y+height//2} 32x1", 32, 1, 17, True),
+        (f"{x+width//2},{y-4} 1x32", 1, 32, 21, False),
+        (f"{x+width//2},{y+height-28} 1x32", 1, 32, 25, True),
+    )
+    for region, w, h, inset, reverse in strips:
+        screenshot = subprocess.run(("grim", "-s", "1", "-t", "ppm", "-g", region, "-"),
+                                    env=env, capture_output=True, check=True, timeout=5).stdout
+        header = f"P6\n{w} {h}\n255\n".encode()
+        if not screenshot.startswith(header) or len(screenshot) != len(header) + 32 * 3:
+            raise ValueError("XWayland 窗口描边验证收到意外的截图尺寸")
+        samples = screenshot[len(header):]
+        pixels = [samples[i:i+3] for i in range(0, len(samples), 3)]
+        if reverse:
+            pixels.reverse()
+        ring = [i for i, (red, green, blue) in enumerate(pixels) if red < 40 and green > 190 and blue < 90]
+        edge = 4 + (inset if declared else 0)
+        if not ring or abs(ring[-1] - (edge - 1)) > 1:
+            return False
+        if pixels[7] != bytes((255, 0, 255)) or pixels[-1] != bytes((64, 200, 240)):
+            return False
+    return True
+
+
 def pointer_command(process, command):
     process.stdin.write(command + "\n")
     process.stdin.flush()
@@ -279,6 +335,16 @@ def verify_xwayland(env, nested, monitor, probe, output):
                 request_log = Path(output.name) if mode == "request" else None
                 verify_wps_drag(env, pointer, window, current_window, fixture, request_log)
     LOG.info("WPS XWayland 边框与最大化拖动验证通过")
+    for declared in (False, True):
+        mode = "declared-frame" if declared else "undeclared-frame"
+        with subprocess_group([probe, "window", mode], env, output) as fixture:
+            def current_window():
+                return next((c for c in query("clients", env)
+                             if c.get("pid") == fixture.pid and c["title"] == "nwc-frame-probe" and c.get("mapped")), None)
+
+            window = wait_for(current_window, fixture, "XWayland 窗口")
+            wait_for(lambda: declared_frame_pixels(env, window, declared), fixture, f"XWayland {mode} 描边")
+    LOG.info("XWayland 客户端声明的非对称边距和无声明窗口验证通过")
 
 
 def verify_gtk_dialog(env, marker, output, framed=False):
@@ -339,6 +405,63 @@ def verify_qt_dialog(env, monitor, pointer_probe, probe, output, app_id=None):
     LOG.info("Qt Wayland 对话框（%s）与关闭按钮验证通过", app_id or probe.name)
 
 
+def verify_maximized_floating_windows(env, output):
+    with subprocess_group([sys.executable, "-c", MAXIMIZE_FIXTURE], env, output, interactive=True) as fixture:
+        def windows():
+            return {c["title"][-1]: c for c in query("clients", env)
+                    if c.get("pid") == fixture.pid and c["title"] in ("nwc-maximize-a", "nwc-maximize-b")}
+
+        original = wait_for(lambda: windows() if len(windows()) == 2 else None, fixture, "两个浮动窗口")
+        selectors = {n: f'address:{w["address"]}' for n, w in original.items()}
+
+        def dispatch(expression):
+            if run("hyprctl", "eval", f"hl.dispatch({expression})", env=env) != "ok":
+                raise ValueError("浮动窗口最大化操作失败")
+
+        def focus(name):
+            dispatch(f'hl.dsp.focus({{window="{selectors[name]}"}})')
+            if query("activewindow", env)["address"] != original[name]["address"]:
+                raise ValueError(f"无法聚焦浮动窗口 {name}")
+
+        def set_mode(name, mode, action="set"):
+            dispatch(f'hl.dsp.window.fullscreen({{window="{selectors[name]}", mode="{mode}", action="{action}"}})')
+
+        def check_modes(a, b):
+            current = windows()
+            return current if tuple(current[n]["fullscreen"] for n in "ab") == (a, b) else None
+
+        focus("a")
+        set_mode("a", "maximized")
+        focus("b")
+        set_mode("b", "maximized")
+        wait_for(lambda: check_modes(1, 1), fixture, "同一工作区内两个浮动窗口保持最大化")
+        focus("a")
+        focus("b")
+        both = wait_for(lambda: check_modes(1, 1), fixture, "切换后保留最大化")
+        if any(both[n]["size"][0] <= original[n]["size"][0] for n in "ab"):
+            raise ValueError("最大化窗口仍是原尺寸")
+
+        set_mode("b", "maximized", "unset")
+        restored = wait_for(lambda: check_modes(1, 0), fixture, "单独还原浮动窗口")
+        if restored["b"]["size"] != original["b"]["size"]:
+            raise ValueError("浮动窗口没有还原原尺寸")
+        set_mode("b", "fullscreen")
+        wait_for(lambda: check_modes(0, 2), fixture, "真正全屏继续独占")
+        set_mode("b", "fullscreen", "unset")
+        wait_for(lambda: check_modes(0, 0), fixture, "退出真正全屏")
+
+        for name, expected in (("a", (1, 0)), ("b", (1, 1))):
+            focus(name)
+            fixture.stdin.write(f"{name} maximize\n")
+            fixture.stdin.flush()
+            wait_for(lambda: check_modes(*expected), fixture, "原生标题栏最大化")
+        focus("a")
+        fixture.stdin.write("a restore\n")
+        fixture.stdin.flush()
+        wait_for(lambda: check_modes(0, 1), fixture, "原生标题栏还原")
+    LOG.info("两个浮动窗口切换、原生最大化和单独还原验证通过")
+
+
 def smoke_test(hyprland, socket, artifact, probe, qt_probes, rules):
     # Keep the private Unix socket path within Linux's sockaddr_un limit.
     with tempfile.TemporaryDirectory(prefix="nwc-", dir="/tmp") as temporary:
@@ -388,6 +511,7 @@ def smoke_test(hyprland, socket, artifact, probe, qt_probes, rules):
                     if run("hyprctl", "reload", "config-only", env=env) != "ok" or run("hyprctl", "configerrors", env=env):
                         raise ValueError("嵌套 Hyprland 加载插件后的窗口规则有误")
                     verify_gtk_dialog(env, marker, output)
+                    verify_maximized_floating_windows(env, output)
                     if Path("/usr/share/themes/ZorinBlue-Light/gtk-4.0/gtk.css").is_file():
                         verify_gtk_dialog(env, marker, output, framed=True)
                     for qt_probe, excluded_app in qt_probes:
@@ -432,14 +556,15 @@ def verified_artifact(hyprland, build, socket, cache, force):
     headers = run("pkg-config", "--modversion", "hyprland")
     if headers != build["version"]:
         raise ValueError(f'Hyprland {build["version"]} 与开发头文件 {headers} 版本不一致')
-    flags = shlex.split(run("pkg-config", "--cflags", "hyprland"))
+    flags = shlex.split(run("pkg-config", "--cflags", "hyprland", "xcb"))
+    xcb_libs = shlex.split(run("pkg-config", "--libs", "xcb"))
     LOG.info("正在为 Hyprland %s 编译插件", build["version"])
     with tempfile.TemporaryDirectory(prefix=".build-", dir=directory) as temporary:
         temporary = Path(temporary)
         snapshot = temporary / SOURCE.name
         candidate = temporary / artifact.name
         snapshot.write_bytes(source)
-        run("g++", "-std=c++23", "-O2", "-fPIC", "-shared", *flags, snapshot, "-o", candidate, timeout=90)
+        run("g++", "-std=c++23", "-O2", "-fPIC", "-shared", *flags, snapshot, "-o", candidate, *xcb_libs, timeout=90)
         probe_snapshot = temporary / WPS_PROBE.name
         probe_snapshot.write_bytes(probe_source)
         probe = temporary / "wps-xwayland-probe"

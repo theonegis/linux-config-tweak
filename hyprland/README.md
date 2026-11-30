@@ -12,13 +12,13 @@
 | 四指下滑 | 关闭缩略图，并逐一最小化窗口以显示桌面 |
 | 四指横滑 | 切换工作区 |
 | 三指拖动 | 由触控板处理拖动 |
-| `Alt+Tab`、`Alt+Shift+Tab` | 打开缩略图并向前或向后选中窗口。组合键全部松开后切换，预览同时关闭 |
+| `Alt+Tab`、`Alt+Shift+Tab` | 显示 62 个逻辑像素的应用图标，向前或向后选中窗口。松开 Alt 即切换并关闭面板 |
 | `Mod+Tab`、`Mod+Shift+Tab` | 直接切换并提升窗口 |
 | `Mod+O`、`Mod+Space` | 分别打开 Dux 工作区总览和 Spotlight |
 | `Mod+H`、`Mod+M` | 分别最小化窗口、切换最大化 |
-| `Mod+Alt+方向键` | 在当前屏幕移动焦点浮窗，每次 48 个逻辑像素，支持长按 |
-| `Mod+Ctrl+方向键` | 将焦点窗口移到相邻屏幕，鼠标同时移到目标屏幕中央 |
-| `Mod+Shift+方向键` | 将鼠标单独移到相邻屏幕中央 |
+| `Ctrl+Alt+方向键` | 在当前屏幕移动焦点浮窗，每次 48 个逻辑像素，支持长按 |
+| `Mod+Alt+方向键` | 将焦点窗口移到相邻屏幕，鼠标同时移到目标屏幕中央 |
+| `Mod+Ctrl+方向键` 或 `Mod+Shift+方向键` | 将鼠标单独移到相邻屏幕中央 |
 | `Mod+W`、`Mod+Q` | 分别关闭当前窗口、关闭同一应用类的窗口 |
 | `Mod+Shift+T` | 切换当前窗口的浮动状态 |
 | `Mod+E`、`Mod+Enter`、`Mod+K` | 分别打开 Dux Files、Warp、Kitty |
@@ -46,8 +46,8 @@
 ### 暖白与松绿外观
 
 - 普通窗口使用松绿焦点描边 `#316B53` 与灰绿非焦点描边 `#8D978A`。主窗以 16 个逻辑像素的圆角为基准，圆角曲率为 `3.2`，非焦点窗口变暗幅度为 `8%`。窗口打开从 `92%` 尺寸放大并轻微回弹，关闭时缩至 `90%`。窗口样式在 Dux 生成的布局及颜色设置后应用。[`hyprland.lua`](config/hypr/hyprland.lua)
-- Dock 使用任务栏模式，横跨屏幕宽度并贴住下沿，图标居中。图标尺寸为 40 像素，间距为 12 像素，背景不透明度为 90%。Dock 图层以背景模糊呈现磨砂效果，悬停图标按余弦曲线放大到 `112%`。全新安装采用仓库的 Dock 样式。已有 Dock 可在 Dux 的 Dock 外观设置里填入这些数值，沿用自己的固定项目和顺序。[`settings.json`](config/dms/settings.json)
-- 四指上滑、`Mod+A` 和 `Alt+Tab` 共用参考 Liquid Glass 材质的面板。暖白半透明渐变、内沿高光和背景模糊构成玻璃效果，选中的缩略图带松绿细描边。面板外的松绿遮罩不透明度约为 `20%`，Hyprland 图层规则用 `ignore_alpha = 0.70` 将模糊限定在面板内。四指上滑和 `Mod+A` 的总览上浮 12 个逻辑像素并淡入，`Alt+Tab` 即时显示预览。[`window-thumbnails.qml`](config/hypr/window-thumbnails.qml) · [Hyprland 图层规则](https://wiki.hypr.land/0.57.0/configuring/core/rules/layer-rules/) · [Apple 材质设计指南](https://developer.apple.com/design/human-interface-guidelines/materials)
+- Dock 只在主屏 `eDP-1` 底部显示，使用任务栏模式，横跨主屏宽度，图标居中。图标尺寸为 40 像素，间距为 12 像素，背景不透明度为 90%。Dock 图层以背景模糊呈现磨砂效果，悬停图标按余弦曲线放大到 `112%`。全新安装采用仓库的 Dock 样式。已有 Dock 可在 Dux 的 Dock 外观设置里填入这些数值，沿用自己的固定项目和顺序。[`settings.json`](config/dms/settings.json)
+- 四指上滑、`Mod+A` 和 `Alt+Tab` 共用参考 Liquid Glass 材质的面板。暖白半透明渐变、内沿高光和背景模糊构成玻璃效果，选中的项目带松绿细描边。面板外的松绿遮罩不透明度约为 `20%`，Hyprland 图层规则用 `ignore_alpha = 0.70` 将模糊限定在面板内。四指上滑和 `Mod+A` 的总览上浮 12 个逻辑像素并淡入，`Alt+Tab` 即时显示图标，图标网格的外边距为 8 个逻辑像素。[`window-thumbnails.qml`](config/hypr/window-thumbnails.qml) · [Hyprland 图层规则](https://wiki.hypr.land/0.57.0/configuring/core/rules/layer-rules/) · [Apple 材质设计指南](https://developer.apple.com/design/human-interface-guidelines/materials)
 
 ### GTK 浮动对话框顶部看起来被裁掉
 
@@ -70,7 +70,11 @@
 
 此前 GenOffice 的保存确认框还有一处 GTK 3 样式调整。该调整针对空标题栏的上角和底色，由 GTK 3 主题模块加载。[`data/gtk-3.0/modules/desktop-theme.c`](data/gtk-3.0/modules/desktop-theme.c)
 
-**验证。** 用 `hyprctl plugin list` 确认加载了 `native-window-controls` 1.14。打开 GTK 3 消息框、带标题栏的对话框、GTK 4 文件选择器或 libadwaita 对话框，检查顶部及按钮是否完整。可用 `hyprctl -j clients` 查看标签，再以地址查询 `hyprctl getprop 'address:<窗口地址>' rounding`。`app-popup` 应为 `0`，`app-popup-framed` 应继承系统圆角。
+**验证。** 用 `hyprctl plugin list` 确认加载了 `native-window-controls` 1.16。打开 GTK 3 消息框、带标题栏的对话框、GTK 4 文件选择器或 libadwaita 对话框，检查顶部及按钮是否完整。可用 `hyprctl -j clients` 查看标签，再以地址查询 `hyprctl getprop 'address:<窗口地址>' rounding`。`app-popup` 应为 `0`，`app-popup-framed` 应继承系统圆角。
+
+XWayland 窗口提供有效的 `_GTK_FRAME_EXTENTS` 时，插件会按四边声明的边距，将系统描边画到内容边缘。ONLYOFFICE 使用这条规则。插件响应边距属性的更新，窗口大小、内容和输入区域仍由客户端管理。无边距声明的窗口沿用原样，WPS 继续使用已有的裁切。
+
+同一工作区的多个浮动窗口可以各自保持最大化，切换窗口时会显示当前聚焦的窗口。插件沿用现有浮动布局的最大化处理并保留先前窗口的状态。真正全屏仍由 Hyprland 按原有方式处理。
 
 ### Qt 5 与 Qt 6 原生 Wayland 对话框
 
@@ -80,8 +84,8 @@
 
 ### 应用总览、最小化和切换
 
-- [`window-thumbnails.qml`](config/hypr/window-thumbnails.qml) 使用 Quickshell 的 Hyprland 窗口列表和 Wayland `ScreencopyView`，按焦点历史排列已映射的窗口。`Mod+A` 和四指上滑的总览包含最小化窗口，点击任意缩略图会关闭总览并激活对应窗口，最小化的窗口会先恢复。没有打开的窗口时，这两个操作直接结束。`Alt+Tab` 只在未最小化的窗口间循环。缩略图获取不到内容时显示应用图标。标题居中，英文使用 Inter，简体中文通过 [Fontconfig 回退配置](config/hypr/window-thumbnails-fonts.conf) 使用 Sarasa UI SC。
-- [`open-apps.sh`](config/hypr/open-apps.sh) 在会话启动时预热缩略图服务，以 IPC 执行打开、选择、确认和关闭，使用 `flock` 串行化冷启动期间的按键事件。缩略图进程设置 `QS_DISABLE_DMABUF=1`，这套桌面用共享内存捕获。Lua 同时处理 Alt 和 Tab 的释放顺序，等两键都释放才确认。
+- [`window-thumbnails.qml`](config/hypr/window-thumbnails.qml) 使用 Quickshell 的 Hyprland 窗口列表和 Wayland `ScreencopyView`，按焦点历史排列已映射的窗口。`Mod+A` 和四指上滑的总览包含最小化窗口，点击任意缩略图会关闭总览并激活对应窗口，最小化的窗口会先恢复。没有打开的窗口时，这两个操作直接结束。`Alt+Tab` 只在未最小化的窗口间循环，图标模式暂停窗口捕获。缩略图获取不到内容时显示应用图标。标题居中，英文使用 Inter，简体中文通过 [Fontconfig 回退配置](config/hypr/window-thumbnails-fonts.conf) 使用 Sarasa UI SC。
+- [`open-apps.sh`](config/hypr/open-apps.sh) 在会话启动时预热缩略图服务，以 IPC 执行打开、选择、确认和关闭，使用 `flock` 串行化冷启动期间的按键事件。缩略图进程设置 `QS_DISABLE_DMABUF=1`，这套桌面用共享内存捕获。图标切换在 Alt 松开时确认。
 - [`window-actions.lua`](config/hypr/window-actions.lua) 给每个最小化窗口分配独立的特殊工作区。Dock 激活窗口时，Lua 把它移回当前工作区并提升窗口。普通浮窗在聚焦前提升，最大化窗口获得焦点时会把同一工作区里其他未固定的浮窗移到后方，保持目标窗口的最大化状态。
 - Warp 曾出现顶栏显示已聚焦、ChatGPT 窗口却仍盖在前面的现象。浮窗的焦点与叠放顺序是两份状态，给最大化窗口焦点还可能留下普通浮窗压在它上面。窗口缩略图、`Mod+Tab` 和 Dock 最终都使用上述置前逻辑。
 
@@ -105,7 +109,21 @@
 
 ### 登录、文件管理和应用外观
 
-- [`greetd/config.toml`](system/etc/greetd/config.toml) 将 Dux Greeter 设为默认登录界面，启动 Hyprland，并使用 `/var/cache/dms-greeter` 保存缓存。当前 `display-manager.service` 对应 `greetd.service`。仓库也保留 [greetd 会话列表](system/etc/greetd/environments) 与 [Hyprland 的 NVIDIA 条件环境脚本](system/etc/profile.d/Hyprland.sh)。
+- [`greetd/config.toml`](system/etc/greetd/config.toml) 将 Dux Greeter 设为默认登录界面，启动 Hyprland，并使用 `/var/cache/dms-greeter` 保存缓存。[登录界面 Lua 配置](system/etc/greetd/dms-hypr.lua) 让独立的 `greeter` 账户使用系统安装的 `Bibata-Modern-Ice` XCursor 主题，大小为 24。当前 `display-manager.service` 对应 `greetd.service`。仓库也保留 [greetd 会话列表](system/etc/greetd/environments) 与 [Hyprland 的 NVIDIA 条件环境脚本](system/etc/profile.d/Hyprland.sh)。
+
+### CachyOS 开机菜单与登录界面
+
+这台机器的两次登录前卡住都发生在 Plymouth 退出超时之后，`greetd` 一直在等 `plymouth-quit-wait.service`。使用 `sdboot-manage` 管理 systemd-boot 启动项的机器可采用 [Plymouth 配置](system/etc/sdboot-manage.conf.d/90-disable-plymouth.conf)。先备份 `/boot/loader/entries`，并核对本机 `LINUX_OPTIONS` 和 `LINUX_FALLBACK_OPTIONS` 中需要保留的参数。本配置关闭开机动画，保留原机常用的 `nowatchdog quiet`。
+
+从仓库根目录执行：
+
+```bash
+sudo install -Dm644 hyprland/system/etc/sdboot-manage.conf.d/90-disable-plymouth.conf /etc/sdboot-manage.conf.d/90-disable-plymouth.conf
+sudo sdboot-manage gen && sudo bootctl list
+sudo bootctl set-timeout 2
+```
+
+在 `bootctl list` 中核对各内核启动项的 `options` 含有 `plymouth.enable=0`。最后一条命令将内核选择菜单的持久等待时间设为 2 秒。
 - Dux Files 同时接管 `Mod+E`、Dock 的固定入口和 `inode/directory` 默认关联。标准会话由 Hyprland 启动钩子同步 D-Bus 激活环境并启动 `hyprland-session.target`。使用 UWSM 会话时，[UWSM 环境](config/uwsm/env) 提供相应的 Qt、GTK、Electron 和光标配置。
 - Dux Files 的设备侧栏依赖 `udisks2`，网络位置依赖 `gvfs`。CachyOS 可用 `sudo pacman -S --needed udisks2 gvfs` 补齐。D-Bus 按需启动两项服务。可用 `dfiles ipc devices.list --json` 和 `dfiles ipc network.mounts --json` 确认两项都返回 `available: true`。
 - GTK 的窗口控件顺序可用 `gsettings set org.gnome.desktop.wm.preferences button-layout ':minimize,maximize,close'` 恢复。GTK 2 保留 ZorinGreen-Light，GTK 3 的 `settings.ini` 按本机会话使用 ZorinBlue-Light。UWSM 下加载 [GTK 3 主题模块](data/gtk-3.0/modules/desktop-theme.c) 时，沿用模块的 ZorinGreen-Light 默认样式及 Firefox、LibreOffice 等应用的例外。图标主题依赖 Colloid-Catppuccin 和派生主题 Colloid-Catppuccin-Uniform。
@@ -182,7 +200,7 @@ WPS Office、Writer、Spreadsheets、Presentation 和 PDF 的[桌面入口](data
 3. 使用下面的命令构建需要的插件。确认 Hyprland 插件的头文件和运行中的版本、ABI 一致。Dux 托盘服务和 WowType 用户服务的启动命令使用默认的 `~/.local/share`。手动安装到自定义 `XDG_DATA_HOME` 时，同步调整服务和 QML 中的启动路径。
 4. 按照 [WowType 安装说明](https://github.com/Gloridust/WowType) 准备匹配的 Fcitx5 和 WowType。在原机布局里，完整用户运行时放在 `~/.local/share/wowtype-runtime/usr/`，包含 Fcitx5、WowType 插件和词库。照这个布局恢复时启用仓库里的用户服务。使用发行版打包的 WowType 时，按发行版方式启动 Fcitx5 并保留输入法 profile 和主题配置。同一会话只启动一套 Fcitx5。
 5. 将仓库的两个 `fcitx5-theme/wechat-*` 目录放到 `${XDG_DATA_HOME:-$HOME/.local/share}/fcitx5/themes/`。使用 `xdg-mime default dev.duxlabs.files.desktop inode/directory` 恢复文件管理器关联。
-6. 登录配置是系统级别的。确认 `dms-greeter`、Hyprland、Quickshell 和 `greeter` 用户已存在。用软件包提供的 `sudo systemd-tmpfiles --create /usr/lib/tmpfiles.d/dms-greeter.conf` 创建缓存，确认 `/var/cache/dms-greeter` 归 `greeter` 所有且可写。备份当前 `/etc/greetd/config.toml`，再将仓库中的 `[default_session]` 合入。启用 greetd 后，新设置在下次进入登录界面时生效。若还要移除 KDE 软件，先用 `pacman -R --print` 核对当前机器的依赖和删除清单，并备份当前 greetd 配置和会话文件。
+6. 登录配置是系统级别的。确认 `dms-greeter`、Hyprland、Quickshell 和 `greeter` 用户已存在。用软件包提供的 `sudo systemd-tmpfiles --create /usr/lib/tmpfiles.d/dms-greeter.conf` 创建缓存，确认 `/var/cache/dms-greeter` 归 `greeter` 所有且可写。将系统可读的 Bibata XCursor 主题安装到 `/usr/share/icons/Bibata-Modern-Ice`，将 [`dms-hypr.lua`](system/etc/greetd/dms-hypr.lua) 安装到 `/etc/greetd/dms-hypr.lua`。备份当前 `/etc/greetd/config.toml`，再将仓库中的 `[default_session]` 合入。启用 greetd 后，新设置在下次开机时生效。若还要移除 KDE 软件，先用 `pacman -R --print` 核对当前机器的依赖和删除清单，并备份当前 greetd 配置和会话文件。
 
 ### 恢复 Dock 图标和 Firefox 外观
 
@@ -335,7 +353,7 @@ install -Dm755 "$bin_dir/screenshot-hidpi" "$data_home/dms/screenshot-hidpi"
 
 - `hyprctl configerrors` 应为空，`hyprctl plugin list` 应显示与版本匹配的 `native-window-controls`。
 - 在普通浮窗上检查拖动、最小化、从 Dock 恢复。将 Warp 最大化并用 ChatGPT 浮窗覆盖，通过 `Alt+Tab`、`Mod+Tab` 和 Dock 分别切回 Warp，检查能输入且仍是最大化。
-- 按住 `Mod+Alt+方向键` 检查浮窗是否停在当前屏幕可用区域内。连接第二台显示器后，分别试 `Mod+Ctrl+方向键` 和 `Mod+Shift+方向键`，确认窗口和鼠标一起跨屏、鼠标单独跨屏。
+- 按住 `Ctrl+Alt+方向键` 检查浮窗是否停在当前屏幕可用区域内。连接第二台显示器后，分别试 `Mod+Alt+方向键` 和 `Mod+Ctrl+方向键`，确认窗口和鼠标一起跨屏、鼠标单独跨屏。
 - 在 FlClash 的浮动、最大化和还原状态都检查标题栏四边，确认内容贴合窗口边框。
 - 打开 SCX Manager，聚焦主窗时检查裁剪、圆角和焦点描边。其带父窗口的子对话框仍按弹窗规则显示。
 - 在 Hylki 的欢迎弹窗确认右上角关闭按钮完整可见，点击后弹窗正常关闭。
@@ -344,7 +362,7 @@ install -Dm755 "$bin_dir/screenshot-hidpi" "$data_home/dms/screenshot-hidpi"
 - 从菜单打开腾讯会议，用 `hyprctl clients -j` 确认 `wemeetapp` 的 `xwayland` 为 `false`，登录窗口大小与当前输出的缩放匹配。用 `xdg-mime query default x-scheme-handler/wemeet` 确认会议链接由同一桌面入口处理。
 - 在微信登录后的主窗中输入拼音并选择中文候选。调整主窗大小，关闭到托盘，再从应用菜单打开，核对窗口是否恢复到上次尺寸。
 - 从菜单打开 QQ，用 `hyprctl clients -j` 确认 `QQ` 窗口的 `xwayland` 为 `false`。
-- 按住 `Alt+Tab` 观察缩略图，分别用两种松键顺序完成切换。检查四指上滑只列出未最小化的窗口，四指下滑能到桌面。
+- 按住 `Alt+Tab` 检查图标和选中框，分别先松开 Tab 和先松开 Alt，确认切换均由 Alt 松开触发。检查四指上滑总览包含最小化窗口，四指下滑能到桌面。
 - 分别试三种截图和输入状态，检查候选皮肤、托盘字标及窗口缩略图的中英文字体。
 - 检查 Dock 的九点 Applications、Settings、Hylki、Warp 和垃圾桶。加入一个符合 Colloid 底板尺寸的白底图标，确认只出现一道细灰边。可用 `journalctl --user -u dms.service -b` 查看 Dux 更新后的覆盖结果。
 - 用 `gsettings get org.gnome.desktop.interface font-name` 确认 GTK 会话字体为 `Inter 11`。在 GTK 3、GTK 4、libadwaita、Qt 5 和 Qt 6 的界面中核对中英混排。Print Settings 的英文使用 Inter，中文字形回退到 Sarasa UI SC，并使用 Zorin 蓝色样式。

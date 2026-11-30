@@ -20,6 +20,7 @@
 #include <hyprland/src/protocols/core/Compositor.hpp>
 #include <hyprland/src/render/Context.hpp>
 #include <hyprland/src/render/ElementRenderer.hpp>
+#include <hyprland/src/render/Renderer.hpp>
 #include <hyprland/src/render/pass/BorderPassElement.hpp>
 #include <hyprland/src/render/pass/SurfacePassElement.hpp>
 #include <hyprland/src/output/Monitor.hpp>
@@ -27,7 +28,9 @@
 
 #include <algorithm>
 #include <array>
+#include <cstdlib>
 #include <fstream>
+#include <memory>
 #include <optional>
 #include <stdexcept>
 #include <string_view>
@@ -37,6 +40,8 @@
 
 namespace {
 
+using FrameExtents = std::array<uint32_t, 4>;
+
 struct TrackedWindow {
     PHLWINDOWREF window;
     CHyprSignalListener stateRequest;
@@ -44,6 +49,8 @@ struct TrackedWindow {
     CHyprSignalListener popupMetadata;
     CHyprSignalListener popupCommit;
     std::optional<bool> qtWidgetsClient;
+    xcb_window_t x11Window = XCB_WINDOW_NONE;
+    FrameExtents frameExtents{};
 };
 
 const std::string appPopupTag = "app-popup";
@@ -58,9 +65,13 @@ CHyprSignalListener floatingChanged;
 CFunctionHook* geometryUVHook = nullptr;
 CFunctionHook* geometryHitHook = nullptr;
 CFunctionHook* floatingBoundsHook = nullptr;
+CFunctionHook* fullscreenModeHook = nullptr;
 CFunctionHook* surfaceBoxHook = nullptr;
-CFunctionHook* wpsBorderHook = nullptr;
+CFunctionHook* borderHook = nullptr;
 CFunctionHook* x11ClientMessageHook = nullptr;
+CFunctionHook* x11PropertyHook = nullptr;
+std::unique_ptr<xcb_connection_t, decltype(&xcb_disconnect)> frameConnection{nullptr, xcb_disconnect};
+xcb_atom_t gtkFrameExtentsAtom = XCB_ATOM_NONE;
 CHyprSignalListener wpsMouseButton;
 CHyprSignalListener wpsMouseMove;
 PHLWINDOWREF wpsDragWindow;
@@ -90,6 +101,33 @@ CBox fitFloatingBox(Layout::Floating::CDefaultFloatingAlgorithm* algorithm, cons
     resized.w = std::min(box.w, std::max(1.0, workArea.w - extents.topLeft.x - extents.bottomRight.x));
     resized.h = std::min(box.h, std::max(1.0, workArea.h - extents.topLeft.y - extents.bottomRight.y));
     return original(algorithm, resized, target, fully);
+}
+
+using SetFullscreenMode = void (*)(Fullscreen::CFullscreenController*, PHLWINDOW, std::optional<Fullscreen::eFullscreenMode>,
+    std::optional<Fullscreen::eFullscreenMode>, std::optional<bool>, Fullscreen::eFullscreenMutationContext);
+
+void keepFloatingMaximized(Fullscreen::CFullscreenController* controller, PHLWINDOW window,
+    std::optional<Fullscreen::eFullscreenMode> internal, std::optional<Fullscreen::eFullscreenMode> client,
+    std::optional<bool> layoutAware, Fullscreen::eFullscreenMutationContext context) {
+    using namespace Fullscreen;
+    if (context == FULLSCREEN_MUTATION_NORMAL && validMapped(window) && window->isFloating() && !controller->isFullscreen(window)) {
+        const bool sync = window->m_ruleApplicator->syncFullscreen().valueOrDefault();
+        const auto requested = sync && client ? client : internal;
+        if (requested == FSMODE_MAXIMIZED) {
+            const auto covering = controller->getFullscreenWindow(window->m_workspace);
+            if (covering && covering->isFloating() && covering->layoutTarget() != window->layoutTarget() &&
+                controller->getFullscreenModes(covering).internal == FSMODE_MAXIMIZED) {
+                // Both routing choices use the same floating handler. Its normal transfer cleanup
+                // clears the workspace's covering window, so reuse the handler and preserve its state.
+                internal = FSMODE_MAXIMIZED;
+                if (sync)
+                    client = FSMODE_MAXIMIZED;
+                layoutAware = false;
+                context = FULLSCREEN_MUTATION_TRANSFER;
+            }
+        }
+    }
+    reinterpret_cast<SetFullscreenMode>(fullscreenModeHook->m_original)(controller, window, internal, client, layoutAware, context);
 }
 
 bool hasInsetGeometry(const PHLWINDOW& window, const SP<CWLSurfaceResource>& surface, const CBox& box) {
@@ -133,18 +171,77 @@ void insetWpsFrame(CBox& box, const Vector2D& inset) {
     box.h -= 2 * inset.y;
 }
 
-using DrawWpsBorder = void (*)(void*, Render::CRenderContext&, WP<CBorderPassElement>, const CRegion&);
+FrameExtents readFrameExtents(xcb_window_t window) {
+    if (!frameConnection || xcb_connection_has_error(frameConnection.get())) {
+        gtkFrameExtentsAtom = XCB_ATOM_NONE;
+        frameConnection.reset(xcb_connect(nullptr, nullptr));
+        if (xcb_connection_has_error(frameConnection.get()))
+            return {};
+    }
 
-void drawWpsBorder(void* renderer, Render::CRenderContext& ctx, WP<CBorderPassElement> element, const CRegion& damage) {
-    const auto original = reinterpret_cast<DrawWpsBorder>(wpsBorderHook->m_original);
-    const auto window = element ? element->m_data.window.lock() : nullptr;
-    if (!cropWpsFrame(window)) {
+    auto* connection = frameConnection.get();
+    if (gtkFrameExtentsAtom == XCB_ATOM_NONE) {
+        constexpr std::string_view name = "_GTK_FRAME_EXTENTS";
+        const std::unique_ptr<xcb_intern_atom_reply_t, decltype(&std::free)> reply{
+            xcb_intern_atom_reply(connection, xcb_intern_atom(connection, false, name.size(), name.data()), nullptr),
+            std::free};
+        if (!reply)
+            return {};
+        gtkFrameExtentsAtom = reply->atom;
+    }
+
+    const std::unique_ptr<xcb_get_property_reply_t, decltype(&std::free)> reply{
+        xcb_get_property_reply(connection,
+            xcb_get_property(connection, false, window, gtkFrameExtentsAtom, XCB_ATOM_CARDINAL, 0, 4), nullptr),
+        std::free};
+    if (!reply || reply->type != XCB_ATOM_CARDINAL || reply->format != 32 || reply->value_len != 4 || reply->bytes_after)
+        return {};
+    FrameExtents extents;
+    std::copy_n(static_cast<const uint32_t*>(xcb_get_property_value(reply.get())), extents.size(), extents.begin());
+    return extents;
+}
+
+void insetDeclaredFrame(const PHLWINDOW& window, CBox& box) {
+    if (!validMapped(window) || !window->backend().isX11() || hasPopupTag(window) ||
+        Fullscreen::controller()->getFullscreenModes(window).internal != Fullscreen::FSMODE_NONE)
+        return;
+
+    const auto tracked = std::ranges::find_if(trackedWindows, [&window](const TrackedWindow& item) { return item.window == window; });
+    if (tracked == trackedWindows.end() || tracked->frameExtents == FrameExtents{})
+        return;
+
+    const auto surface = window->backend().surface();
+    if (!surface || surface->m_current.transform != WL_OUTPUT_TRANSFORM_NORMAL)
+        return;
+
+    const auto& [left, right, top, bottom] = tracked->frameExtents;
+    const auto buffer = surface->m_current.bufferSize;
+    const Vector2D total{static_cast<double>(left) + right, static_cast<double>(top) + bottom};
+    if (total.x >= buffer.x || total.y >= buffer.y || box.w <= 0 || box.h <= 0)
+        return;
+
+    // The client reports X11 pixels. The border pass uses the output's coordinates.
+    const auto scale = box.size() / buffer;
+    box.translate(Vector2D{static_cast<double>(left), static_cast<double>(top)} * scale);
+    box.w -= total.x * scale.x;
+    box.h -= total.y * scale.y;
+}
+
+using DrawBorder = void (*)(void*, Render::CRenderContext&, WP<CBorderPassElement>, const CRegion&);
+
+void drawWindowBorder(void* renderer, Render::CRenderContext& ctx, WP<CBorderPassElement> element, const CRegion& damage) {
+    const auto original = reinterpret_cast<DrawBorder>(borderHook->m_original);
+    if (!element) {
         original(renderer, ctx, element, damage);
         return;
     }
+    const auto window = element->m_data.window.lock();
     auto& box = element->m_data.box;
     const auto previous = box;
-    insetWpsFrame(box, wpsFrameInset(window->backend().surface(), box.size()));
+    if (cropWpsFrame(window))
+        insetWpsFrame(box, wpsFrameInset(window->backend().surface(), box.size()));
+    else
+        insetDeclaredFrame(window, box);
     original(renderer, ctx, element, damage);
     box = previous;
 }
@@ -338,6 +435,26 @@ void handleX11ClientMessage(CXWM* xwm, xcb_client_message_event_t* event) {
     if (!startWpsTitlebarDrag(*event)) {
         using HandleMessage = void (*)(CXWM*, xcb_client_message_event_t*);
         reinterpret_cast<HandleMessage>(x11ClientMessageHook->m_original)(xwm, event);
+    }
+}
+
+void handleX11Property(CXWM* xwm, xcb_property_notify_event_t* event) {
+    using HandleProperty = void (*)(CXWM*, xcb_property_notify_event_t*);
+    reinterpret_cast<HandleProperty>(x11PropertyHook->m_original)(xwm, event);
+    if (event->atom != gtkFrameExtentsAtom)
+        return;
+
+    const auto tracked = std::ranges::find(trackedWindows, event->window, &TrackedWindow::x11Window);
+    if (tracked == trackedWindows.end())
+        return;
+    const auto window = tracked->window.lock();
+    if (!validMapped(window))
+        return;
+
+    const auto extents = event->state == XCB_PROPERTY_DELETE ? FrameExtents{} : readFrameExtents(event->window);
+    if (extents != tracked->frameExtents) {
+        tracked->frameExtents = extents;
+        g_pHyprRenderer->damageWindow(window, true);
     }
 }
 
@@ -599,7 +716,12 @@ void trackWindow(const PHLWINDOW& window) {
             !target->backend().isX11() && hasPopupTag(target))
             setAppPopupTag(target, true);
     });
-    trackedWindows.push_back({weakWindow, std::move(stateRequest), std::move(popupTraits), std::move(popupMetadata), std::move(popupCommit), std::nullopt});
+    auto& tracked = trackedWindows.emplace_back(weakWindow, std::move(stateRequest), std::move(popupTraits),
+        std::move(popupMetadata), std::move(popupCommit), std::nullopt);
+    if (window->backend().isX11() && !window->backend().traits().overrideRedirect) {
+        tracked.x11Window = window->backend().clientID().id;
+        tracked.frameExtents = readFrameExtents(tracked.x11Window);
+    }
     setAppPopupTag(window, isAppPopup(window));
     syncWaylandWindowState(window);
 }
@@ -628,11 +750,16 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
     floatingBoundsHook = installHook(handle,
         "_ZN6Layout8Floating25CDefaultFloatingAlgorithm16fitBoxInWorkAreaERKN9Hyprutils4Math4CBoxENS2_6Memory14CSharedPointerINS_7ITargetEEEb",
         reinterpret_cast<const void*>(fitFloatingBox));
+    fullscreenModeHook = installHook(handle,
+        "_ZN10Fullscreen21CFullscreenController17setFullscreenModeEN9Hyprutils6Memory14CSharedPointerIN7Desktop4View7CWindowEEESt8optionalINS_15eFullscreenModeEESA_S8_IbENS_26eFullscreenMutationContextE",
+        reinterpret_cast<const void*>(keepFloatingMaximized));
     surfaceBoxHook = installHook(handle,
         "_ZN19CSurfacePassElement9getTexBoxEv", reinterpret_cast<const void*>(surfaceBox));
-    wpsBorderHook = installHook(handle,
+    borderHook = installHook(handle,
         "_ZN6Render2GL18CGLElementRenderer4drawERNS_14CRenderContextEN9Hyprutils6Memory12CWeakPointerI18CBorderPassElementEERKNS4_4Math7CRegionE",
-        reinterpret_cast<const void*>(drawWpsBorder));
+        reinterpret_cast<const void*>(drawWindowBorder));
+    x11PropertyHook = installHook(handle,
+        "_ZN4CXWM20handlePropertyNotifyEP27xcb_property_notify_event_t", reinterpret_cast<const void*>(handleX11Property));
     x11ClientMessageHook = installHook(handle,
         "_ZN4CXWM19handleClientMessageEP26xcb_client_message_event_t", reinterpret_cast<const void*>(handleX11ClientMessage));
     wpsMouseButton = Event::bus()->m_events.input.mouse.button.listen(trackWpsTitlebarButton);
@@ -653,7 +780,7 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
     for (const auto& window : Desktop::windowState()->windows())
         trackWindow(window);
 
-    return {"native-window-controls", "Native window controls and geometry.", "Local configuration", "1.14"};
+    return {"native-window-controls", "Native window controls and geometry.", "Local configuration", "1.16"};
 }
 
 APICALL EXPORT void PLUGIN_EXIT() {
@@ -666,8 +793,10 @@ APICALL EXPORT void PLUGIN_EXIT() {
     wpsTitlebarPress.reset();
     wpsDragWindow.reset();
     x11ClientMessageHook->unhook();
-    wpsBorderHook->unhook();
+    x11PropertyHook->unhook();
+    borderHook->unhook();
     surfaceBoxHook->unhook();
+    fullscreenModeHook->unhook();
     floatingBoundsHook->unhook();
     geometryHitHook->unhook();
     geometryUVHook->unhook();
@@ -681,4 +810,6 @@ APICALL EXPORT void PLUGIN_EXIT() {
         }
     }
     trackedWindows.clear();
+    frameConnection.reset();
+    gtkFrameExtentsAtom = XCB_ATOM_NONE;
 }

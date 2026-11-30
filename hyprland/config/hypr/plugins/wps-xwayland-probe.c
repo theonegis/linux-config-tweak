@@ -90,22 +90,29 @@ static int pointer_input(unsigned int width, unsigned int height)
 }
 
 static void paint(xcb_connection_t *connection, xcb_window_t window, xcb_gcontext_t gc,
-                  uint16_t width, uint16_t height)
+                  uint16_t width, uint16_t height, const uint32_t inset[4])
 {
     const uint32_t frame_color = 0xff00ff, body_color = 0x40c8f0;
     const xcb_rectangle_t frame = {0, 0, width, height};
     xcb_change_gc(connection, gc, XCB_GC_FOREGROUND, &frame_color);
     xcb_poly_fill_rectangle(connection, window, gc, 1, &frame);
-    if (width > 20 && height > 20) {
-        const xcb_rectangle_t body = {10, 10, width - 20, height - 20};
+    if (width > inset[0] + inset[1] && height > inset[2] + inset[3]) {
+        const xcb_rectangle_t body = {
+            inset[0], inset[2], width - inset[0] - inset[1], height - inset[2] - inset[3],
+        };
         xcb_change_gc(connection, gc, XCB_GC_FOREGROUND, &body_color);
         xcb_poly_fill_rectangle(connection, window, gc, 1, &body);
     }
     xcb_flush(connection);
 }
 
-static int x11_window(int request_on_press)
+static int x11_window(const char *mode)
 {
+    const int request_on_press = strcmp(mode, "request") == 0;
+    const int declared_frame = strcmp(mode, "declared-frame") == 0;
+    const int frame_probe = declared_frame || strcmp(mode, "undeclared-frame") == 0;
+    const uint32_t declared_inset[] = {13, 17, 21, 25};
+    const uint32_t wps_inset[] = {10, 10, 10, 10};
     int screen_number;
     xcb_connection_t *connection = xcb_connect(NULL, &screen_number);
     if (xcb_connection_has_error(connection)) {
@@ -125,12 +132,25 @@ static int x11_window(int request_on_press)
     xcb_create_window(connection, XCB_COPY_FROM_PARENT, window, screen->root, 0, 0, width, height,
                       0, XCB_WINDOW_CLASS_INPUT_OUTPUT, screen->root_visual,
                       XCB_CW_BACK_PIXEL | XCB_CW_EVENT_MASK, attrs);
-    const char class_name[] = "wpsoffice\0wpsoffice";
-    const char title[] = "nwc-wps-probe";
+    static const char wps_class[] = "wpsoffice\0wpsoffice";
+    static const char frame_class[] = "nwc-frame-probe\0nwc-frame-probe";
+    const char *title = frame_probe ? "nwc-frame-probe" : "nwc-wps-probe";
     xcb_change_property(connection, XCB_PROP_MODE_REPLACE, window, XCB_ATOM_WM_CLASS, XCB_ATOM_STRING,
-                        8, sizeof(class_name), class_name);
+                        8, frame_probe ? sizeof(frame_class) : sizeof(wps_class), frame_probe ? frame_class : wps_class);
     xcb_change_property(connection, XCB_PROP_MODE_REPLACE, window, XCB_ATOM_WM_NAME, XCB_ATOM_STRING,
                         8, strlen(title), title);
+    if (declared_frame) {
+        const char name[] = "_GTK_FRAME_EXTENTS";
+        xcb_intern_atom_reply_t *extents = xcb_intern_atom_reply(connection,
+            xcb_intern_atom(connection, 0, strlen(name), name), NULL);
+        if (!extents) {
+            xcb_disconnect(connection);
+            return 1;
+        }
+        xcb_change_property(connection, XCB_PROP_MODE_REPLACE, window, extents->atom,
+                            XCB_ATOM_CARDINAL, 32, 4, declared_inset);
+        free(extents);
+    }
     xcb_create_gc(connection, gc, window, 0, NULL);
     const char move_name[] = "_NET_WM_MOVERESIZE";
     xcb_intern_atom_reply_t *reply = xcb_intern_atom_reply(connection,
@@ -153,7 +173,7 @@ static int x11_window(int request_on_press)
             height = size->height;
         }
         if (type == XCB_EXPOSE || type == XCB_CONFIGURE_NOTIFY)
-            paint(connection, window, gc, width, height);
+            paint(connection, window, gc, width, height, frame_probe ? declared_inset : wps_inset);
         if (type == XCB_BUTTON_PRESS && request_on_press) {
             const xcb_button_press_event_t *button = (const void *)event;
             const xcb_client_message_event_t move = {
@@ -176,7 +196,7 @@ static int x11_window(int request_on_press)
 int main(int argc, char **argv)
 {
     if (argc == 3 && strcmp(argv[1], "window") == 0)
-        return x11_window(strcmp(argv[2], "request") == 0);
+        return x11_window(argv[2]);
     if (argc == 4 && strcmp(argv[1], "pointer") == 0)
         return pointer_input((unsigned int)strtoul(argv[2], NULL, 10),
                              (unsigned int)strtoul(argv[3], NULL, 10));

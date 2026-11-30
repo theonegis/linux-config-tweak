@@ -31,8 +31,8 @@ ShellRoot {
     }
 
     function hidePicker(): void {
-        cycling = false;
         overlay.visible = false;
+        cycling = false;
         pickerIntro.stop();
     }
 
@@ -54,6 +54,8 @@ ShellRoot {
     }
 
     function step(direction: int): void {
+        if (!windows.length)
+            return;
         if (!cycling) {
             startingAddress = Hyprland.activeToplevel?.address ?? "";
             steps = 0;
@@ -99,7 +101,12 @@ ShellRoot {
     })
     readonly property list<HyprlandToplevel> windows: mappedWindows.filter(window => !root.isMinimized(window))
     readonly property list<HyprlandToplevel> pickerWindows: cycling ? windows : mappedWindows
-    onWindowsChanged: Qt.callLater(root.updateSelection)
+    onWindowsChanged: {
+        if (cycling && !windows.length)
+            hidePicker();
+        else
+            Qt.callLater(root.updateSelection);
+    }
     onMappedWindowsChanged: {
         if (!cycling && overlay?.visible && !mappedWindows.length)
             hidePicker();
@@ -165,12 +172,16 @@ ShellRoot {
 
             Rectangle {
                 id: panel
-                readonly property int columns: Math.max(1, Math.min(4, Math.floor((canvas.width - 76) / 258), grid.count))
+                readonly property int contentMargin: root.cycling ? 8 : 20
+                readonly property int columns: Math.max(1, Math.min(
+                    root.cycling ? 12 : 4,
+                    Math.floor((canvas.width - 76) / (root.cycling ? 94 : 258)),
+                    grid.count))
                 readonly property int rows: Math.ceil(grid.count / columns)
 
                 anchors.centerIn: parent
-                width: Math.max(1, Math.min(canvas.width - 56, 40 + columns * 306))
-                height: Math.max(1, Math.min(canvas.height - 56, 40 + Math.max(1, rows) * grid.cellHeight))
+                width: Math.max(1, Math.min(canvas.width - 56, 2 * contentMargin + columns * (root.cycling ? 94 : 306)))
+                height: Math.max(1, Math.min(canvas.height - 56, 2 * contentMargin + Math.max(1, rows) * grid.cellHeight))
                 radius: 22
                 border.color: "#d9ffffff"
                 transform: Translate { id: panelLift }
@@ -229,20 +240,12 @@ ShellRoot {
                     }
                 }
 
-                Text {
-                    anchors.centerIn: parent
-                    visible: root.cycling && grid.count === 0
-                    text: "没有未最小化的窗口"
-                    color: "#526058"
-                    font.pixelSize: 16
-                }
-
                 GridView {
                     id: grid
                     anchors.fill: parent
-                    anchors.margins: 20
+                    anchors.margins: panel.contentMargin
                     cellWidth: Math.floor(width / panel.columns)
-                    cellHeight: Math.max(124, Math.min(220, Math.round(cellWidth * 0.69)))
+                    cellHeight: root.cycling ? 90 : Math.max(124, Math.min(220, Math.round(cellWidth * 0.69)))
                     model: root.pickerWindows
                     clip: true
                     cacheBuffer: 0
@@ -258,6 +261,10 @@ ShellRoot {
                         readonly property string appId: modelData.wayland?.appId || modelData.lastIpcObject.class || ""
                         readonly property DesktopEntry desktop: appId ? DesktopEntries.heuristicLookup(appId) : null
                         readonly property string appName: desktop?.name || appId || "应用窗口"
+                        readonly property string iconSource: Quickshell.iconPath(
+                            desktop?.icon || appId, true)
+                            || Quickshell.iconPath("application-x-executable", true)
+                            || "file:///usr/share/icons/Adwaita/scalable/mimetypes/application-x-executable.svg"
                         readonly property bool current: GridView.isCurrentItem
 
                         width: grid.cellWidth
@@ -287,25 +294,29 @@ ShellRoot {
                             Item {
                                 anchors.fill: parent
                                 anchors.margins: 8
-                                anchors.bottomMargin: 34
+                                anchors.bottomMargin: root.cycling ? 8 : 34
                                 clip: true
 
-                                ScreencopyView {
+                                Loader {
                                     id: preview
                                     anchors.fill: parent
-                                    captureSource: overlay.visible ? tile.modelData.wayland : null
-                                    live: true
+                                    active: overlay.visible && !root.cycling
+                                    sourceComponent: ScreencopyView {
+                                        captureSource: tile.modelData?.wayland ?? null
+                                        live: true
+                                    }
                                 }
 
                                 IconImage {
                                     anchors.centerIn: parent
-                                    implicitSize: 42
-                                    visible: !preview.hasContent
-                                    source: Quickshell.iconPath(tile.desktop?.icon || "application-x-executable", "application-x-executable")
+                                    implicitSize: root.cycling ? 62 : 42
+                                    visible: !preview.item?.hasContent
+                                    source: tile.iconSource
                                 }
                             }
 
                             Text {
+                                visible: !root.cycling
                                 anchors.left: parent.left
                                 anchors.right: parent.right
                                 anchors.bottom: parent.bottom

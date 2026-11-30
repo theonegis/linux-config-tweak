@@ -9,9 +9,9 @@
       "name": "Dock",
       "enabled": true,
       "screenPreferences": [
-        "all"
+        "eDP-1"
       ],
-      "showOnLastDisplay": true,
+      "showOnLastDisplay": false,
       "position": 1,
       "mode": "taskbar",
       "middleClickAction": "close",

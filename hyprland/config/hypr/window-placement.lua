@@ -131,24 +131,29 @@ for _, direction in ipairs({
 	{ "Left", -1, 0 }, { "Right", 1, 0 }, { "Up", 0, -1 }, { "Down", 0, 1 },
 }) do
 	local key, dx, dy = table.unpack(direction)
-	hl.bind("SUPER + ALT + " .. key, function()
+	local nudge_shortcut = "CTRL + ALT + " .. key:lower()
+	hl.unbind(nudge_shortcut)
+	hl.bind(nudge_shortcut, function()
 		move_floating_window(dx * move_step, dy * move_step)
 	end, { repeating = true, description = "Move floating window " .. key:lower() })
 
-	local window_shortcut = "SUPER + CTRL + " .. key:lower()
+	local window_shortcut = "SUPER + ALT + " .. key:lower()
 	hl.unbind(window_shortcut)
 	hl.bind(window_shortcut, function()
 		move_window_and_cursor(dx, dy)
 	end, { description = "Move window and pointer to the monitor " .. key:lower() })
 
-	local cursor_shortcut = "SUPER + SHIFT + " .. key:lower()
-	hl.unbind(cursor_shortcut)
-	hl.bind(cursor_shortcut, function()
+	local function move_cursor()
 		local target = adjacent_monitor(hl.get_monitor_at_cursor(), dx, dy)
 		if target then
 			move_cursor_to_monitor(target)
 		end
-	end, { description = "Move pointer to the monitor " .. key:lower() })
+	end
+	for _, modifiers in ipairs({ "SUPER + CTRL + ", "SUPER + SHIFT + " }) do
+		local cursor_shortcut = modifiers .. key:lower()
+		hl.unbind(cursor_shortcut)
+		hl.bind(cursor_shortcut, move_cursor, { description = "Move pointer to the monitor " .. key:lower() })
+	end
 end
 
 local function is_auxiliary_window(window)

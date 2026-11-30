@@ -87,46 +87,28 @@ hl.on("hyprland.start", function()
 end)
 
 bind("A", hl.dsp.exec_cmd(open_apps_command), "Open apps")
-local thumbnail_switch_pending = false
-local function select_thumbnail(argument)
+local window_switch_pending = false
+local function select_window_icon(argument)
 	return function()
-		thumbnail_switch_pending = true
+		window_switch_pending = true
 		hl.exec_cmd(open_apps_command .. argument)
 	end
 end
 
-local function confirm_thumbnail()
-	if not thumbnail_switch_pending then
-		return
-	end
-	thumbnail_switch_pending = false
-	hl.exec_cmd(open_apps_command .. " --confirm")
-end
-
 hl.unbind("ALT + TAB")
 hl.unbind("ALT + SHIFT + TAB")
-hl.bind("ALT + TAB", select_thumbnail(" --next"), { description = "Next window thumbnail" })
-hl.bind("ALT + SHIFT + TAB", select_thumbnail(" --previous"), { description = "Previous window thumbnail" })
--- Match the modifiers at Tab press and keep this release bind eligible if Alt goes up first.
-for _, shortcut in ipairs({ "ALT + TAB", "ALT + SHIFT + TAB" }) do
-	hl.bind(shortcut, function()
-		if not hl.is_key_down("Alt_L") and not hl.is_key_down("Alt_R") then
-			confirm_thumbnail()
-		end
-	end, {
-		release = true,
-		transparent = true,
-		description = "Confirm window thumbnail",
-	})
-end
-for _, key in ipairs({ "Alt_L", "Alt_R" }) do
-	local other_alt = key == "Alt_L" and "Alt_R" or "Alt_L"
-	hl.bind(key, function()
-		if not hl.is_key_down("Tab") and not hl.is_key_down(other_alt) then
-			confirm_thumbnail()
-		end
-	end, { release = true, transparent = true, ignore_mods = true, non_consuming = true })
-end
+hl.bind("ALT + TAB", select_window_icon(" --next"), { description = "Next window icon" })
+hl.bind("ALT + SHIFT + TAB", select_window_icon(" --previous"), { description = "Previous window icon" })
+
+-- XKB keycodes for the two Alt keys on the evdev keyboard map.
+local other_alt_by_keycode = { [64] = "Alt_R", [108] = "Alt_L" }
+hl.on("input.keyboard.key", function(keycode, _, state)
+	local other_alt = other_alt_by_keycode[keycode]
+	if state == 0 and window_switch_pending and other_alt and not hl.is_key_down(other_alt) then
+		window_switch_pending = false
+		hl.exec_cmd(open_apps_command .. " --confirm")
+	end
+end)
 bind("O", hl.dsp.exec_cmd("dms ipc call hypr toggleOverview"), "Workspace overview")
 bind("space", hl.dsp.exec_cmd("dms ipc call spotlight toggle"), "Spotlight search")
 bind("Q", quit_focused_app, "Quit focused app")
