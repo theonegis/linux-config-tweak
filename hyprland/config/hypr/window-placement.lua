@@ -2,19 +2,33 @@ local config_home = os.getenv("XDG_CONFIG_HOME") or (os.getenv("HOME") .. "/.con
 local state_path = config_home .. "/hypr/window-geometry.tsv"
 local saved = {}
 local last_floating = {}
-local wechat_login_windows = {}
+local login_windows = {}
 local monitor_areas = {}
 
 hl.config({ misc = { float_force_onscreen = 2, new_float_force_onscreen = 2 } })
+
+-- These clients use the same app ID for their main window and their fixed-size
+-- sign-in or startup windows. Include legacy sizes saved with XWayland scaling.
+local auxiliary_sizes = {
+	wechat = { ["280x380"] = true, ["300x106"] = true },
+	QQ = { ["320x460"] = true, ["160x230"] = true },
+	wemeetapp = { ["322x322"] = true, ["377x542"] = true, ["377x669"] = true, ["188x334"] = true },
+}
+
+local function is_auxiliary_size(app, width, height)
+	local sizes = auxiliary_sizes[app]
+	return sizes and sizes[string.format("%dx%d", math.floor(width + 0.5), math.floor(height + 0.5))]
+end
 
 local file = io.open(state_path, "r")
 if file then
 	for line in file:lines() do
 		local values, monitor_relative = line:gsub("\tmonitor$", "")
 		local app, x, y, width, height = values:match("^([^\t]+)\t(-?%d+)\t(-?%d+)\t(%d+)\t(%d+)$")
-		if app and tonumber(width) > 0 and tonumber(height) > 0 then
+		width, height = tonumber(width), tonumber(height)
+		if app and width > 0 and height > 0 and not is_auxiliary_size(app, width, height) then
 			saved[app] = {
-				x = tonumber(x), y = tonumber(y), width = tonumber(width), height = tonumber(height),
+				x = tonumber(x), y = tonumber(y), width = width, height = height,
 				legacy = monitor_relative == 0,
 			}
 		end
@@ -162,14 +176,7 @@ local function is_auxiliary_window(window)
 			return true
 		end
 	end
-	if window.initial_class == "wechat" then
-		-- WeChat opens a fixed 280×380 login window with the same app ID as its main window.
-		if window.size.x == 280 and window.size.y == 380 then
-			wechat_login_windows[window.address] = window.stable_id
-		end
-		return wechat_login_windows[window.address] == window.stable_id
-	end
-	return false
+	return is_auxiliary_size(window.initial_class, window.size.x, window.size.y)
 end
 
 local function app_key(window)
@@ -225,6 +232,21 @@ local function place_window(window, restore)
 	end
 end
 
+local function restore_when_main(window, opened)
+	local address = window.address
+	if is_auxiliary_size(window.initial_class, window.size.x, window.size.y) then
+		login_windows[address] = window.stable_id
+	elseif login_windows[address] and login_windows[address] == window.stable_id then
+		-- Some clients replace the login UI without opening a new window.
+		if floating_box(window) then
+			login_windows[address] = nil
+			place_window(window, true)
+		end
+	elseif opened then
+		place_window(window, true)
+	end
+end
+
 hl.on("window.open", function(window)
 	local address = window.address
 	local stable_id = window.stable_id
@@ -233,8 +255,9 @@ hl.on("window.open", function(window)
 		if not target or target.stable_id ~= stable_id then
 			return
 		end
-		place_window(target, restore)
+		restore_when_main(target, restore)
 		if not restore then
+			place_window(target, false)
 			last_floating[address] = floating_box(target)
 		end
 	end
@@ -252,7 +275,7 @@ hl.on("window.close", function(window)
 	local address, app = window.address, app_key(window)
 	local box = floating_box(window) or last_floating[address]
 	last_floating[address] = nil
-	wechat_login_windows[address] = nil
+	login_windows[address] = nil
 	if app and box then
 		saved[app] = box
 		write_state()
@@ -261,6 +284,7 @@ end)
 
 local function remember_open_windows()
 	for _, window in ipairs(hl.get_windows()) do
+		restore_when_main(window, false)
 		if is_auxiliary_window(window) then
 			last_floating[window.address] = nil
 		else

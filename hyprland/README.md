@@ -168,7 +168,7 @@ CachyOS 上的 `wemeet-bin` 3.26.10.401-5 自带 Qt Wayland 插件，但包里�
 ### 微信中文输入、主窗口尺寸和 QQ 原生 Wayland
 
 - [微信启动器](data/wechat-wayland/run) 为微信设定 `QT_QPA_PLATFORM=wayland` 和 `QT_IM_MODULE=text-input-unstable-v3`。微信通过 Hyprland 提供的 Wayland 输入协议连接当前 Fcitx5 会话。[桌面入口](data/applications/wechat.desktop) 启动微信时会在 Hyprland 上检查是否已有窗口。微信缩到托盘时，无参数的菜单启动通过 Dux 唤醒已有主窗。带参数的调用继续交给微信。
-- 微信的扫码窗与登录后的主窗都使用 `wechat` 这个应用 ID。[`window-placement.lua`](config/hypr/window-placement.lua) 将原机客户端中尺寸为 280 × 380 逻辑像素的扫码窗记为辅助窗口，按窗口地址和稳定 ID 跟踪到关闭。扫码窗跳过位置与尺寸保存和恢复，登录后的主窗继续保存到本机的 `window-geometry.tsv`。
+- 微信、QQ 和腾讯会议的登录窗与主窗共用应用 ID。[`window-placement.lua`](config/hypr/window-placement.lua) 用应用 ID 和已知逻辑尺寸识别登录窗及启动小窗，跳过这些窗口的位置与尺寸保存和恢复，并忽略旧记录中已知的小窗尺寸。应用登录后即使复用原窗口，也会在显示主窗时恢复已有的主窗记录。
 - [QQ 启动参数](config/qq-flags.conf) 由 `linuxqq` 脚本读取。`--ozone-platform=wayland` 选择原生 Wayland，`--disable-features=Vulkan` 解决当前 QQ 的 Electron Wayland 后端与 Vulkan 的启动冲突。
 
 ### WPS 中文输入和候选框缩放
@@ -287,7 +287,7 @@ install -Dm644 data/applications/wemeetapp.desktop "$data_home/applications/weme
 xdg-mime default wemeetapp.desktop x-scheme-handler/wemeet
 ```
 
-关闭腾讯会议后，从菜单重开。若旧的 `window-geometry.tsv` 已记住偏小的腾讯会议窗口，可先备份该文件，再删除 `wemeetapp` 对应的这一行并重新加载 Hyprland 配置，让应用重新报告正常尺寸。
+关闭腾讯会议后，从菜单重开。合入 [窗口记忆配置](config/hypr/window-placement.lua) 后，旧记录中的已知登录窗尺寸会被自动忽略。
 
 ### 恢复微信与 QQ 启动配置
 
