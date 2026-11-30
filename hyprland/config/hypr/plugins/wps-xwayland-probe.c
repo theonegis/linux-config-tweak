@@ -109,7 +109,8 @@ static void paint(xcb_connection_t *connection, xcb_window_t window, xcb_gcontex
 static int x11_window(const char *mode)
 {
     const int request_on_press = strcmp(mode, "request") == 0;
-    const int declared_frame = strcmp(mode, "declared-frame") == 0;
+    const int office_frame = strcmp(mode, "office-frame") == 0;
+    const int declared_frame = office_frame || strcmp(mode, "declared-frame") == 0;
     const int frame_probe = declared_frame || strcmp(mode, "undeclared-frame") == 0;
     const uint32_t declared_inset[] = {13, 17, 21, 25};
     const uint32_t wps_inset[] = {10, 10, 10, 10};
@@ -134,9 +135,12 @@ static int x11_window(const char *mode)
                       XCB_CW_BACK_PIXEL | XCB_CW_EVENT_MASK, attrs);
     static const char wps_class[] = "wpsoffice\0wpsoffice";
     static const char frame_class[] = "nwc-frame-probe\0nwc-frame-probe";
+    static const char office_class[] = "DesktopEditors\0ONLYOFFICE";
     const char *title = frame_probe ? "nwc-frame-probe" : "nwc-wps-probe";
+    const char *wm_class = office_frame ? office_class : frame_probe ? frame_class : wps_class;
+    const size_t wm_class_size = office_frame ? sizeof(office_class) : frame_probe ? sizeof(frame_class) : sizeof(wps_class);
     xcb_change_property(connection, XCB_PROP_MODE_REPLACE, window, XCB_ATOM_WM_CLASS, XCB_ATOM_STRING,
-                        8, frame_probe ? sizeof(frame_class) : sizeof(wps_class), frame_probe ? frame_class : wps_class);
+                        8, wm_class_size, wm_class);
     xcb_change_property(connection, XCB_PROP_MODE_REPLACE, window, XCB_ATOM_WM_NAME, XCB_ATOM_STRING,
                         8, strlen(title), title);
     if (declared_frame) {

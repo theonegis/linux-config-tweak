@@ -154,10 +154,11 @@ require("window-controls")
 
 require("window-placement")
 
--- Use square corners for maximized windows.
+-- Use square corners and no compositor border when maximized.
 hl.window_rule({
     match = { fullscreen_state_internal = 1 },
     rounding = 0,
+	border_size = 0,
 })
 
 hl.window_rule({

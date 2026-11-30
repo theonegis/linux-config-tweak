@@ -21,7 +21,7 @@
 | `Mod+Ctrl+方向键` 或 `Mod+Shift+方向键` | 将鼠标单独移到相邻屏幕中央 |
 | `Mod+W`、`Mod+Q` | 分别关闭当前窗口、关闭同一应用类的窗口 |
 | `Mod+Shift+T` | 切换当前窗口的浮动状态 |
-| `Mod+E`、`Mod+Enter`、`Mod+K` | 分别打开 Dux Files、Warp、Kitty |
+| `Mod+E`、`Mod+Enter`、`Mod+K` | 分别打开 Strata、Warp、Kitty |
 | `Mod+S` 或 `Print` | 交互式选择截图区域 |
 | `Mod+Alt+S` | 截取焦点窗口 |
 | `Mod+Ctrl+S` | 截取整屏 |
@@ -70,11 +70,11 @@
 
 此前 GenOffice 的保存确认框还有一处 GTK 3 样式调整。该调整针对空标题栏的上角和底色，由 GTK 3 主题模块加载。[`data/gtk-3.0/modules/desktop-theme.c`](data/gtk-3.0/modules/desktop-theme.c)
 
-**验证。** 用 `hyprctl plugin list` 确认加载了 `native-window-controls` 1.16。打开 GTK 3 消息框、带标题栏的对话框、GTK 4 文件选择器或 libadwaita 对话框，检查顶部及按钮是否完整。可用 `hyprctl -j clients` 查看标签，再以地址查询 `hyprctl getprop 'address:<窗口地址>' rounding`。`app-popup` 应为 `0`，`app-popup-framed` 应继承系统圆角。
+**验证。** 用 `hyprctl plugin list` 确认加载了 `native-window-controls` 1.17。打开 GTK 3 消息框、带标题栏的对话框、GTK 4 文件选择器或 libadwaita 对话框，检查顶部及按钮是否完整。可用 `hyprctl -j clients` 查看标签，再以地址查询 `hyprctl getprop 'address:<窗口地址>' rounding`。`app-popup` 应为 `0`，`app-popup-framed` 应继承系统圆角。
 
-XWayland 窗口提供有效的 `_GTK_FRAME_EXTENTS` 时，插件会按四边声明的边距，将系统描边画到内容边缘。ONLYOFFICE 使用这条规则。插件响应边距属性的更新，窗口大小、内容和输入区域仍由客户端管理。无边距声明的窗口沿用原样，WPS 继续使用已有的裁切。
+XWayland 窗口提供有效的 `_GTK_FRAME_EXTENTS` 时，插件会按四边声明的边距，将系统描边画到内容边缘。ONLYOFFICE 的浮动主窗口还会按同一边距裁去外圈，并让窗口内容与描边共用 Hyprland 的圆角。窗口规则关闭该浮窗外圈原有的阴影和模糊。插件响应边距属性的更新，窗口大小和输入区域仍由客户端管理。WPS 使用它自己的裁切规则。
 
-同一工作区的多个浮动窗口可以各自保持最大化，切换窗口时会显示当前聚焦的窗口。插件沿用现有浮动布局的最大化处理并保留先前窗口的状态。真正全屏仍由 Hyprland 按原有方式处理。
+同一工作区的多个浮动窗口可以各自保持最大化，切换窗口时会显示当前聚焦的窗口。最大化时去掉系统描边并使用直角，还原后按浮窗规则绘制。真正全屏仍由 Hyprland 按原有方式处理。
 
 ### Qt 5 与 Qt 6 原生 Wayland 对话框
 
@@ -124,8 +124,21 @@ sudo bootctl set-timeout 2
 ```
 
 在 `bootctl list` 中核对各内核启动项的 `options` 含有 `plymouth.enable=0`。最后一条命令将内核选择菜单的持久等待时间设为 2 秒。
-- Dux Files 同时接管 `Mod+E`、Dock 的固定入口和 `inode/directory` 默认关联。标准会话由 Hyprland 启动钩子同步 D-Bus 激活环境并启动 `hyprland-session.target`。使用 UWSM 会话时，[UWSM 环境](config/uwsm/env) 提供相应的 Qt、GTK、Electron 和光标配置。
+- 标准会话由 Hyprland 启动钩子同步 D-Bus 激活环境并启动 `hyprland-session.target`。使用 UWSM 会话时，[UWSM 环境](config/uwsm/env) 提供相应的 Qt、GTK、Electron 和光标配置。
 - Dux Files 的设备侧栏依赖 `udisks2`，网络位置依赖 `gvfs`。CachyOS 可用 `sudo pacman -S --needed udisks2 gvfs` 补齐。D-Bus 按需启动两项服务。可用 `dfiles ipc devices.list --json` 和 `dfiles ipc network.mounts --json` 确认两项都返回 `available: true`。
+
+### Strata 文件管理器与文件选择器
+
+安装 Strata 后，`Mod+E` 通过 `io.github.lgse.Strata.desktop` 启动它。在 Hyprland 会话中执行以下命令，设置目录默认关联、优先使用 Strata 处理打开文件所在位置，并注册 XDG FileChooser 后端。使用门户的应用随后会打开 Strata 的文件选择器。
+
+```bash
+xdg-mime default io.github.lgse.Strata.desktop inode/directory
+install -Dm644 /usr/share/dbus-1/services/io.github.lgse.Strata.FileManager1.service \
+  "${XDG_DATA_HOME:-$HOME/.local/share}/dbus-1/services/io.github.lgse.Strata.FileManager1.service"
+strata --install-portal
+```
+
+上面的服务文件路径适用于 CachyOS 的 `strata-bin` 软件包。`strata --install-portal` 会为当前桌面写入文件选择器优先级并重启门户前端。使用应用内置对话框的软件由应用自身决定如何选择文件。[Strata FileChooser 文档](https://github.com/lgse/strata/blob/v1.2.2/docs/portal-file-chooser.md)
 - GTK 的窗口控件顺序可用 `gsettings set org.gnome.desktop.wm.preferences button-layout ':minimize,maximize,close'` 恢复。GTK 2 保留 ZorinGreen-Light，GTK 3 的 `settings.ini` 按本机会话使用 ZorinBlue-Light。UWSM 下加载 [GTK 3 主题模块](data/gtk-3.0/modules/desktop-theme.c) 时，沿用模块的 ZorinGreen-Light 默认样式及 Firefox、LibreOffice 等应用的例外。图标主题依赖 Colloid-Catppuccin 和派生主题 Colloid-Catppuccin-Uniform。
 - Firefox 的 Hyprland 规则去掉合成器外框。启用 GTK 3 主题模块时，Firefox 进程使用 Adwaita 并清除 GTK 装饰边距和阴影。浏览器界面使用 Firefox 自带的浅色主题。
 - GenOffice 的 Electron 保存确认框使用 GTK 3 绘制。对话框下缘有圆角，顶部空标题栏仍用不同的底色和直角样式。[主题模块](data/gtk-3.0/modules/desktop-theme.c) 只在 GenOffice 进程中将空标题栏的上角和底色对齐到 ZorinGreen-Light 的对话框正文。更新模块后完全退出并重开 GenOffice。
@@ -196,10 +209,10 @@ WPS Office、Writer、Spreadsheets、Presentation 和 PDF 的[桌面入口](data
 ### 手动恢复
 
 1. 先对照文件版本和本机现有配置。按需将 `config/`、`data/`、`state/` 里的选定文件放到 `${XDG_CONFIG_HOME:-$HOME/.config}`、`${XDG_DATA_HOME:-$HOME/.local/share}`、`${XDG_STATE_HOME:-$HOME/.local/state}` 的同名路径。已有 Dux 设置和固定项目时，可分别合并 `settings.json` 和 `session.json` 的键。Dux 可在修改主题和显示设置时重新生成部分 `hypr/dms/` 模块。
-2. 安装 Hyprland、Dux Shell、Dux Files、Quickshell、XDG Desktop Portal Hyprland、Fontconfig、Inter 和 Sarasa UI SC。托盘扩展还需要 Git 和 Python 的 `dbus` 模块。保留字标和面板样式时，另外安装对应的桌面字体、Colloid 图标和 Bibata 光标。缺少派生图标主题时，可在 Dux 与 GTK/Qt 设置里选择已安装的 Colloid-Catppuccin。
+2. 安装 Hyprland、Dux Shell、Strata、Quickshell、XDG Desktop Portal Hyprland、Fontconfig、Inter 和 Sarasa UI SC。要使用 Dux Files 的固定 Dock 入口，可额外安装 Dux Files。托盘扩展还需要 Git 和 Python 的 `dbus` 模块。保留字标和面板样式时，另外安装对应的桌面字体、Colloid 图标和 Bibata 光标。缺少派生图标主题时，可在 Dux 与 GTK/Qt 设置里选择已安装的 Colloid-Catppuccin。
 3. 使用下面的命令构建需要的插件。确认 Hyprland 插件的头文件和运行中的版本、ABI 一致。Dux 托盘服务和 WowType 用户服务的启动命令使用默认的 `~/.local/share`。手动安装到自定义 `XDG_DATA_HOME` 时，同步调整服务和 QML 中的启动路径。
 4. 按照 [WowType 安装说明](https://github.com/Gloridust/WowType) 准备匹配的 Fcitx5 和 WowType。在原机布局里，完整用户运行时放在 `~/.local/share/wowtype-runtime/usr/`，包含 Fcitx5、WowType 插件和词库。照这个布局恢复时启用仓库里的用户服务。使用发行版打包的 WowType 时，按发行版方式启动 Fcitx5 并保留输入法 profile 和主题配置。同一会话只启动一套 Fcitx5。
-5. 将仓库的两个 `fcitx5-theme/wechat-*` 目录放到 `${XDG_DATA_HOME:-$HOME/.local/share}/fcitx5/themes/`。使用 `xdg-mime default dev.duxlabs.files.desktop inode/directory` 恢复文件管理器关联。
+5. 将仓库的两个 `fcitx5-theme/wechat-*` 目录放到 `${XDG_DATA_HOME:-$HOME/.local/share}/fcitx5/themes/`。按 [Strata 文件管理器与文件选择器](#strata-文件管理器与文件选择器) 恢复目录关联和打开、保存对话框。
 6. 登录配置是系统级别的。确认 `dms-greeter`、Hyprland、Quickshell 和 `greeter` 用户已存在。用软件包提供的 `sudo systemd-tmpfiles --create /usr/lib/tmpfiles.d/dms-greeter.conf` 创建缓存，确认 `/var/cache/dms-greeter` 归 `greeter` 所有且可写。将系统可读的 Bibata XCursor 主题安装到 `/usr/share/icons/Bibata-Modern-Ice`，将 [`dms-hypr.lua`](system/etc/greetd/dms-hypr.lua) 安装到 `/etc/greetd/dms-hypr.lua`。备份当前 `/etc/greetd/config.toml`，再将仓库中的 `[default_session]` 合入。启用 greetd 后，新设置在下次开机时生效。若还要移除 KDE 软件，先用 `pacman -R --print` 核对当前机器的依赖和删除清单，并备份当前 greetd 配置和会话文件。
 
 ### 恢复 Dock 图标和 Firefox 外观

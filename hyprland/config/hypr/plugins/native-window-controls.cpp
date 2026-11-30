@@ -201,30 +201,42 @@ FrameExtents readFrameExtents(xcb_window_t window) {
     return extents;
 }
 
-void insetDeclaredFrame(const PHLWINDOW& window, CBox& box) {
+std::optional<CBox> declaredFrameContents(const PHLWINDOW& window, const SP<CWLSurfaceResource>& surface) {
     if (!validMapped(window) || !window->backend().isX11() || hasPopupTag(window) ||
-        Fullscreen::controller()->getFullscreenModes(window).internal != Fullscreen::FSMODE_NONE)
-        return;
+        Fullscreen::controller()->getFullscreenModes(window).internal != Fullscreen::FSMODE_NONE ||
+        !surface || surface->m_current.transform != WL_OUTPUT_TRANSFORM_NORMAL)
+        return std::nullopt;
 
     const auto tracked = std::ranges::find_if(trackedWindows, [&window](const TrackedWindow& item) { return item.window == window; });
     if (tracked == trackedWindows.end() || tracked->frameExtents == FrameExtents{})
-        return;
-
-    const auto surface = window->backend().surface();
-    if (!surface || surface->m_current.transform != WL_OUTPUT_TRANSFORM_NORMAL)
-        return;
+        return std::nullopt;
 
     const auto& [left, right, top, bottom] = tracked->frameExtents;
     const auto buffer = surface->m_current.bufferSize;
     const Vector2D total{static_cast<double>(left) + right, static_cast<double>(top) + bottom};
-    if (total.x >= buffer.x || total.y >= buffer.y || box.w <= 0 || box.h <= 0)
-        return;
+    if (total.x >= buffer.x || total.y >= buffer.y)
+        return std::nullopt;
 
-    // The client reports X11 pixels. The border pass uses the output's coordinates.
-    const auto scale = box.size() / buffer;
-    box.translate(Vector2D{static_cast<double>(left), static_cast<double>(top)} * scale);
-    box.w -= total.x * scale.x;
-    box.h -= total.y * scale.y;
+    // Normalize the X11 pixels once for both the texture and output geometry.
+    const Vector2D offset{static_cast<double>(left), static_cast<double>(top)};
+    return CBox{offset / buffer, (buffer - total) / buffer};
+}
+
+void applyFrameContents(CBox& box, const CBox& contents) {
+    box.translate(contents.pos() * box.size());
+    box.w *= contents.w;
+    box.h *= contents.h;
+}
+
+std::optional<CBox> x11SurfaceCrop(const PHLWINDOW& window, const SP<CWLSurfaceResource>& surface) {
+    if (cropWpsFrame(window)) {
+        const auto inset = wpsFrameInset(surface, {1, 1});
+        if (inset != Vector2D{})
+            return CBox{inset, Vector2D{1, 1} - inset * 2};
+    } else if (window && window->isFloating() && window->metadata().initialAppID() == "ONLYOFFICE") {
+        return declaredFrameContents(window, surface);
+    }
+    return std::nullopt;
 }
 
 using DrawBorder = void (*)(void*, Render::CRenderContext&, WP<CBorderPassElement>, const CRegion&);
@@ -240,8 +252,10 @@ void drawWindowBorder(void* renderer, Render::CRenderContext& ctx, WP<CBorderPas
     const auto previous = box;
     if (cropWpsFrame(window))
         insetWpsFrame(box, wpsFrameInset(window->backend().surface(), box.size()));
-    else
-        insetDeclaredFrame(window, box);
+    else if (window) {
+        if (const auto contents = declaredFrameContents(window, window->backend().surface()))
+            applyFrameContents(box, *contents);
+    }
     original(renderer, ctx, element, damage);
     box = previous;
 }
@@ -255,14 +269,16 @@ CBox surfaceBox(CSurfacePassElement* element) {
     if (!window || data.popup)
         return original(element);
 
-    if (data.mainSurface && data.squishOversized && cropWpsFrame(window)) {
-        CBox box{data.localPos, {data.w, data.h}};
-        insetWpsFrame(box, wpsFrameInset(data.surface, box.size()));
-        data.localPos = box.pos();
-        data.w = box.w;
-        data.h = box.h;
-        data.squishOversized = false;
-        return original(element);
+    if (data.mainSurface && data.squishOversized) {
+        if (const auto contents = x11SurfaceCrop(window, data.surface)) {
+            CBox box{data.localPos, {data.w, data.h}};
+            applyFrameContents(box, *contents);
+            data.localPos = box.pos();
+            data.w = box.w;
+            data.h = box.h;
+            data.squishOversized = false;
+            return original(element);
+        }
     }
 
     const auto geometry = window->backend().geometry().box;
@@ -296,14 +312,13 @@ void croppedWindowUV(Render::IElementRenderer* renderer, Render::CRenderContext&
     PHLWINDOW window, SP<CWLSurfaceResource> surface, PHLMONITOR monitor, bool main,
     const Vector2D& projected, const Vector2D& unscaled, bool fractionalFix) {
     const auto original = reinterpret_cast<CalculateUV>(geometryUVHook->m_original);
-    if (main && cropWpsFrame(window)) {
-        original(renderer, ctx, window, surface, monitor, main, projected, unscaled, fractionalFix);
-        const auto inset = wpsFrameInset(surface, {1, 1});
-        if (inset != Vector2D{}) {
-            ctx.m_data.primarySurfaceUVTopLeft = inset;
-            ctx.m_data.primarySurfaceUVBottomRight = Vector2D{1, 1} - inset;
+    if (main) {
+        if (const auto contents = x11SurfaceCrop(window, surface)) {
+            original(renderer, ctx, window, surface, monitor, main, projected, unscaled, fractionalFix);
+            ctx.m_data.primarySurfaceUVTopLeft = contents->pos();
+            ctx.m_data.primarySurfaceUVBottomRight = contents->pos() + contents->size();
+            return;
         }
-        return;
     }
     const auto box = window ? window->backend().geometry().box : CBox{};
     if (!main || !hasInsetGeometry(window, surface, box)) {
@@ -780,7 +795,7 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
     for (const auto& window : Desktop::windowState()->windows())
         trackWindow(window);
 
-    return {"native-window-controls", "Native window controls and geometry.", "Local configuration", "1.16"};
+    return {"native-window-controls", "Native window controls and geometry.", "Local configuration", "1.17"};
 }
 
 APICALL EXPORT void PLUGIN_EXIT() {

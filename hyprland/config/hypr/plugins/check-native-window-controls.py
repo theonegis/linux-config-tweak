@@ -220,7 +220,7 @@ def wps_frame_pixels(env, window):
     return True
 
 
-def declared_frame_pixels(env, window, declared):
+def declared_frame_pixels(env, window, declared, cropped=False):
     x, y = window["at"]
     width, height = window["size"]
     strips = (
@@ -243,7 +243,35 @@ def declared_frame_pixels(env, window, declared):
         edge = 4 + (inset if declared else 0)
         if not ring or abs(ring[-1] - (edge - 1)) > 1:
             return False
-        if pixels[7] != bytes((255, 0, 255)) or pixels[-1] != bytes((64, 200, 240)):
+        if (pixels[7] == bytes((255, 0, 255))) == cropped or pixels[-1] != bytes((64, 200, 240)):
+            return False
+    return True
+
+
+def office_frame_corners(env, window):
+    x, y = window["at"]
+    width, height = window["size"]
+    for cx, cy, flip_x, flip_y in (
+        (x + 13, y + 21, False, False), (x + width - 17, y + 21, True, False),
+        (x + 13, y + height - 25, False, True), (x + width - 17, y + height - 25, True, True),
+    ):
+        start_x, start_y = cx - (11 if flip_x else 1), cy - (11 if flip_y else 1)
+        region = f"{start_x},{start_y} 12x12"
+        screenshot = subprocess.check_output(("grim", "-s", "1", "-t", "ppm", "-g", region, "-"),
+                                             env=env, timeout=5)
+        prefix = b"P6\n12 12\n255\n"
+        if not screenshot.startswith(prefix) or len(screenshot) != len(prefix) + 12 * 12 * 3:
+            raise ValueError("ONLYOFFICE 圆角验证收到意外的截图尺寸")
+        samples = screenshot[len(prefix):]
+        pixels = [samples[i:i+3] for i in range(0, len(samples), 3)]
+        if bytes((255, 0, 255)) in pixels:
+            return False
+        outside = (11 if flip_y else 1) * 12 + (11 if flip_x else 1)
+        inside = (1 if flip_y else 10) * 12 + (1 if flip_x else 10)
+        blue = bytes((64, 200, 240))
+        if pixels[outside] == blue or pixels[inside] != blue:
+            return False
+        if not any(r < 45 and g > 180 and b < 100 for r, g, b in pixels):
             return False
     return True
 
@@ -335,15 +363,18 @@ def verify_xwayland(env, nested, monitor, probe, output):
                 request_log = Path(output.name) if mode == "request" else None
                 verify_wps_drag(env, pointer, window, current_window, fixture, request_log)
     LOG.info("WPS XWayland 边框与最大化拖动验证通过")
-    for declared in (False, True):
-        mode = "declared-frame" if declared else "undeclared-frame"
+    for mode in ("undeclared-frame", "declared-frame", "office-frame"):
+        declared = mode != "undeclared-frame"
+        cropped = mode == "office-frame"
         with subprocess_group([probe, "window", mode], env, output) as fixture:
             def current_window():
                 return next((c for c in query("clients", env)
                              if c.get("pid") == fixture.pid and c["title"] == "nwc-frame-probe" and c.get("mapped")), None)
 
             window = wait_for(current_window, fixture, "XWayland 窗口")
-            wait_for(lambda: declared_frame_pixels(env, window, declared), fixture, f"XWayland {mode} 描边")
+            wait_for(lambda: declared_frame_pixels(env, window, declared, cropped), fixture, f"XWayland {mode} 描边")
+            if cropped:
+                wait_for(lambda: office_frame_corners(env, window), fixture, "ONLYOFFICE 四角裁切")
     LOG.info("XWayland 客户端声明的非对称边距和无声明窗口验证通过")
 
 

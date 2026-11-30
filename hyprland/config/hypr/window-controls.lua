@@ -32,6 +32,17 @@ for _, plugin in ipairs(hl.get_loaded_plugins()) do
 			},
 			no_shadow = true,
 		})
+		hl.window_rule({
+			name = "onlyoffice-floating-frame",
+			match = {
+				initial_class = "^ONLYOFFICE$",
+				xwayland = true,
+				float = true,
+				fullscreen_state_internal = 0,
+			},
+			no_shadow = true,
+			no_blur = true,
+		})
 		break
 	end
 end

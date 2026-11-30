@@ -117,7 +117,7 @@ bind("H", minimize_focused_window, "Minimize window to dock")
 bind("I", hl.dsp.exec_cmd("dms ipc call settings focusOrToggle"), "Dux Settings")
 bind("Return", hl.dsp.exec_cmd("gtk-launch dev.warp.Warp"), "Open Warp")
 bind("K", hl.dsp.exec_cmd("gtk-launch kitty"), "Open Kitty")
-bind("E", hl.dsp.exec_cmd("dfiles"), "Open Dux Files")
+bind("E", hl.dsp.exec_cmd("gtk-launch io.github.lgse.Strata"), "Open Strata")
 local screenshot_region = [[helper="${XDG_DATA_HOME:-$HOME/.local/share}/dms/screenshot-hidpi"; if [ -x "$helper" ]; then exec "$helper" screenshot region; fi; exec dms screenshot region]]
 bind("S", hl.dsp.exec_cmd(screenshot_region), "Screenshot: select region")
 hl.unbind("Print")
