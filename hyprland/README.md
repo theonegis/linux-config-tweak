@@ -13,7 +13,7 @@
 | 四指横滑 | 切换工作区 |
 | 三指拖动 | 由触控板处理拖动 |
 | `Alt+Tab`、`Alt+Shift+Tab` | 显示 62 个逻辑像素的应用图标，向前或向后选中窗口。松开 Alt 即切换并关闭面板 |
-| `Mod+Tab`、`Mod+Shift+Tab` | 直接切换并提升窗口 |
+| `Mod+Tab`、`Mod+Shift+Tab` | 打开三维窗口预览，按住 Mod 正向或反向选窗，松开 Mod 激活，Esc 取消 |
 | `Mod+O`、`Mod+Space` | 分别打开 Dux 工作区总览和 Spotlight |
 | `Mod+H`、`Mod+M` | 分别最小化窗口、切换最大化 |
 | `Ctrl+Alt+方向键` | 在当前屏幕移动焦点浮窗，每次 48 个逻辑像素，支持长按 |
@@ -86,6 +86,7 @@ XWayland 窗口提供有效的 `_GTK_FRAME_EXTENTS` 时，插件会按四边声�
 
 - [`window-thumbnails.qml`](config/hypr/window-thumbnails.qml) 使用 Quickshell 的 Hyprland 窗口列表和 Wayland `ScreencopyView`，按焦点历史排列已映射的窗口。`Mod+A` 和四指上滑的总览包含最小化窗口，点击任意缩略图会关闭总览并激活对应窗口，最小化的窗口会先恢复。没有打开的窗口时，这两个操作直接结束。`Alt+Tab` 只在未最小化的窗口间循环，图标模式暂停窗口捕获。缩略图获取不到内容时显示应用图标。标题居中，英文使用 Inter，简体中文通过 [Fontconfig 回退配置](config/hypr/window-thumbnails-fonts.conf) 使用 Sarasa UI SC。
 - [`open-apps.sh`](config/hypr/open-apps.sh) 在会话启动时预热缩略图服务，以 IPC 执行打开、选择、确认和关闭，使用 `flock` 串行化冷启动期间的按键事件。缩略图进程设置 `QS_DISABLE_DMABUF=1`，这套桌面用共享内存捕获。图标切换在 Alt 松开时确认。
+- [`WindowStack.qml`](config/hypr/WindowStack.qml) 为 `Mod+Tab` 显示沿斜向排开的透视窗口。卡片左边较高，窗口越远，尺寸越小，间距也越紧。最前方的预览实时更新，后方显示窗口快照。每次按 Tab，窗口沿同一条路径前移并循环回到队尾。切换使用与 `Alt+Tab` 相同的未最小化窗口列表，按键顺序由 Hyprland 事件传递，松开最后一个 Super 键时才激活选中的窗口。叠放布局参考 [CKFlip3D 的 Cascade 演示](https://github.com/CYMERKAROL/CKFlip3D#showcase)。
 - [`window-actions.lua`](config/hypr/window-actions.lua) 给每个最小化窗口分配独立的特殊工作区。Dock 激活窗口时，Lua 把它移回当前工作区并提升窗口。普通浮窗在聚焦前提升，最大化窗口获得焦点时会把同一工作区里其他未固定的浮窗移到后方，保持目标窗口的最大化状态。
 - Warp 曾出现顶栏显示已聚焦、ChatGPT 窗口却仍盖在前面的现象。浮窗的焦点与叠放顺序是两份状态，给最大化窗口焦点还可能留下普通浮窗压在它上面。窗口缩略图、`Mod+Tab` 和 Dock 最终都使用上述置前逻辑。
 

@@ -127,20 +127,6 @@ hl.layer_rule({
 	ignore_alpha = 0.2,
 })
 
-local function cycle_windows(forward)
-	return function()
-		hl.dispatch(hl.dsp.window.cycle_next({ next = forward }))
-		hl.dispatch(hl.dsp.window.alter_zorder({ mode = "top" }))
-	end
-end
-
--- Keep the DMS workspace overview on Super+O.
-hl.unbind("SUPER + TAB")
-hl.bind("SUPER + TAB", cycle_windows(true), { description = "Next window" })
-hl.bind("SUPER + SHIFT + TAB", cycle_windows(false), { description = "Previous window" })
-hl.bind("ALT + TAB", cycle_windows(true), { description = "Next window" })
-hl.bind("ALT + SHIFT + TAB", cycle_windows(false), { description = "Previous window" })
-
 hl.unbind("SUPER + W")
 hl.bind("SUPER + W", hl.dsp.window.close(), { description = "Close window" })
 hl.bind("ALT + F4", hl.dsp.window.close(), { description = "Close window" })

@@ -87,10 +87,10 @@ hl.on("hyprland.start", function()
 end)
 
 bind("A", hl.dsp.exec_cmd(open_apps_command), "Open apps")
-local window_switch_pending = false
+local icon_switch_pending = false
 local function select_window_icon(argument)
 	return function()
-		window_switch_pending = true
+		icon_switch_pending = true
 		hl.exec_cmd(open_apps_command .. argument)
 	end
 end
@@ -100,13 +100,34 @@ hl.unbind("ALT + SHIFT + TAB")
 hl.bind("ALT + TAB", select_window_icon(" --next"), { description = "Next window icon" })
 hl.bind("ALT + SHIFT + TAB", select_window_icon(" --previous"), { description = "Previous window icon" })
 
--- XKB keycodes for the two Alt keys on the evdev keyboard map.
+local stack_switch_pending = false
+local function select_window_preview(direction)
+	return function()
+		stack_switch_pending = true
+		-- Use the same socket for steps and confirmation to keep fast key presses ordered.
+		hl.dispatch(hl.dsp.event("window-stack:" .. direction))
+	end
+end
+
+bind("TAB", select_window_preview("next"), "Next window preview")
+bind("SHIFT + TAB", select_window_preview("previous"), "Previous window preview")
+
+-- XKB keycodes on the evdev keyboard map.
 local other_alt_by_keycode = { [64] = "Alt_R", [108] = "Alt_L" }
+local other_super_by_keycode = { [133] = "Super_R", [134] = "Super_L" }
 hl.on("input.keyboard.key", function(keycode, _, state)
+	if state ~= 0 then
+		return
+	end
 	local other_alt = other_alt_by_keycode[keycode]
-	if state == 0 and window_switch_pending and other_alt and not hl.is_key_down(other_alt) then
-		window_switch_pending = false
+	if icon_switch_pending and other_alt and not hl.is_key_down(other_alt) then
+		icon_switch_pending = false
 		hl.exec_cmd(open_apps_command .. " --confirm")
+	end
+	local other_super = other_super_by_keycode[keycode]
+	if stack_switch_pending and other_super and not hl.is_key_down(other_super) then
+		stack_switch_pending = false
+		hl.dispatch(hl.dsp.event("window-stack:confirm"))
 	end
 end)
 bind("O", hl.dsp.exec_cmd("dms ipc call hypr toggleOverview"), "Workspace overview")

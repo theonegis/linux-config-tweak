@@ -10,9 +10,13 @@ import Quickshell.Widgets
 ShellRoot {
     id: root
 
-    property bool cycling: false
+    property string mode: "overview"
     property string startingAddress: ""
     property int steps: 0
+
+    readonly property bool cycling: mode !== "overview"
+    readonly property int startingIndex: Math.max(0, windows.findIndex(window => window.address === startingAddress))
+    readonly property int selection: cycling ? selectedIndex() : -1
 
     function showPicker(animate: bool): void {
         if (!animate) {
@@ -27,12 +31,15 @@ ShellRoot {
             if (animate)
                 pickerIntro.restart();
         }
-        grid.forceActiveFocus();
+        if (mode === "stack")
+            canvas.forceActiveFocus();
+        else
+            grid.forceActiveFocus();
     }
 
     function hidePicker(): void {
         overlay.visible = false;
-        cycling = false;
+        mode = "overview";
         pickerIntro.stop();
     }
 
@@ -40,39 +47,39 @@ ShellRoot {
         const count = windows.length;
         if (!count)
             return -1;
-        const start = Math.max(0, windows.findIndex(window => window.address === startingAddress));
-        return ((start + steps) % count + count) % count;
+        return ((startingIndex + steps) % count + count) % count;
     }
 
     function updateSelection(): void {
-        if (!cycling)
+        if (mode !== "icons")
             return;
-        const index = selectedIndex();
+        const index = selection;
         grid.currentIndex = index;
         if (index >= 0 && index < grid.count)
             grid.positionViewAtIndex(index, GridView.Contain);
     }
 
-    function step(direction: int): void {
+    function step(direction: int, requestedMode: string): void {
         if (!windows.length)
             return;
-        if (!cycling) {
+        if (mode !== requestedMode) {
             startingAddress = Hyprland.activeToplevel?.address ?? "";
-            steps = 0;
-            cycling = true;
-        }
-        steps += direction;
+            steps = direction;
+            mode = requestedMode;
+        } else
+            steps += direction;
         showPicker(false);
         updateSelection();
     }
 
-    function confirmSelection(): void {
-        if (!cycling)
+    function confirmSelection(requestedMode: string): void {
+        if (mode !== requestedMode)
             return;
-        const window = windows[selectedIndex()] ?? null;
-        hidePicker();
+        const window = windows[selection] ?? null;
         if (window)
             focusWindow(window);
+        else
+            hidePicker();
     }
 
     function isMinimized(window: HyprlandToplevel): bool {
@@ -119,6 +126,13 @@ ShellRoot {
         function onRawEvent(event) {
             if (["activewindowv2", "closewindow", "openwindow", "movewindowv2"].includes(event.name))
                 Hyprland.refreshToplevels();
+            if (event.name !== "custom")
+                return;
+            switch (event.data) {
+            case "window-stack:next": root.step(1, "stack"); break;
+            case "window-stack:previous": root.step(-1, "stack"); break;
+            case "window-stack:confirm": root.confirmSelection("stack"); break;
+            }
         }
     }
 
@@ -128,12 +142,12 @@ ShellRoot {
         function open(): void {
             if (!root.mappedWindows.length)
                 return;
-            root.cycling = false;
+            root.mode = "overview";
             root.showPicker(true);
         }
-        function next(): void { root.step(1); }
-        function previous(): void { root.step(-1); }
-        function confirm(): void { root.confirmSelection(); }
+        function next(): void { root.step(1, "icons"); }
+        function previous(): void { root.step(-1, "icons"); }
+        function confirm(): void { root.confirmSelection("icons"); }
         function close(): void { root.hidePicker(); }
     }
 
@@ -157,21 +171,32 @@ ShellRoot {
             Rectangle {
                 id: backdrop
                 anchors.fill: parent
-                color: "#32193027"
+                color: root.mode === "stack" ? "#bd091515" : "#32193027"
 
                 MouseArea {
                     id: dismiss
                     anchors.fill: parent
                     onClicked: mouse => {
                         const position = panel.mapFromItem(dismiss, mouse.x, mouse.y);
-                        if (!panel.contains(position))
+                        if (root.mode === "stack" || !panel.contains(position))
                             root.hidePicker();
                     }
                 }
             }
 
+            Loader {
+                anchors.fill: parent
+                active: overlay.visible && root.mode === "stack"
+                sourceComponent: WindowStack {
+                    windows: root.windows
+                    selectedIndex: root.selection
+                    cyclePosition: root.startingIndex + root.steps
+                }
+            }
+
             Rectangle {
                 id: panel
+                visible: root.mode !== "stack"
                 readonly property int contentMargin: root.cycling ? 8 : 20
                 readonly property int columns: Math.max(1, Math.min(
                     root.cycling ? 12 : 4,
