@@ -18,19 +18,19 @@ public:
     Q_INVOKABLE QString appIconArtwork(const QUrl &source) const {
         if (!source.isLocalFile())
             return source.toString();
-        const auto parts = source.path().split(u'/');
-        for (qsizetype index = 1; index < parts.size(); ++index) {
-            if ((parts[index - 1] == "icons" || parts[index - 1] == ".icons")
-                && (parts[index] == "Colloid" || parts[index].startsWith("Colloid-")))
-                return source.toString();
-        }
         return QStringLiteral("image://colloid-app/")
             + QString::fromLatin1(source.toEncoded().toBase64(QByteArray::Base64UrlEncoding | QByteArray::OmitTrailingEquals));
     }
 
     Q_INVOKABLE bool needsDockEdgeForSource(const QUrl &source) const {
-        if (source.isLocalFile()) {
-            QImageReader reader(source.toLocalFile());
+        QUrl artwork = source;
+        if (source.scheme() == "image" && source.host() == "colloid-app") {
+            artwork = AppArtworkProvider::sourceUrl(source.path().mid(1));
+            if (!isColloidThemeIcon(artwork))
+                return false;
+        }
+        if (artwork.isLocalFile()) {
+            QImageReader reader(artwork.toLocalFile());
             const QSize size = reader.size();
             if (!size.isValid() || size.width() != size.height())
                 return false;
@@ -44,6 +44,18 @@ public:
         return false;
     }
 
+private:
+    static bool isColloidThemeIcon(const QUrl &source) {
+        const auto parts = source.path().split(u'/');
+        for (qsizetype index = 1; index < parts.size(); ++index) {
+            if ((parts[index - 1] == "icons" || parts[index - 1] == ".icons")
+                && (parts[index] == "Colloid" || parts[index].startsWith("Colloid-")))
+                return true;
+        }
+        return false;
+    }
+
+public:
     bool needsDockEdge(const QVariant &grab) const {
         const QImage image = qvariant_cast<QImage>(grab).convertToFormat(QImage::Format_RGBA8888);
         if (image.size() != QSize(128, 128))
