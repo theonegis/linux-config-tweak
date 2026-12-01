@@ -337,7 +337,7 @@ follows_mouse = "off"                           # "off", "sloppy", or "always"; 
 "Mod+Return" = "spawn kitty"
 "Mod+Space" = "spawn noctalia msg panel-toggle launcher"
 "Mod+I" = { action = "spawn noctalia msg settings-toggle", repeat = false }
-"Mod+E" = "spawn /home/tanzhenyu/.local/bin/strata"
+"Mod+E" = "spawn luciole"
 "Mod+B" = "spawn google-chrome"
 "Mod+X" = "spawn nautilus"
 "Mod+Q" = "window-close"

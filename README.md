@@ -7,13 +7,13 @@
 但是我使用的系统希望整体设计是和谐美观的，简单优雅，能高效工作就行。
 
 ## 常用配置
-文件管理器使用Strata，终端使用Kitty，编辑器常用Vim和VS Code
+Umbriel 中的文件管理器使用 Luciole，终端使用 Kitty，编辑器常用 Vim 和 VS Code
 
 Office软件使用GenOffice，IDE有了AI之后使用的也不是很多了
 
-输入法在GNOME使用IBus+Rime，在Umbriel使用Fcitx5+Rime，系统字体喜欢苹方和OPPO Sans
+输入法在 GNOME 使用 IBus + Rime，在 Umbriel 使用 Fcitx5 + WowType，系统字体喜欢苹方和 OPPO Sans
 
-- Umbriel桌面默认配置文件的修改
+- [Umbriel 桌面配置、输入法与文件选择器](umbriel/README.md)
 - [Hyprland 与 Dux 堆叠桌面配置和恢复说明](hyprland/README.md)
 - [Kitty 终端配置](kitty/kitty.conf)使用 80% 不透明度。光标运动模糊着色器需要提供 `slangc` 的 `shader-slang`。编译器单独安装时，可以用 `SLANGC=/path/to/slangc kitty` 启动。
 - Vim编辑器的简单配置

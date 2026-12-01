@@ -1,0 +1,15 @@
+id = "linux-config-tweak/input-mode"
+name = "Input Mode"
+version = "1.0.0"
+plugin_api = 3
+author = "linux-config-tweak"
+description = "Show the US keyboard and WowType Chinese or English in the bar."
+dependencies = ["python3"]
+
+[[service]]
+id = "watch"
+entry = "watch.luau"
+
+[[widget]]
+id = "label"
+entry = "widget.luau"
