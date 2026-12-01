@@ -98,8 +98,8 @@ XWayland 窗口提供有效的 `_GTK_FRAME_EXTENTS` 时，插件会按四边声�
 ### Dux 顶栏、Dock、截图和输入法
 
 - [Dux 设置](config/dms/settings.json) 保存顶栏布局、绿色主题、模糊、Dock 的居中任务栏样式和图标大小。开启 `restoreSpecialWorkspaceOnClick`，配合最小化逻辑。[`session.json`](state/dms/session.json) 保存用于恢复的 Dock 固定项目与浅色模式。Dux 生成的颜色、显示器、输入和快捷键模块在 [`config/hypr/dms/`](config/hypr/dms/)。
-- [托盘组件](data/dms/tray-uniform/TrayItemIcon.normalized.qml) 从图标透明通道计算可见区域，把图案居中并缩放到 Dux 的标准图标尺寸。相同的图标槽显示输入状态字标：「美」代表美式键盘，「中」代表 WowType 中文模式，「英」代表 WowType 英文模式。字标以 Sarasa UI SC 渲染，沿用原生托盘项目的菜单与点击事件。
-- [输入状态监听器](data/dms/tray-uniform/wowtype-mode.py) 每 200 毫秒查询 Fcitx5 D-Bus 的当前输入法和 WowType 自己的模式，只在状态变更时给 QML 发 JSON。短暂没有聚焦的文本框时保留最后已知输入法。使用其他输入法或 WowType 的翻译模式时显示原图标。
+- 输入法默认在系统托盘与剪贴板之间占用一个独立胶囊，可在 Dux 顶栏设置里调整位置或停用。胶囊以 Sarasa UI SC 显示「美／中／英」，沿用系统图标的主题前景色和 Fcitx 原有的点击与菜单行为。停用胶囊后，Fcitx 由托盘按现有可见性设置显示。[托盘与输入法图标组件](data/dms/tray-uniform/TrayItemIcon.normalized.qml)
+- [输入状态监听器](data/dms/tray-uniform/wowtype-mode.py) 每 200 毫秒查询 Fcitx5 D-Bus 的当前输入法和 WowType 自己的模式，只在状态变更时给 QML 发 JSON。短暂没有聚焦的文本框时保留最后已知输入法。「美」代表美式键盘，「中」和「英」代表 WowType 中文和英文模式。使用其他输入法或 WowType 翻译模式时，胶囊显示系统键盘图标。
 - [托盘启动覆盖](config/systemd/user/dms.service.d/60-tray-uniform.conf) 让 [`prepare.py`](data/dms/tray-uniform/prepare.py) 解出已安装版本的内置 UI，并将原始、定制和新版托盘文件三方合并。合并失败，或定制界面启动后 30 秒内异常退出时，会使用 Dux 内置 UI。运行超过 30 秒后异常退出时，服务重启会继续使用定制界面，避免输入法字标、Settings 和垃圾桶图标一起恢复成默认外观。
 - 同一个启动覆盖为 Dux Settings 和垃圾桶使用 Colloid 图标，并给新加入 Dock 的白色或浅灰色圆角底板加细浅灰边。SVG 和栅格图都先渲染到 128 × 128 再判断，已带边线的图标会跳过。切换 Dux 二进制版本后会重新生成覆盖。若新版改变相关 QML，各组单独跳过并在服务日志记录原因。当前覆盖已在 Dux 2.1.2 验证。
 - Dux 使用 Colloid 系列主题时，Dock 和应用启动器列表、网格共用[图标量测模块](data/dms/tray-uniform/modules/TrayArtwork/app-artwork.h)。优先使用主题中的同名或对应功能的图标。保留原图时，规则外框按可见尺寸等比例缩放，不规则图形放在宽度约为槽位 `87.5%` 的白色圆角底板上。图标安装脚本为 PdfCraft、WordCraft 和 Yazi 安装对应功能的 Colloid 图标，为 R 使用主题里的同名图标，并将 Strata 原图按比例缩小。

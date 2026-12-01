@@ -66,6 +66,134 @@ def apply_tray_rule(ui):
     widget.write_bytes(merged.stdout)
 
 
+INPUT_METHOD_EDITS = (
+    (
+        Path("Common/BarWidgetCatalog.qml"),
+        '        {\n            "id": "systemTray",',
+        """        {
+            "id": "inputMethod",
+            "text": I18n.tr("Input method"),
+            "description": I18n.tr("Fcitx input method and WowType mode"),
+            "icon": "keyboard",
+            "section": "right"
+        },
+        {
+            "id": "systemTray",""",
+    ),
+    (
+        Path("Modules/DBar/WidgetModel.js"),
+        '    "systemTray": "systemTrayComponent",',
+        '    "inputMethod": "systemTrayComponent",\n    "systemTray": "systemTrayComponent",',
+    ),
+    (
+        Path("Modules/SurfaceWidgets/SurfaceWidgetFactory.qml"),
+        "import Quickshell.Services.SystemTray\n",
+        "",
+    ),
+    (
+        Path("Modules/SurfaceWidgets/SurfaceWidgetFactory.qml"),
+        """            visible: SettingsData.getFilteredScreens("systemTray").includes(surfaceContext.screen) && SystemTray.items.values.length > 0""",
+        """            inputMethodOnly: widgetData?.widgetId === "inputMethod"
+            inputMethodSeparate: SettingsData.getFilteredScreens("inputMethod").includes(surfaceContext.screen)
+                && [barConfig?.leftWidgets, barConfig?.centerWidgets, barConfig?.rightWidgets].some(
+                    widgets => WidgetModel.normalize(widgets).some(widget => widget.widgetId === "inputMethod" && widget.enabled)
+                )
+            showOnScreen: SettingsData.getFilteredScreens(inputMethodOnly ? "inputMethod" : "systemTray").includes(surfaceContext.screen)""",
+    ),
+    (
+        Path("Modules/DBar/Widgets/SystemTrayBar.qml"),
+        """    readonly property var allTrayItems: TrayMenuManager.filterEnvHidden(SystemTray.items.values)
+    function getTrayItemKey(item) {
+        return TrayMenuManager.getTrayItemKey(item, root.allTrayItems);
+    }""",
+        """    property bool inputMethodOnly: false
+    property bool inputMethodSeparate: false
+    property bool showOnScreen: true
+    readonly property var availableTrayItems: TrayMenuManager.filterEnvHidden(SystemTray.items.values)
+    readonly property var allTrayItems: availableTrayItems.filter(acceptsTrayItem)
+
+    function acceptsTrayItem(item) {
+        const isFcitx = item?.id === "Fcitx";
+        return inputMethodOnly ? isFcitx : !inputMethodSeparate || !isFcitx;
+    }
+
+    function getTrayItemKey(item) {
+        return TrayMenuManager.getTrayItemKey(item, root.availableTrayItems);
+    }""",
+    ),
+    (
+        Path("Modules/DBar/Widgets/SystemTrayBar.qml"),
+        '            const request = TrayMenuManager.claimMenuRequest(root.parentScreen?.name);',
+        '            const request = TrayMenuManager.claimMenuRequest(root.parentScreen?.name, root.acceptsTrayItem);',
+    ),
+    (
+        Path("Common/TrayMenuManager.qml"),
+        """    function claimMenuRequest(instanceScreenName) {
+        if (!_pendingMenuRequest)
+            return null;
+        if (_pendingMenuRequest.screenName && _pendingMenuRequest.screenName !== instanceScreenName)
+            return null;""",
+        """    function claimMenuRequest(instanceScreenName, acceptsItem) {
+        if (!_pendingMenuRequest)
+            return null;
+        if (_pendingMenuRequest.screenName && _pendingMenuRequest.screenName !== instanceScreenName)
+            return null;
+        if (acceptsItem && !acceptsItem(findTrayItem(_pendingMenuRequest.itemId)))
+            return null;""",
+    ),
+    (
+        Path("Modules/DBar/Widgets/SystemTrayBar.qml"),
+        '        return SessionData.isHiddenTrayId(key);',
+        '        return !root.inputMethodOnly && SessionData.isHiddenTrayId(key);',
+    ),
+    (
+        Path("Modules/DBar/Widgets/SystemTrayBar.qml"),
+        '    readonly property var allSortedTrayItemKeys: allSortedTrayItems.map(item => getTrayItemKey(item))',
+        '    readonly property var allSortedTrayItemKeys: sortByPreferredOrder(availableTrayItems, _trayOrderTrigger).map(item => getTrayItemKey(item))',
+    ),
+    (
+        Path("Modules/DBar/Widgets/SystemTrayBar.qml"),
+        """        const targetIndex = Math.max(0, Math.min(root.automaticVisibleItemLimit - 1, fullOrder.length));
+        fullOrder.splice(targetIndex, 0, movedKey);""",
+        """        const trayOrder = allSortedTrayItems.map(item => getTrayItemKey(item)).filter(key => key !== movedKey);
+        const targetKey = trayOrder[Math.max(0, root.automaticVisibleItemLimit - 1)];
+        fullOrder.splice(targetKey ? fullOrder.indexOf(targetKey) : fullOrder.length, 0, movedKey);""",
+    ),
+    (
+        Path("Modules/DBar/Widgets/SystemTrayBar.qml"),
+        '    visible: allTrayItems.length > 0',
+        '    visible: showOnScreen && allTrayItems.length > 0',
+    ),
+    (
+        Path("Modules/DBar/Widgets/SystemTrayBar.qml"),
+        """    readonly property real trayIconSize: Theme.barIconSize(root.barThickness, undefined, root.barConfig?.maximizeWidgetIcons, root.barConfig?.iconScale)
+    readonly property real trayItemSize: trayIconSize + Theme.spacingXS + Theme.spacingXXS""",
+        """    readonly property real trayIconSize: Theme.barIconSize(root.barThickness, inputMethodOnly ? -4 : undefined, root.barConfig?.maximizeWidgetIcons, root.barConfig?.iconScale)
+    readonly property real trayItemSize: inputMethodOnly ? trayIconSize : trayIconSize + Theme.spacingXS + Theme.spacingXXS""",
+    ),
+    (
+        Path("Modules/DBar/Widgets/SystemTrayBar.qml"),
+        """                    if (mouse.button === Qt.LeftButton) {
+                        dragHandler.dragStartPos = Qt.point(mouse.x, mouse.y);""",
+        """                    if (mouse.button === Qt.LeftButton && !root.inputMethodOnly) {
+                        dragHandler.dragStartPos = Qt.point(mouse.x, mouse.y);""",
+    ),
+    (
+        Path("Modules/DBar/Widgets/TrayMenuContent.qml"),
+        """            DIcon {
+                anchors.right: parent.right""",
+        """            DIcon {
+                visible: visibilityToggleArea.enabled
+                anchors.right: parent.right""",
+    ),
+    (
+        Path("Modules/DBar/Widgets/TrayMenuContent.qml"),
+        "                id: visibilityToggleArea\n",
+        "                id: visibilityToggleArea\n                enabled: !root.bar?.inputMethodOnly\n",
+    ),
+)
+
+
 # The built-in Settings entry bypasses desktop-file icon overrides.
 SETTINGS_ICON_EDITS = (
     (
@@ -198,16 +326,16 @@ APP_ARTWORK_EDITS = (
 )
 
 
-def apply_icon_edits(ui, label, replacements):
+def apply_optional_edits(ui, label, replacements):
     edits = {}
     for relative_path, before, after in replacements:
         path = ui / relative_path
         if not path.is_file():
-            print(f"Dux {label} icon override skipped: {relative_path} is missing", file=sys.stderr)
+            print(f"Dux {label} override skipped: {relative_path} is missing", file=sys.stderr)
             return
         contents = edits[path] if path in edits else path.read_text(encoding="utf-8")
         if contents.count(before) != 1:
-            print(f"Dux {label} icon override skipped: {relative_path} changed upstream", file=sys.stderr)
+            print(f"Dux {label} override skipped: {relative_path} changed upstream", file=sys.stderr)
             return
         edits[path] = contents.replace(before, after, 1)
 
@@ -232,10 +360,11 @@ def prepare(binary, cache):
             try:
                 ui = bundled_ui(binary, scratch)
                 apply_tray_rule(ui)
-                apply_icon_edits(ui, "Settings", SETTINGS_ICON_EDITS)
-                apply_icon_edits(ui, "Trash", TRASH_ICON_EDITS)
-                apply_icon_edits(ui, "automatic white edge", AUTO_DOCK_EDGE_EDITS)
-                apply_icon_edits(ui, "Colloid app artwork", APP_ARTWORK_EDITS)
+                apply_optional_edits(ui, "input method capsule", INPUT_METHOD_EDITS)
+                apply_optional_edits(ui, "Settings icon", SETTINGS_ICON_EDITS)
+                apply_optional_edits(ui, "Trash icon", TRASH_ICON_EDITS)
+                apply_optional_edits(ui, "automatic white edge icon", AUTO_DOCK_EDGE_EDITS)
+                apply_optional_edits(ui, "Colloid app artwork icon", APP_ARTWORK_EDITS)
                 ui.chmod(ui.stat().st_mode | stat.S_IWUSR)
                 ui.rename(destination)
             finally:

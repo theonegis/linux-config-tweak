@@ -22,6 +22,7 @@ Item {
     property real fallbackTextSize: 10
     property string fallbackSource: ""
     property bool hasImage: false
+    readonly property bool inputMethodCapsule: tray?.inputMethodOnly ?? false
     readonly property bool isFcitx: trayItem?.id === "Fcitx"
     property string inputMethod: ""
     property string wowTypeMode: ""
@@ -42,7 +43,7 @@ Item {
 
     Process {
         running: root.isFcitx && root.visible
-        command: ["/usr/bin/python3", Quickshell.env("HOME") + "/.local/share/dms/tray-uniform/wowtype-mode.py"]
+        command: ["/usr/bin/python3", (Quickshell.env("XDG_DATA_HOME") || Quickshell.env("HOME") + "/.local/share") + "/dms/tray-uniform/wowtype-mode.py"]
         stdout: SplitParser {
             onRead: line => {
                 const [method, mode] = JSON.parse(line);
@@ -74,7 +75,7 @@ Item {
 
     function measureArtwork() {
         const source = String(iconImg.source);
-        if (!visible || inputGlyph || iconImg.status !== Image.Ready || !source || source === measuredSource || source === pendingSource)
+        if (!visible || inputMethodCapsule || inputGlyph || iconImg.status !== Image.Ready || !source || source === measuredSource || source === pendingSource)
             return;
 
         pendingSource = source;
@@ -92,7 +93,7 @@ Item {
 
     Item {
         anchors.centerIn: parent
-        visible: !root.inputGlyph
+        visible: !root.inputMethodCapsule && !root.inputGlyph
         anchors.alignWhenCentered: false
         anchors.horizontalCenterOffset: root.artworkExtent > 0
             ? (0.5 - root.artworkBounds.x - root.artworkBounds.width / 2) * width * scale : 0
@@ -142,7 +143,7 @@ Item {
     Rectangle {
         anchors.centerIn: parent
         anchors.alignWhenCentered: false
-        visible: !!root.inputGlyph
+        visible: !root.inputMethodCapsule && !!root.inputGlyph
         width: root.iconSize
         height: root.iconSize
         radius: width * 0.24
@@ -159,9 +160,27 @@ Item {
         }
     }
 
+    Text {
+        anchors.centerIn: parent
+        visible: root.inputMethodCapsule && !!root.inputGlyph
+        text: root.inputGlyph
+        font.family: "Sarasa UI SC"
+        font.pixelSize: Math.max(1, Math.round(root.iconSize * 0.85))
+        font.weight: Font.DemiBold
+        color: Theme.widgetIconColor
+    }
+
+    DIcon {
+        anchors.centerIn: parent
+        visible: root.inputMethodCapsule && !root.inputGlyph
+        name: "keyboard"
+        size: root.iconSize
+        color: Theme.widgetIconColor
+    }
+
     StyledText {
         anchors.centerIn: parent
-        visible: !root.inputGlyph && !iconImg.visible
+        visible: !root.inputMethodCapsule && !root.inputGlyph && !iconImg.visible
         text: {
             const itemId = root.trayItem?.id || "";
             if (!itemId)

@@ -118,6 +118,7 @@
       ],
       "rightWidgets": [
         "systemTray",
+        "inputMethod",
         "clipboard",
         "cpuUsage",
         "memUsage",

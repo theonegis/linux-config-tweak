@@ -274,6 +274,28 @@ def stage_onlyoffice_launcher(applications, data):
         write(data / ONLYOFFICE_ENTRY, updated)
 
 
+def stage_input_method_widget(settings):
+    def widget_id(widget):
+        if isinstance(widget, dict):
+            return widget.get("id") or widget.get("widgetId")
+        return widget
+
+    for bar in settings.get("barConfigs", []):
+        sections = [bar.get(name, []) for name in ("leftWidgets", "centerWidgets", "rightWidgets")]
+        if any(widget_id(widget) == "inputMethod" for section in sections for widget in section):
+            continue
+        for section in sections:
+            for index, widget in enumerate(section):
+                if widget_id(widget) == "systemTray" and not (
+                    isinstance(widget, dict) and widget.get("enabled") is False
+                ):
+                    section.insert(index + 1, "inputMethod")
+                    break
+            else:
+                continue
+            break
+
+
 def stage_desktop(stage, homes):
     conf, data = stage / "config", stage / "data"
     system_data = os.environ.get("XDG_DATA_DIRS") or "/usr/local/share:/usr/share"
@@ -338,6 +360,7 @@ def stage_desktop(stage, homes):
                 settings_source.pop(key)
         existing.update(settings_source)
         settings_source = existing
+    stage_input_method_widget(settings_source)
     write(conf / DUX_SETTINGS, json_text(settings_source))
 
     local_data = homes["data"]
@@ -346,12 +369,6 @@ def stage_desktop(stage, homes):
         unit = "[Service]\nExecStart=\n" + f"ExecStart={start}\nExecStopPost={start} service-stopped\n"
         unit += f"Environment={systemd_quote(f'XDG_DATA_HOME={local_data}')}\n"
         write(conf / TRAY_UNIT, unit)
-    tray_qml = data / TRAY / "TrayItemIcon.normalized.qml"
-    qml = tray_qml.read_text(encoding="utf-8").replace(
-        'Quickshell.env("HOME") + "/.local/share/dms/tray-uniform/wowtype-mode.py"',
-        '(Quickshell.env("XDG_DATA_HOME") || Quickshell.env("HOME") + "/.local/share") + "/dms/tray-uniform/wowtype-mode.py"',
-    )
-    write(tray_qml, qml)
     if have_wowtype:
         for relative, executable, prefix in ((WOWTYPE_UNIT, "run", ""), (WOWTYPE_DPI_UNIT, "set-xwayland-dpi", "-")):
             unit_path = conf / relative
