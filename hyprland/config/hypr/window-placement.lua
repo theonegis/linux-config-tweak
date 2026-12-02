@@ -189,9 +189,9 @@ end
 
 local move_step = 48
 for _, direction in ipairs({
-	{ "Left", -1, 0 }, { "Right", 1, 0 }, { "Up", 0, -1 }, { "Down", 0, 1 },
+	{ "Left", -1, 0, "e-1" }, { "Right", 1, 0, "e+1" }, { "Up", 0, -1, "e-1" }, { "Down", 0, 1, "e+1" },
 }) do
-	local key, dx, dy = table.unpack(direction)
+	local key, dx, dy, workspace = table.unpack(direction)
 	local nudge_shortcut = "CTRL + ALT + " .. key:lower()
 	hl.unbind(nudge_shortcut)
 	hl.bind(nudge_shortcut, function()
@@ -213,11 +213,17 @@ for _, direction in ipairs({
 		end
 	end, { description = "Move pointer to the monitor " .. key:lower() })
 
-	local snap_shortcut = "SUPER + SHIFT + " .. key:lower()
+	local snap_shortcut = "SUPER + " .. key:lower()
 	hl.unbind(snap_shortcut)
 	hl.bind(snap_shortcut, function()
 		snap_window_to_half(dx, dy)
 	end, { description = "Snap window to the " .. key:lower() .. " half" })
+
+	local workspace_shortcut = "SUPER + SHIFT + " .. key:lower()
+	hl.unbind(workspace_shortcut)
+	hl.bind(workspace_shortcut, hl.dsp.focus({ workspace = workspace }), {
+		description = workspace == "e-1" and "Switch to previous workspace" or "Switch to next workspace",
+	})
 end
 
 local function app_key(window)
