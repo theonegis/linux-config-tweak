@@ -29,6 +29,21 @@ async function test() {
       if (message.type() === 'error') browserErrors.push(message.text());
     });
     await page.goto(origin);
+    const sidebarToggle = page.getByRole('button', { name: '最近文档', exact: true });
+    assert.equal(await sidebarToggle.count(), 1, 'The app must expose a recent documents toggle');
+    const sidebar = page.locator('.sidebar');
+    await sidebar.waitFor();
+    const expandedEditor = await page.locator('#editor-host').boundingBox();
+    await sidebarToggle.click();
+    await sidebar.waitFor({ state: 'hidden' });
+    assert.equal(await sidebarToggle.getAttribute('aria-expanded'), 'false');
+    const fullEditor = await page.locator('#editor-host').boundingBox();
+    assert.ok(fullEditor.width > expandedEditor.width);
+    await page.reload();
+    await sidebarToggle.waitFor();
+    assert.equal(await sidebarToggle.getAttribute('aria-expanded'), 'false');
+    await sidebarToggle.click();
+    await sidebar.waitFor();
     await page.getByRole('button', { name: '新建', exact: true }).waitFor();
     const editor = page.locator('.ProseMirror[contenteditable=true]').first();
     await editor.click();
@@ -104,7 +119,7 @@ async function test() {
     assert.deepEqual(written, [0x50, 0x4b, 0x03, 0x04]);
     assert.deepEqual(externalRequests, []);
     assert.deepEqual(pageErrors, []);
-    console.log('Passed: offline editing, window lock, draft recovery, DOCX round trip, isolated undo, failed import recovery, recent docs and file-handle write-back.');
+    console.log('Passed: persistent sidebar toggle, offline editing, window lock, draft recovery, DOCX round trip, isolated undo, failed import recovery, recent docs and file-handle write-back.');
   } finally {
     await browser.close();
     await rm(downloads, { recursive: true, force: true });

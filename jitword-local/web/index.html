@@ -26,6 +26,7 @@
       <div id="status" role="status">正在加载编辑器…</div>
     </div>
     <div class="actions" role="group" aria-label="文档操作">
+      <button id="toggle-recent" type="button" aria-controls="recent-panel" aria-expanded="true">最近文档</button>
       <button id="new" type="button" title="Ctrl+N" disabled>新建</button>
       <button id="open" type="button" title="Ctrl+O" disabled>打开</button>
       <button id="save" class="primary" type="button" title="Ctrl+S" disabled>保存</button>
@@ -42,7 +43,7 @@
     </div>
   </header>
   <div class="workspace">
-    <aside class="sidebar">
+    <aside id="recent-panel" class="sidebar">
       <h2 id="recent-heading">最近文档</h2>
       <nav id="recent" aria-labelledby="recent-heading"></nav>
       <p class="file-hint">也可以拖入 DOCX、Markdown、HTML 或 JSON 文件。</p>

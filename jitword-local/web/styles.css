@@ -76,6 +76,7 @@ body { margin: 0; height: 100dvh; display: grid; grid-template-rows: auto minmax
 }
 .export-menu button { border-color: transparent; text-align: left; }
 .workspace { isolation: isolate; min-height: 0; display: grid; grid-template-columns: 218px minmax(0, 1fr); }
+.workspace.sidebar-hidden { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
 .sidebar {
   display: flex;
   flex-direction: column;
@@ -84,6 +85,7 @@ body { margin: 0; height: 100dvh; display: grid; grid-template-rows: auto minmax
   background: #f5f7fa;
   border-right: 1px solid var(--border);
 }
+.sidebar[hidden] { display: none; }
 .sidebar h2 { font-size: 13px; font-weight: 650; margin: 0 8px 12px; }
 #recent { overflow: auto; min-height: 0; }
 .recent-document {

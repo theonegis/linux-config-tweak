@@ -1,6 +1,8 @@
 const title = document.querySelector('#document-title');
 const status = document.querySelector('#status');
 const recent = document.querySelector('#recent');
+const recentPanel = document.querySelector('#recent-panel');
+const recentToggle = document.querySelector('#toggle-recent');
 const fileInput = document.querySelector('#file-input');
 const dropOverlay = document.querySelector('#drop-overlay');
 const editorHost = document.querySelector('#editor-host');
@@ -17,6 +19,7 @@ const formats = {
 };
 const recentDocuments = new Map();
 const lastDocumentKey = 'jitword-local-current';
+const recentHiddenKey = 'jitword-local-recent-hidden';
 let db;
 let editor;
 let current;
@@ -24,6 +27,19 @@ let draftTimer;
 let draftRevision = 0;
 let savedRevision = 0;
 let busy = true;
+
+function setRecentHidden(hidden) {
+  recentPanel.hidden = hidden;
+  recentPanel.parentElement.classList.toggle('sidebar-hidden', hidden);
+  recentToggle.setAttribute('aria-expanded', String(!hidden));
+}
+
+setRecentHidden(localStorage.getItem(recentHiddenKey) === 'true');
+recentToggle.addEventListener('click', () => {
+  const hidden = !recentPanel.hidden;
+  setRecentHidden(hidden);
+  localStorage.setItem(recentHiddenKey, String(hidden));
+});
 
 function setStatus(message, kind = '') {
   status.textContent = message;
