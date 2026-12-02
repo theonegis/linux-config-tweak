@@ -48,8 +48,8 @@
 ### 暖白与松绿外观
 
 - 普通窗口使用松绿焦点描边 `#316B53` 与灰绿非焦点描边 `#8D978A`。主窗以 16 个逻辑像素的圆角为基准，圆角曲率为 `3.2`，非焦点窗口变暗幅度为 `8%`。窗口样式在 Dux 生成的布局及颜色设置后应用。[`hyprland.lua`](config/hypr/hyprland.lua)
-- 窗口打开时从上方滑入，约 155 毫秒。最大化与还原在原窗口和目标区域之间缩放，约 145 毫秒。关闭时向中心轻缩至原尺寸的 96%，同时在约 120 毫秒内渐隐。[`hyprland.lua`](config/hypr/hyprland.lua)
-- 单独最小化窗口时，插件让窗口快照从当前位置向下滑动并淡出，约 130 毫秒。实际窗口立即隐藏，可从 Dock 恢复。插件未加载时直接最小化。批量显示桌面采用即时切换。[`window-actions.lua`](config/hypr/window-actions.lua) · [`native-window-controls.cpp`](config/hypr/plugins/native-window-controls.cpp)
+- 窗口打开时从所在显示器的顶部滑入并淡入，关闭时从当前位置向屏幕底边滑动并线性淡出，各用时120毫秒。最大化与还原在原窗口和目标区域之间缩放，约145毫秒。[`hyprland.lua`](config/hypr/hyprland.lua)
+- 单独最小化采用120毫秒的 Genie 效果。GLSL让窗口快照靠近 Dock 的一侧先收窄，再收进当前显示器上对应的应用图标。图标位置不可用时，快照收向当前屏幕底部中央。实际窗口立即隐藏，可从 Dock 恢复。插件未加载时直接最小化。批量显示桌面采用即时切换。[`window-actions.lua`](config/hypr/window-actions.lua) · [`native-window-controls.cpp`](config/hypr/plugins/native-window-controls.cpp)
 - Dock 只在主屏 `eDP-1` 底部显示，使用任务栏模式，横跨主屏宽度，图标居中。图标尺寸为 40 像素，间距为 12 像素，背景不透明度为 90%。Dock 图层以背景模糊呈现磨砂效果，悬停图标按余弦曲线放大到 `112%`。全新安装采用仓库的 Dock 样式。已有 Dock 可在 Dux 的 Dock 外观设置里填入这些数值，沿用自己的固定项目和顺序。[`settings.json`](config/dms/settings.json)
 - 四指上滑、`Mod+A` 和 `Alt+Tab` 共用参考 Liquid Glass 材质的面板。暖白半透明渐变、内沿高光和背景模糊构成玻璃效果，选中的项目带松绿细描边。面板外的松绿遮罩不透明度约为 `20%`，Hyprland 图层规则用 `ignore_alpha = 0.70` 将模糊限定在面板内。四指上滑和 `Mod+A` 的总览上浮 12 个逻辑像素并淡入，`Alt+Tab` 即时显示图标，图标面板和图标按 1.2 倍布局，图标网格的外边距为 10 个逻辑像素。[`window-thumbnails.qml`](config/hypr/window-thumbnails.qml) · [Hyprland 图层规则](https://wiki.hypr.land/0.57.0/configuring/core/rules/layer-rules/) · [Apple 材质设计指南](https://developer.apple.com/design/human-interface-guidelines/materials)
 
@@ -74,7 +74,7 @@
 
 此前 GenOffice 的保存确认框还有一处 GTK 3 样式调整。该调整针对空标题栏的上角和底色，由 GTK 3 主题模块加载。[`data/gtk-3.0/modules/desktop-theme.c`](data/gtk-3.0/modules/desktop-theme.c)
 
-**验证。** 用 `hyprctl plugin list` 确认加载了 `native-window-controls` 1.19。可用 `hyprctl -j clients` 查看弹窗标签，再以地址查询 `hyprctl getprop 'address:<窗口地址>' rounding`。带有 `app-popup-opaque` 的弹窗应为 `12`，其余由应用绘制边缘的弹窗应为 `0`。两类的 `border_size` 都应为 `0`。
+**验证。** 用 `hyprctl plugin list` 确认加载了 `native-window-controls` 1.20。可用 `hyprctl -j clients` 查看弹窗标签，再以地址查询 `hyprctl getprop 'address:<窗口地址>' rounding`。带有 `app-popup-opaque` 的弹窗应为 `12`，其余由应用绘制边缘的弹窗应为 `0`。两类的 `border_size` 都应为 `0`。
 
 XWayland 窗口提供有效的 `_GTK_FRAME_EXTENTS` 时，插件会按四边声明的边距，将系统描边画到内容边缘。ONLYOFFICE 的浮动主窗口还会按同一边距裁去外圈，并让窗口内容与描边共用 Hyprland 的圆角。窗口规则关闭该浮窗外圈原有的阴影和模糊。插件响应边距属性的更新，窗口大小和输入区域仍由客户端管理。WPS 使用它自己的裁切规则。
 
@@ -315,11 +315,12 @@ hyprctl reload
 每次登录 Hyprland 时，Lua 会启动检查脚本。脚本比对当前会话和磁盘上 Hyprland 的版本、ABI 和可执行文件。系统更新后仍在运行旧会话时，重新登录即可在新会话检查。首次使用，或合成器构建、插件源码、窗口规则和测试代码变化时，脚本会用匹配的开发头文件重新编译，并在隔离的嵌套 Hyprland 中加载候选插件。
 
 - **Wayland。** GTK 4 测试检查主窗口和浮动对话框的分类、圆角规则，以及客户端实际收到的平铺边状态。
+- **Genie 最小化。** 嵌套会话检查窗口移入独立特殊工作区，并用截图确认快照在动画中向 Dock 方向收窄。
 - **WPS 和 XWayland。** 使用 [XWayland 测试窗口](config/hypr/plugins/wps-xwayland-probe.c) 复现 WPS 的 `wpsoffice` 窗口类别、10 像素自绘边框和发出或省略 `_NET_WM_MOVERESIZE` 的行为。检查器截取四边像素，确认焦点描边与窗体贴合。虚拟鼠标再验证达到拖动阈值后恢复原尺寸、保持标题栏抓取位置、跟随移动和在松开后停止。测试窗口无需安装 WPS。
 
 编译以及 Wayland 和 XWayland 测试全部通过后才登记并加载构建产物。相同构建下次登录可复用通过验证的二进制，脚本会校验其摘要。失败时本次启动跳过插件加载，可查看 `${XDG_STATE_HOME:-$HOME/.local/state}/native-window-controls/last-check.log`。
 
-依赖包括 Python 3.11 以上、提供 GTK 4 绑定的 PyGObject、`dbus-run-session`、`g++`、`cc`、`pkg-config`、匹配合成器构建的 Hyprland 和 Lua 开发头文件，以及 Xwayland、`grim`、XCB 和 Wayland 客户端开发文件。
+依赖包括 Python 3.11 以上、提供 GTK 4 绑定的 PyGObject、`dbus-run-session`、`g++`、`cc`、`pkg-config`、匹配合成器构建的 Hyprland 和 Lua 开发头文件，以及 Xwayland、`grim`、XCB、OpenGL ES和 Wayland 客户端开发文件。
 
 在 Hyprland 会话中手动重新编译并检查，保留当前会话中的插件状态。
 
@@ -331,7 +332,7 @@ python3 "${XDG_CONFIG_HOME:-$HOME/.config}/hypr/plugins/check-native-window-cont
 
 ### 构建本地模块
 
-下面的命令从本目录运行。TrayArtwork 使用 Qt 6 的 `moc` 与开发库。
+下面的命令从本目录运行。TrayArtwork 使用 Qt 6 的 `moc`、QtGui 私有头文件和 Wayland 客户端开发库。
 
 ```bash
 data_home="${XDG_DATA_HOME:-$HOME/.local/share}"
@@ -339,10 +340,11 @@ build_dir=$(mktemp -d)
 
 tray=data/dms/tray-uniform/modules/TrayArtwork
 qt_moc=/usr/lib/qt6/moc
-"$qt_moc" $(pkg-config --cflags Qt6Qml Qt6Quick) "$tray/alpha-bounds.cpp" \
+qt_qpa="$(pkg-config --variable=includedir Qt6Gui)/QtGui/$(pkg-config --modversion Qt6Gui)/QtGui"
+"$qt_moc" $(pkg-config --cflags Qt6Qml Qt6Quick wayland-client) "$tray/alpha-bounds.cpp" \
   -o "$build_dir/alpha-bounds.moc"
-g++ -std=c++17 -O2 -fPIC -shared -I"$build_dir" "$tray/alpha-bounds.cpp" \
-  $(pkg-config --cflags --libs Qt6Qml Qt6Quick) -o "$build_dir/libtrayartwork.so"
+g++ -std=c++17 -O2 -fPIC -shared -I"$build_dir" -I"$qt_qpa" "$tray/alpha-bounds.cpp" \
+  $(pkg-config --cflags --libs Qt6Qml Qt6Quick wayland-client) -o "$build_dir/libtrayartwork.so"
 install -Dm755 "$build_dir/libtrayartwork.so" \
   "$data_home/dms/tray-uniform/modules/TrayArtwork/libtrayartwork.so"
 

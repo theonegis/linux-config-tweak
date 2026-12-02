@@ -222,13 +222,17 @@ def compile_modules(stage):
         output.parent.mkdir(parents=True, exist_ok=True)
         subprocess.run([compiler, "-O2", "-fPIC", "-shared", *args, "-o", output], check=True)
 
-    qt = ("Qt6Qml", "Qt6Quick")
+    qt = ("Qt6Qml", "Qt6Quick", "wayland-client")
+    qt_headers = Path(subprocess.check_output([pkg, "--variable=includedir", "Qt6Gui"], text=True).strip())
+    qt_version = subprocess.check_output([pkg, "--modversion", "Qt6Gui"], text=True).strip()
+    qpa_headers = qt_headers / "QtGui" / qt_version / "QtGui"
     moc = Path(subprocess.check_output([pkg, "--variable=libexecdir", "Qt6Core"], text=True).strip()) / "moc"
     if not moc.is_file():
         moc = Path(path_command("moc6", "moc-qt6", "/usr/lib/qt6/moc"))
     source = ROOT / "data" / TRAY / "modules/TrayArtwork/alpha-bounds.cpp"
     subprocess.run([moc, *flags("--cflags", *qt), source, "-o", build / "alpha-bounds.moc"], check=True)
-    build_module(gpp, ["-std=c++17", "-I", build, source, *flags("--cflags", "--libs", *qt)], data / TRAY_LIBRARY)
+    build_module(gpp, ["-std=c++17", "-I", build, "-I", qpa_headers, source,
+                       *flags("--cflags", "--libs", *qt)], data / TRAY_LIBRARY)
     gtk = ROOT / "data/gtk-3.0/modules/desktop-theme.c"
     build_module(cc, [gtk, *flags("--cflags", "--libs", "gtk+-3.0", "gmodule-2.0")], data / GTK_MODULE)
 

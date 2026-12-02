@@ -3,6 +3,7 @@
 #include <hyprland/src/desktop/state/WindowState.hpp>
 #include <hyprland/src/desktop/state/ViewHitTester.hpp>
 #include <hyprland/src/desktop/rule/windowRule/WindowRuleApplicator.hpp>
+#include <hyprland/src/desktop/view/LayerSurface.hpp>
 #include <hyprland/src/desktop/view/Popup.hpp>
 #include <hyprland/src/desktop/view/WLSurface.hpp>
 #include <hyprland/src/desktop/view/window/Window.hpp>
@@ -20,10 +21,12 @@
 #include <hyprland/src/plugins/PluginAPI.hpp>
 #include <hyprland/src/plugins/HookSystem.hpp>
 #include <hyprland/src/protocols/XDGShell.hpp>
+#include <hyprland/src/protocols/LayerShell.hpp>
 #include <hyprland/src/protocols/core/Compositor.hpp>
 #include <hyprland/src/render/Context.hpp>
 #include <hyprland/src/render/ElementRenderer.hpp>
 #include <hyprland/src/render/Framebuffer.hpp>
+#include <hyprland/src/render/OpenGL.hpp>
 #include <hyprland/src/render/Renderer.hpp>
 #include <hyprland/src/render/Texture.hpp>
 #include <hyprland/src/render/pass/BorderPassElement.hpp>
@@ -35,7 +38,9 @@
 #include <algorithm>
 #include <array>
 #include <chrono>
+#include <cmath>
 #include <cstdlib>
+#include <filesystem>
 #include <fstream>
 #include <memory>
 #include <optional>
@@ -92,33 +97,229 @@ struct WpsTitlebarPress {
 
 std::optional<WpsTitlebarPress> wpsTitlebarPress;
 
-constexpr auto minimizeDuration = std::chrono::milliseconds(130);
+constexpr auto minimizeDuration = std::chrono::milliseconds(120);
 
-struct MinimizeSlide {
+enum class DockEdge : GLint { Bottom, Top, Right, Left };
+
+struct GenieTarget {
+    CBox box;
+    DockEdge edge = DockEdge::Bottom;
+};
+
+constexpr auto genieVertexShader = R"GLSL(#version 300 es
+precision highp float;
+uniform mat3 proj;
+uniform vec4 sourceBox;
+uniform vec4 targetBox;
+uniform float progress;
+uniform int edge;
+out vec2 uv;
+
+// Work in coordinates with the Dock below the window, regardless of its edge.
+vec2 toDockAxes(vec2 point) {
+    if (edge == 1) return vec2(point.x, -point.y);
+    if (edge == 2) return point.yx;
+    if (edge == 3) return vec2(point.y, -point.x);
+    return point;
+}
+
+vec2 fromDockAxes(vec2 point) {
+    if (edge == 3) return vec2(-point.y, point.x);
+    return toDockAxes(point);
+}
+
+void main() {
+    float side = float(gl_VertexID % 2);
+    float row = float(gl_VertexID / 2) / 64.0;
+    vec2 sourceA = toDockAxes(sourceBox.xy);
+    vec2 sourceB = toDockAxes(sourceBox.zw);
+    vec2 targetA = toDockAxes(targetBox.xy);
+    vec2 targetB = toDockAxes(targetBox.zw);
+    vec2 source = mix(min(sourceA, sourceB), max(sourceA, sourceB), vec2(side, row));
+    vec2 target = mix(min(targetA, targetB), max(targetA, targetB), vec2(side, row));
+
+    // Pull the rows closest to the Dock inward first, then collapse the height.
+    float delay = 0.38 * (1.0 - smoothstep(0.0, 1.0, row));
+    float pinch = smoothstep(delay, 0.92, progress);
+    float fall = smoothstep(0.08, 1.0, progress);
+    vec2 position = fromDockAxes(mix(source, target, vec2(pinch, fall)));
+    uv = fromDockAxes(source);
+    gl_Position = vec4((proj * vec3(position, 1.0)).xy, 0.0, 1.0);
+}
+)GLSL";
+
+constexpr auto genieFragmentShader = R"GLSL(#version 300 es
+precision highp float;
+uniform sampler2D tex;
+uniform float progress;
+in vec2 uv;
+out vec4 color;
+
+void main() {
+    color = texture(tex, uv) * (1.0 - smoothstep(0.83, 1.0, progress));
+}
+)GLSL";
+
+struct MinimizeAnimation {
     PHLWINDOWREF window;
     PHLMONITORREF monitor;
     PHLWORKSPACEREF origin;
     std::string destination;
     SP<Render::IFramebuffer> snapshot;
+    CBox source;
+    GenieTarget target;
     CBox damage;
     Vector2D size;
-    double travel;
+    double scale;
+    wl_output_transform transform;
     Time::steady_tp started;
 };
 
-std::optional<MinimizeSlide> minimizeSlide;
+std::optional<MinimizeAnimation> minimizeAnimation;
 SP<CEventLoopTimer> minimizeTimer;
 CHyprSignalListener minimizeRender;
+SP<CShader> genieShader;
+bool genieShaderAttempted = false;
 
-void clearMinimizeSlide() {
-    if (!minimizeSlide)
-        return;
-    if (const auto monitor = minimizeSlide->monitor.lock())
-        monitor->addDamage(minimizeSlide->damage);
-    minimizeSlide.reset();
+std::optional<GenieTarget> findDockIcon(std::string_view address, const PHLMONITOR& monitor) {
+    if (address.starts_with("0x"))
+        address.remove_prefix(2);
+    const auto* runtime = std::getenv("XDG_RUNTIME_DIR");
+    const auto* instance = std::getenv("HYPRLAND_INSTANCE_SIGNATURE");
+    if (!runtime || !instance)
+        return std::nullopt;
+
+    const auto path = std::filesystem::path(runtime) / "hypr" / instance / "dms-dock-icons-v1";
+    std::error_code error;
+    const auto modified = std::filesystem::last_write_time(path, error);
+    if (error || std::filesystem::file_time_type::clock::now() - modified > std::chrono::seconds(3))
+        return std::nullopt;
+
+    std::ifstream icons(path);
+    std::string windowAddress, edgeName;
+    pid_t pid;
+    uint32_t surfaceId;
+    CBox icon;
+    while (icons >> windowAddress >> pid >> surfaceId >> edgeName >> icon.x >> icon.y >> icon.w >> icon.h) {
+        if (windowAddress != address || !std::isfinite(icon.x) || !std::isfinite(icon.y) ||
+            !std::isfinite(icon.w) || !std::isfinite(icon.h) || icon.w <= 0 || icon.h <= 0)
+            continue;
+        if (edgeName != "bottom" && edgeName != "top" && edgeName != "right" && edgeName != "left")
+            continue;
+        const auto edge = edgeName == "top" ? DockEdge::Top : edgeName == "right" ? DockEdge::Right :
+            edgeName == "left" ? DockEdge::Left : DockEdge::Bottom;
+        for (const auto& layers : monitor->m_layerSurfaceLayers) {
+            for (const auto& reference : layers) {
+                const auto layer = reference.lock();
+                if (!layer || !layer->mapped() || (layer->m_namespace != "dms:dock" && layer->m_namespace != "dms:frame") ||
+                    layer->isHiddenByFullscreen(monitor) || layer->getPID() != pid)
+                    continue;
+                const auto shell = layer->m_layerSurface.lock();
+                const auto surface = shell ? shell->m_surface.lock() : nullptr;
+                const auto resource = surface ? surface->getResource() : nullptr;
+                if (!resource || !resource->resource() || wl_resource_get_id(resource->resource()) != surfaceId)
+                    continue;
+                const auto box = layer->surfaceLogicalBox();
+                if (!box || !icon.inside(CBox{{}, box->size()}))
+                    continue;
+                auto target = icon.copy().translate(box->pos() - monitor->m_position).scale(monitor->m_scale);
+                target = target.intersection(CBox{{}, monitor->m_transformedSize});
+                if (!target.empty())
+                    return GenieTarget{target, edge};
+            }
+        }
+    }
+    return std::nullopt;
 }
 
-int startMinimizeSlide(lua_State* lua) {
+class GeniePass final : public IPassElement {
+  public:
+    GeniePass(const MinimizeAnimation& animation, float progress)
+        : m_texture(animation.snapshot->getTexture()), m_source(animation.source), m_target(animation.target),
+          m_damage(animation.damage), m_size(animation.size), m_scale(animation.scale), m_progress(progress) {}
+
+    const char* passName() override { return "GeniePass"; }
+    ePassElementType type() override { return EK_CUSTOM; }
+    bool needsLiveBlur(Render::CRenderContext&) override { return false; }
+    bool needsPrecomputeBlur(Render::CRenderContext&) override { return false; }
+    std::optional<CBox> boundingBox(Render::CRenderContext&) override { return m_damage.copy().scale(1 / m_scale); }
+
+    std::vector<UP<IPassElement>> draw(Render::CRenderContext& ctx) override {
+        const auto gl = g_pHyprRenderer->glBackend();
+        if (!gl)
+            return {};
+        if (!genieShaderAttempted) {
+            genieShaderAttempted = true;
+            auto candidate = makeShared<CShader>();
+            if (candidate->createProgram(genieVertexShader, genieFragmentShader, true, true))
+                genieShader = std::move(candidate);
+        }
+        if (!genieShader) {
+            std::vector<UP<IPassElement>> fallback;
+            fallback.push_back(makeUnique<CTexPassElement>(CTexPassElement::SRenderData{
+                .tex = m_texture,
+                .box = {0, std::min(m_size.y, m_source.h * 0.23) * m_progress, m_size.x, m_size.y},
+                .a = 1.0F - m_progress,
+            }));
+            return fallback;
+        }
+
+        auto damage = ctx.m_data.damage.copy().intersect(m_damage);
+        if (!ctx.m_data.clipBox.empty())
+            damage.intersect(ctx.m_data.clipBox);
+        if (damage.empty())
+            return {};
+
+        const auto shader = gl->useShader(genieShader);
+        const auto projection = g_pHyprRenderer->projectBoxToTarget(ctx, CBox{{}, m_size});
+        shader->setUniformMatrix3fv(SHADER_PROJ, 1, GL_TRUE, projection.getMatrix());
+        shader->setUniformInt(SHADER_TEX, 0);
+        const auto setBox = [&](const char* uniform, const CBox& box) {
+            glUniform4f(glGetUniformLocation(shader->program(), uniform), box.x / m_size.x, box.y / m_size.y,
+                        (box.x + box.w) / m_size.x, (box.y + box.h) / m_size.y);
+        };
+        setBox("sourceBox", m_source);
+        setBox("targetBox", m_target.box);
+        glUniform1f(glGetUniformLocation(shader->program(), "progress"), m_progress);
+        glUniform1i(glGetUniformLocation(shader->program(), "edge"), static_cast<GLint>(m_target.edge));
+
+        const bool wasBlending = gl->blendEnabled();
+        gl->blend(true);
+        gl->setActiveTexture(GL_TEXTURE0);
+        m_texture->bind();
+        m_texture->setTexParameter(GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+        m_texture->setTexParameter(GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+        glBindVertexArray(shader->getUniformLocation(SHADER_SHADER_VAO));
+        damage.forEachRect([&](const auto& box) {
+            gl->scissor(ctx, &box, ctx.m_data.transformDamage);
+            glDrawArrays(GL_TRIANGLE_STRIP, 0, 2 * 65);
+        });
+        gl->disableScissor();
+        glBindVertexArray(0);
+        m_texture->unbind();
+        gl->blend(wasBlending);
+        return {};
+    }
+
+  private:
+    SP<Render::ITexture> m_texture;
+    CBox m_source;
+    GenieTarget m_target;
+    CBox m_damage;
+    Vector2D m_size;
+    double m_scale;
+    float m_progress;
+};
+
+void clearMinimizeAnimation() {
+    if (!minimizeAnimation)
+        return;
+    if (const auto monitor = minimizeAnimation->monitor.lock())
+        monitor->addDamage(minimizeAnimation->damage);
+    minimizeAnimation.reset();
+}
+
+int startMinimizeAnimation(lua_State* lua) {
     const std::string_view address = luaL_checkstring(lua, 1);
     const std::string_view destination = luaL_checkstring(lua, 2);
     const CConfigValue<Config::INTEGER> animations("animations:enabled");
@@ -138,46 +339,53 @@ int startMinimizeSlide(lua_State* lua) {
         if (!snapshot || !snapshot->getTexture())
             break;
 
-        clearMinimizeSlide();
-        auto damage = window->getFullWindowBoundingBox().translate(-monitor->m_position).scale(monitor->m_scale);
-        const double travel = std::clamp(damage.h * 0.23, 48.0 * monitor->m_scale, 144.0 * monitor->m_scale);
-        damage.h += travel;
-        minimizeSlide = MinimizeSlide{window, monitor, origin, std::string(destination), std::move(snapshot),
-                                     damage.round(), monitor->m_transformedSize, travel, Time::steadyNow()};
+        const auto size = monitor->m_transformedSize;
+        const CBox output{{}, size};
+        const auto source = window->getFullWindowBoundingBox().translate(-monitor->m_position)
+                                .scale(monitor->m_scale).intersection(output);
+        if (source.empty())
+            break;
+        const double iconSize = std::min({28.0 * monitor->m_scale, size.x, size.y});
+        const auto target = findDockIcon(address, monitor).value_or(GenieTarget{
+            .box = {(size.x - iconSize) / 2, size.y - iconSize, iconSize, iconSize},
+        });
+        const Vector2D topLeft{std::min(source.x, target.box.x), std::min(source.y, target.box.y)};
+        const auto bottomRight = source.extent().getComponentMax(target.box.extent())
+            .getComponentMax(source.extent() + Vector2D{0.0, source.h * 0.23});
+        const auto damage = CBox{topLeft, bottomRight - topLeft}.expand(1).intersection(output).round();
+
+        clearMinimizeAnimation();
+        minimizeAnimation = MinimizeAnimation{window, monitor, origin, std::string(destination), std::move(snapshot),
+                                              source, target, damage, size, monitor->m_scale, monitor->m_transform, Time::steadyNow()};
         minimizeTimer->updateTimeout(minimizeDuration);
-        monitor->addDamage(minimizeSlide->damage);
+        monitor->addDamage(damage);
         break;
     }
     return 0;
 }
 
-void renderMinimizeSlide(const Event::SRenderStageEvent& event) {
-    if (!minimizeSlide || event.stage != RENDER_POST_WINDOWS || !event.context || event.monitor != minimizeSlide->monitor)
+void renderMinimizeAnimation(const Event::SRenderStageEvent& event) {
+    if (!minimizeAnimation || event.stage != RENDER_POST_WINDOWS || !event.context || event.monitor != minimizeAnimation->monitor)
         return;
     auto& context = event.context->get();
     if (context.m_mode != Render::RENDER_MODE_NORMAL || context.m_renderingSnapshot || context.m_renderingCapture)
         return;
 
-    const auto& slide = *minimizeSlide;
-    const auto window = slide.window.lock();
-    const auto origin = slide.origin.lock();
+    const auto& animation = *minimizeAnimation;
+    const auto window = animation.window.lock();
+    const auto origin = animation.origin.lock();
     const auto& monitor = event.monitor;
-    if (!validMapped(window) || window->workspaceAddress() != slide.destination || !origin ||
+    if (!validMapped(window) || window->workspaceAddress() != animation.destination || !origin ||
         (monitor->m_activeSpecialWorkspace ? monitor->m_activeSpecialWorkspace : monitor->m_activeWorkspace) != origin ||
-        monitor->m_transformedSize != slide.size) {
-        clearMinimizeSlide();
+        monitor->m_transformedSize != animation.size || monitor->m_scale != animation.scale || monitor->m_transform != animation.transform) {
+        clearMinimizeAnimation();
         return;
     }
 
-    const double progress = std::clamp(std::chrono::duration<double>(Time::steadyNow() - slide.started) /
+    const double progress = std::clamp(std::chrono::duration<double>(Time::steadyNow() - animation.started) /
         std::chrono::duration<double>(minimizeDuration), 0.0, 1.0);
-    const double opacity = 1.0 - progress;
-    Render::IHyprRenderer::addPassElement(context, makeUnique<CTexPassElement>(CTexPassElement::SRenderData{
-        .tex = slide.snapshot->getTexture(),
-        .box = {0, slide.travel * (1.0 - opacity * opacity), slide.size.x, slide.size.y},
-        .a = static_cast<float>(opacity),
-    }));
-    monitor->addDamage(slide.damage);
+    Render::IHyprRenderer::addPassElement(context, makeUnique<GeniePass>(animation, static_cast<float>(progress)));
+    monitor->addDamage(animation.damage);
 }
 
 using FitFloatingBox = CBox (*)(Layout::Floating::CDefaultFloatingAlgorithm*,
@@ -926,13 +1134,13 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
     for (const auto& window : Desktop::windowState()->windows())
         trackWindow(window);
 
-    if (HyprlandAPI::addLuaFunction(handle, "native_window_controls", "slide_minimize", startMinimizeSlide)) {
-        minimizeTimer = makeShared<CEventLoopTimer>(std::nullopt, [](SP<CEventLoopTimer>, void*) { clearMinimizeSlide(); }, nullptr);
+    if (HyprlandAPI::addLuaFunction(handle, "native_window_controls", "slide_minimize", startMinimizeAnimation)) {
+        minimizeTimer = makeShared<CEventLoopTimer>(std::nullopt, [](SP<CEventLoopTimer>, void*) { clearMinimizeAnimation(); }, nullptr);
         g_pEventLoopManager->addTimer(minimizeTimer);
-        minimizeRender = Event::bus()->m_events.render.stage.listen(renderMinimizeSlide);
+        minimizeRender = Event::bus()->m_events.render.stage.listen(renderMinimizeAnimation);
     }
 
-    return {"native-window-controls", "Native window controls and geometry.", "Local configuration", "1.19"};
+    return {"native-window-controls", "Native window controls and geometry.", "Local configuration", "1.20"};
 }
 
 APICALL EXPORT void PLUGIN_EXIT() {
@@ -941,7 +1149,13 @@ APICALL EXPORT void PLUGIN_EXIT() {
         g_pEventLoopManager->removeTimer(minimizeTimer);
         minimizeTimer.reset();
     }
-    clearMinimizeSlide();
+    clearMinimizeAnimation();
+    if (genieShader) {
+        if (const auto gl = g_pHyprRenderer->glBackend())
+            gl->makeEGLCurrent();
+        genieShader.reset();
+    }
+    genieShaderAttempted = false;
     windowOpened.reset();
     windowClosed.reset();
     fullscreenChanged.reset();

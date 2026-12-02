@@ -326,6 +326,47 @@ APP_ARTWORK_EDITS = (
 )
 
 
+DOCK_BUTTON = Path("Modules/Dock/DockAppButton.qml")
+DOCK_ICON_GEOMETRY_EDITS = (
+    (
+        DOCK_BUTTON,
+        "import QtQuick\n",
+        "import QtQuick\nimport TrayArtwork 1.0 as Genie\n",
+    ),
+    (
+        DOCK_BUTTON,
+        "    function isToplevelFocused(toplevel) {\n",
+        """    Genie.DockIconGeometry {
+        active: {
+            const context = root.dockApps?.surfaceContext;
+            return CompositorService.isHyprland && context?.kind === "dock" && context.live;
+        }
+        edge: root.dockApps?.surfaceContext?.axis?.edge ?? ""
+        icon: coreIcon.visible ? coreIcon : iconImg.visible ? iconImg : iconFallback.visible ? iconFallback : steamIconFallback
+        addresses: {
+            if (!active)
+                return [];
+            const windows = root.appData?.type === "grouped" ? root.getGroupedToplevels() : [root.getToplevelObject()];
+            return windows.map(window => CompositorService.hyprlandAddressFor(window));
+        }
+    }
+
+    function isToplevelFocused(toplevel) {
+""",
+    ),
+    (
+        DOCK_BUTTON,
+        "            Rectangle {\n                width: actualIconSize\n                height: actualIconSize\n                anchors.centerIn: parent\n                visible: !coreIcon.visible",
+        "            Rectangle {\n                id: iconFallback\n                width: actualIconSize\n                height: actualIconSize\n                anchors.centerIn: parent\n                visible: !coreIcon.visible",
+    ),
+    (
+        DOCK_BUTTON,
+        '            DIcon {\n                anchors.centerIn: parent\n                size: actualIconSize\n                name: "sports_esports"',
+        '            DIcon {\n                id: steamIconFallback\n                anchors.centerIn: parent\n                size: actualIconSize\n                name: "sports_esports"',
+    ),
+)
+
+
 def apply_optional_edits(ui, label, replacements):
     edits = {}
     for relative_path, before, after in replacements:
@@ -365,6 +406,7 @@ def prepare(binary, cache):
                 apply_optional_edits(ui, "Trash icon", TRASH_ICON_EDITS)
                 apply_optional_edits(ui, "automatic white edge icon", AUTO_DOCK_EDGE_EDITS)
                 apply_optional_edits(ui, "Colloid app artwork icon", APP_ARTWORK_EDITS)
+                apply_optional_edits(ui, "Dock icon geometry", DOCK_ICON_GEOMETRY_EDITS)
                 ui.chmod(ui.stat().st_mode | stat.S_IWUSR)
                 ui.rename(destination)
             finally:

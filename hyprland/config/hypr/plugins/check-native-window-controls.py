@@ -108,6 +108,23 @@ GLib.MainLoop().run()
 """
 
 
+GENIE_FIXTURE = """
+import gi
+gi.require_version("Gdk", "4.0")
+gi.require_version("Gtk", "4.0")
+from gi.repository import Gdk, GLib, Gtk
+
+Gtk.init()
+css = Gtk.CssProvider()
+css.load_from_data(b"window.genie-probe { background-color: #f0169c; }")
+Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+window = Gtk.Window(title="nwc-genie", default_width=320, default_height=200, decorated=False)
+window.add_css_class("genie-probe")
+window.present()
+GLib.MainLoop().run()
+"""
+
+
 def xdg(name, fallback):
     value = Path(os.environ.get(name) or fallback)
     return value if value.is_absolute() else fallback
@@ -553,6 +570,87 @@ def verify_maximized_floating_windows(env, output):
     LOG.info("两个浮动窗口切换、原生最大化和单独还原验证通过")
 
 
+def genie_frame_rows(env, region):
+    x, y, width, height = region
+    screenshot = subprocess.check_output(("grim", "-s", "1", "-t", "ppm", "-g",
+                                          f"{x},{y} {width}x{height}", "-"), env=env, timeout=5)
+    header = f"P6\n{width} {height}\n255\n".encode()
+    if not screenshot.startswith(header) or len(screenshot) != len(header) + width * height * 3:
+        raise ValueError("Genie 动画验证收到意外的截图尺寸")
+
+    # Sample horizontal spans of the magenta client at four-pixel intervals.
+    rows = []
+    for row in range(0, height, 4):
+        start = len(header) + row * width * 3
+        scanline = screenshot[start:start + width * 3]
+        count = sum(red > 80 and blue > 45 and green * 2 < min(red, blue)
+                    for red, green, blue in zip(scanline[::12], scanline[1::12], scanline[2::12]))
+        rows.append(count)
+    return rows
+
+
+def verify_genie_minimize(env, monitor, output):
+    def evaluate(script):
+        result = run("hyprctl", "eval", script, env=env)
+        if result != "ok":
+            raise ValueError(f"Genie 最小化操作失败\n{result}")
+
+    # Exercise the plugin effect by itself, with native workspace and window animations disabled.
+    evaluate('''
+        hl.animation({ leaf = "windows", enabled = false })
+        hl.animation({ leaf = "workspaces", enabled = false })
+        hl.animation({ leaf = "fade", enabled = false })
+        hl.config({ animations = { enabled = true } })
+    ''')
+    with subprocess_group([sys.executable, "-c", GENIE_FIXTURE], env, output) as fixture:
+        def current_window():
+            return next((client for client in query("clients", env) if client.get("pid") == fixture.pid
+                         and client["title"] == "nwc-genie" and client["mapped"]), None)
+
+        window = wait_for(current_window, fixture, "Genie 测试窗口")
+        address = window["address"]
+        selector = f"address:{address}"
+        origin = window["workspace"]["id"]
+        destination = f"special:minimized-{address}"
+        x, y = window["at"]
+        source_width, _ = window["size"]
+        center = monitor["x"] + monitor["width"] // 2
+        left, right = min(x, center - 32), max(x + source_width, center + 32)
+        region = (left, y, right - left, monitor["y"] + monitor["height"] - y)
+
+        for attempt in range(3):
+            if attempt:
+                evaluate(f'hl.dispatch(hl.dsp.window.move({{ window = "{selector}", workspace = "{origin}", follow = false }}))')
+            wait_for(lambda: max(genie_frame_rows(env, region)) >= source_width // 5, fixture, "Genie 窗口可见")
+            evaluate(f'''
+                hl.plugin.native_window_controls.slide_minimize("{address}", "{destination}")
+                hl.dispatch(hl.dsp.window.move({{ window = "{selector}", workspace = "{destination}", follow = false }}))
+                assert(hl.get_window("{selector}").workspace.addressable_name == "{destination}")
+            ''')
+
+            # Catch a visible taper at any point in the animation. A translated
+            # rectangle has essentially the same width in both interior rows.
+            tapered = False
+            deadline = time.monotonic() + 1
+            while time.monotonic() < deadline:
+                rows = [span for span in genie_frame_rows(env, region) if span]
+                if len(rows) >= 12:
+                    upper, lower = rows[len(rows) // 4], rows[3 * len(rows) // 4]
+                    if upper >= 12 and upper - lower >= upper * 0.20:
+                        tapered = True
+                        break
+
+            wait_for(lambda: not any(genie_frame_rows(env, region)), fixture, "Genie 动画结束")
+            minimized = current_window()
+            if not minimized or minimized["workspace"]["name"] != destination:
+                raise ValueError("Genie 最小化没有将窗口保存在独立工作区")
+            if tapered:
+                break
+        else:
+            raise ValueError("Genie 最小化截图中没有检测到向下收窄的窗口")
+    LOG.info("Genie 最小化动画与独立工作区验证通过")
+
+
 def smoke_test(hyprland, socket, artifact, probe, qt_probes, rules):
     # Keep the private Unix socket path within Linux's sockaddr_un limit.
     with tempfile.TemporaryDirectory(prefix="nwc-", dir="/tmp") as temporary:
@@ -609,6 +707,7 @@ def smoke_test(hyprland, socket, artifact, probe, qt_probes, rules):
                         verify_qt_dialog(env, monitors[0], probe, qt_probe, output)
                         verify_qt_dialog(env, monitors[0], probe, qt_probe, output, app_id=excluded_app)
                     verify_xwayland(env, nested, monitors[0], probe, output)
+                    verify_genie_minimize(env, monitors[0], output)
                     if nested.poll() is not None:
                         raise ValueError("嵌套 Hyprland 在测试期间退出")
             except (OSError, ValueError, subprocess.SubprocessError):
@@ -647,15 +746,15 @@ def verified_artifact(hyprland, build, socket, cache, force):
     headers = run("pkg-config", "--modversion", "hyprland")
     if headers != build["version"]:
         raise ValueError(f'Hyprland {build["version"]} 与开发头文件 {headers} 版本不一致')
-    flags = shlex.split(run("pkg-config", "--cflags", "hyprland", "xcb"))
-    xcb_libs = shlex.split(run("pkg-config", "--libs", "xcb"))
+    flags = shlex.split(run("pkg-config", "--cflags", "hyprland", "xcb", "glesv2"))
+    libraries = shlex.split(run("pkg-config", "--libs", "xcb", "glesv2"))
     LOG.info("正在为 Hyprland %s 编译插件", build["version"])
     with tempfile.TemporaryDirectory(prefix=".build-", dir=directory) as temporary:
         temporary = Path(temporary)
         snapshot = temporary / SOURCE.name
         candidate = temporary / artifact.name
         snapshot.write_bytes(source)
-        run("g++", "-std=c++23", "-O2", "-fPIC", "-shared", *flags, snapshot, "-o", candidate, *xcb_libs, timeout=90)
+        run("g++", "-std=c++23", "-O2", "-fPIC", "-shared", *flags, snapshot, "-o", candidate, *libraries, timeout=90)
         probe_snapshot = temporary / WPS_PROBE.name
         probe_snapshot.write_bytes(probe_source)
         probe = temporary / "wps-xwayland-probe"
