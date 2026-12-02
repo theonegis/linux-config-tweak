@@ -8,11 +8,11 @@
 
 | 操作 | 行为 |
 | --- | --- |
-| 四指上滑、`Mod+A` | 打开未最小化窗口的实时缩略图，点击即可切换 |
+| 四指上滑、`Mod+A` | 打开窗口总览，点击可切换或恢复已最小化的窗口 |
 | 四指下滑 | 关闭缩略图，并逐一最小化窗口以显示桌面 |
 | 四指横滑 | 切换工作区 |
 | 三指拖动 | 由触控板处理拖动 |
-| `Alt+Tab`、`Alt+Shift+Tab` | 显示 74 个逻辑像素的应用图标，向前或向后选中窗口。松开 Alt 即切换并关闭面板 |
+| `Alt+Tab`、`Alt+Shift+Tab` | 显示 74 个逻辑像素的应用图标，包含已最小化的窗口。松开 Alt 即切换到选中的窗口，最小化的窗口会恢复 |
 | `Mod+Tab`、`Mod+Shift+Tab` | 打开三维窗口预览，按住 Mod 正向或反向选窗，松开 Mod 激活，Esc 取消 |
 | `Mod+O`、`Mod+Space` | 分别打开 Dux 工作区总览和 Spotlight |
 | `Mod+H`、`Mod+M` | 分别最小化窗口、切换最大化 |
@@ -90,11 +90,11 @@ XWayland 窗口提供有效的 `_GTK_FRAME_EXTENTS` 时，插件会按四边声�
 
 ### 应用总览、最小化和切换
 
-- [`window-thumbnails.qml`](config/hypr/window-thumbnails.qml) 使用 Quickshell 的 Hyprland 窗口列表和 Wayland `ScreencopyView`，按焦点历史排列已映射的窗口。`Mod+A` 和四指上滑的总览包含最小化窗口，点击任意缩略图会关闭总览并激活对应窗口，最小化的窗口会先恢复。没有打开的窗口时，这两个操作直接结束。`Alt+Tab` 只在未最小化的窗口间循环，图标模式暂停窗口捕获。缩略图获取不到内容时显示应用图标。标题居中，英文使用 Inter，简体中文通过 [Fontconfig 回退配置](config/hypr/window-thumbnails-fonts.conf) 使用 Sarasa UI SC。
+- [`window-thumbnails.qml`](config/hypr/window-thumbnails.qml) 使用 Quickshell 的 Hyprland 窗口列表和 Wayland `ScreencopyView`，按焦点历史排列已映射的窗口。`Mod+A` 和四指上滑的总览以及 `Alt+Tab` 图标切换都包含最小化窗口。选中最小化窗口后，按窗口地址恢复并聚焦原窗口。`Alt+Tab` 图标模式暂停窗口捕获。缩略图获取不到内容时显示应用图标。标题居中，英文使用 Inter，简体中文通过 [Fontconfig 回退配置](config/hypr/window-thumbnails-fonts.conf) 使用 Sarasa UI SC。
 - [`open-apps.sh`](config/hypr/open-apps.sh) 在会话启动时预热缩略图服务，并通过 IPC 打开或关闭总览。缩略图进程设置 `QS_DISABLE_DMABUF=1`，这套桌面用共享内存捕获。图标切换和三维切换的按键及确认事件由 Hyprland 直接传给 Quickshell。一次切换期间保持窗口列表顺序，松开对应的修饰键后激活选中的窗口。
 - [`WindowStack.qml`](config/hypr/WindowStack.qml) 为 `Mod+Tab` 显示沿斜向排开的透视窗口。卡片左边较高，窗口越远，尺寸越小，间距也越紧。卡片使用窗口快照，连续按 Tab 时沿原方向平滑移动并循环回到队尾。叠放布局参考 [CKFlip3D 的 Cascade 演示](https://github.com/CYMERKAROL/CKFlip3D#showcase)。
 - [`window-actions.lua`](config/hypr/window-actions.lua) 为 `Mod+D` 记录本次最小化的窗口及其工作区。再次按键恢复这一批窗口，并回到原焦点。已经最小化的窗口可以继续通过 Dock 恢复。
-- [`window-actions.lua`](config/hypr/window-actions.lua) 给每个最小化窗口分配独立的特殊工作区。Dux 的当前工作区过滤会保留这些窗口，应用全部最小化时在 Dock 图标下显示一个小圆点。点击 Dock 图标按窗口地址恢复原窗口，点击 ChatGPT 托盘图标也会请求 Hyprland 恢复。普通浮窗在聚焦前提升，最大化窗口获得焦点时会把同一工作区里其他未固定的浮窗移到后方。
+- [`window-actions.lua`](config/hypr/window-actions.lua) 给每个最小化窗口分配独立的特殊工作区。Dux 的当前工作区过滤会保留这些窗口，应用全部最小化时在 Dock 图标下显示一个小圆点，图标保持原亮度。点击 Dock 图标按窗口地址恢复原窗口，点击 ChatGPT 托盘图标也会请求 Hyprland 恢复。普通浮窗在聚焦前提升，最大化窗口获得焦点时会把同一工作区里其他未固定的浮窗移到后方。
 - Warp 曾出现顶栏显示已聚焦、ChatGPT 窗口却仍盖在前面的现象。浮窗的焦点与叠放顺序是两份状态，给最大化窗口焦点还可能留下普通浮窗压在它上面。窗口缩略图、`Mod+Tab` 和 Dock 最终都使用上述置前逻辑。
 
 ### Dux 顶栏、Dock、截图和输入法
@@ -395,7 +395,7 @@ install -Dm755 "$bin_dir/screenshot-hidpi" "$data_home/dms/screenshot-hidpi"
 - 从菜单打开腾讯会议，用 `hyprctl clients -j` 确认 `wemeetapp` 的 `xwayland` 为 `false`，登录窗口大小与当前输出的缩放匹配。用 `xdg-mime query default x-scheme-handler/wemeet` 确认会议链接由同一桌面入口处理。
 - 在微信登录后的主窗中输入拼音并选择中文候选。调整主窗大小，关闭到托盘，再从应用菜单打开，核对窗口是否恢复到上次尺寸。
 - 从菜单打开 QQ，用 `hyprctl clients -j` 确认 `QQ` 窗口的 `xwayland` 为 `false`。
-- 按住 `Alt+Tab` 检查图标和选中框，分别先松开 Tab 和先松开 Alt，确认切换均由 Alt 松开触发。检查四指上滑总览包含最小化窗口，四指下滑能到桌面。
+- 最小化一个窗口，用 `Alt+Tab` 或 `Alt+Shift+Tab` 选中它，松开 Alt 后确认恢复原窗口。分别先松开 Tab 和先松开 Alt，确认都由 Alt 松开触发切换。所有窗口最小化时也能打开图标切换。检查四指上滑总览包含最小化窗口，四指下滑能到桌面。
 - 分别试三种截图和输入状态，检查候选皮肤、托盘字标及窗口缩略图的中英文字体。
 - 检查 Dock 的九点 Applications、Settings、Hylki、Warp 和垃圾桶。加入一个符合 Colloid 底板尺寸的白底图标，确认只出现一道细灰边。可用 `journalctl --user -u dms.service -b` 查看 Dux 更新后的覆盖结果。
 - 用 `gsettings get org.gnome.desktop.interface font-name` 确认 GTK 会话字体为 `Inter 11`。在 GTK 3、GTK 4、libadwaita、Qt 5 和 Qt 6 的界面中核对中英混排。Print Settings 的英文使用 Inter，中文字形回退到 Sarasa UI SC，并使用 Zorin 蓝色样式。

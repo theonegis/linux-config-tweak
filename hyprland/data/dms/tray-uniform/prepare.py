@@ -377,6 +377,20 @@ DOCK_INDICATOR_MODEL = """        %s {
 """
 
 
+DOCK_ICON_OPACITY_EDITS = tuple(
+    (
+        DOCK_BUTTON,
+        f"{visibility}\n                opacity: root.isMinimized ? 0.4 : 1\n",
+        f"{visibility}\n",
+    )
+    for visibility in (
+        "                visible: status === Image.Ready && !coreIcon.visible",
+        "                visible: !coreIcon.visible && iconImg.status !== Image.Ready && appData && appData.appId && !Paths.isSteamApp(appData.appId)",
+        "                visible: !coreIcon.visible && iconImg.status !== Image.Ready && appData && appData.appId && Paths.isSteamApp(appData.appId)",
+    )
+)
+
+
 MINIMIZED_WINDOW_EDITS = (
     (
         Path("Services/CompositorService.qml"),
@@ -548,6 +562,7 @@ def prepare(binary, cache):
                 apply_optional_edits(ui, "automatic white edge icon", AUTO_DOCK_EDGE_EDITS)
                 apply_optional_edits(ui, "Colloid app artwork icon", APP_ARTWORK_EDITS)
                 apply_optional_edits(ui, "Dock icon geometry", DOCK_ICON_GEOMETRY_EDITS)
+                apply_optional_edits(ui, "Dock icon opacity", DOCK_ICON_OPACITY_EDITS)
                 if apply_optional_edits(ui, "minimized Dock windows", MINIMIZED_WINDOW_EDITS):
                     apply_optional_edits(ui, "ChatGPT tray restoration", TRAY_WINDOW_ACTIVATION_EDITS)
                 ui.chmod(ui.stat().st_mode | stat.S_IWUSR)

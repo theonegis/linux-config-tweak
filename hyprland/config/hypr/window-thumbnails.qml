@@ -63,10 +63,11 @@ ShellRoot {
 
     function step(direction: int, requestedMode: string): void {
         if (mode !== requestedMode) {
-            if (!windows.length)
+            const candidates = windowsForMode(requestedMode);
+            if (!candidates.length)
                 return;
             // Keep order and delegates stable when the overlay receives focus.
-            cycleWindows = windows.slice();
+            cycleWindows = candidates.slice();
             startingAddress = Hyprland.activeToplevel?.address ?? "";
             steps = direction;
             mode = requestedMode;
@@ -93,6 +94,10 @@ ShellRoot {
             || workspace.startsWith("special:minimized-");
     }
 
+    function windowsForMode(requestedMode: string): list<HyprlandToplevel> {
+        return requestedMode === "stack" ? stackWindows : mappedWindows;
+    }
+
     function focusWindow(window: HyprlandToplevel): void {
         if (!window || !pickerWindows.includes(window))
             return;
@@ -110,14 +115,15 @@ ShellRoot {
         const second = b.lastIpcObject.focusHistoryID ?? -1;
         return (first < 0 ? Number.MAX_SAFE_INTEGER : first) - (second < 0 ? Number.MAX_SAFE_INTEGER : second);
     })
-    readonly property list<HyprlandToplevel> windows: mappedWindows.filter(window => !root.isMinimized(window))
+    readonly property list<HyprlandToplevel> stackWindows: mappedWindows.filter(window => !root.isMinimized(window))
+    readonly property list<HyprlandToplevel> cycleCandidates: windowsForMode(mode)
     readonly property list<HyprlandToplevel> pickerWindows: cycling ? cycleWindows : mappedWindows
-    onWindowsChanged: {
+    onCycleCandidatesChanged: {
         if (!cycling)
             return;
         const index = selection;
         const selected = cycleWindows[index];
-        const available = cycleWindows.filter(window => window && windows.includes(window));
+        const available = cycleWindows.filter(window => window && cycleCandidates.includes(window));
         if (available.length === cycleWindows.length)
             return;
         if (!available.length) {
