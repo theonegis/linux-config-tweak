@@ -12,8 +12,7 @@
 #include <wlr/types/wlr_pointer.h>
 #include <wlr/types/wlr_session_lock_v1.h>
 
-static const char *layout = "scrolling";
-static unsigned fingers, begins, ends, launcher_opens, launcher_closes, minimizes;
+static unsigned fingers, begins, ends, left_switches, right_switches;
 static double total_x, total_y;
 static bool ended_cancelled;
 
@@ -46,22 +45,13 @@ static int respond(int fd, uint32_t mask, void *data)
     (void)data;
     int client = accept4(fd, NULL, NULL, SOCK_CLOEXEC | SOCK_NONBLOCK);
     assert(client >= 0);
-    char request[384] = {0}, reply[384] = "{\"ok\":null}\n";
+    char request[384] = {0};
+    const char reply[] = "{\"ok\":null}\n";
     assert(read(client, request, sizeof(request) - 1) > 0);
-    if (strstr(request, "workspaces")) {
-        snprintf(reply, sizeof(reply), "{\"ok\":[{\"focused\":true,\"layout\":\"%s\"}]}\n", layout);
-    } else if (strstr(request, "\"windows\"")) {
-        snprintf(reply, sizeof(reply),
-                 "{\"ok\":[{\"minimizable\":true,\"minimized\":%s,\"id\":\"a\"},"
-                 "{\"minimizable\":true,\"minimized\":true,\"id\":\"b\"},"
-                 "{\"minimizable\":false,\"minimized\":false,\"id\":\"c\"}]}\n", minimizes ? "true" : "false");
-    } else if (strstr(request, "panel-open launcher")) {
-        ++launcher_opens;
-    } else if (strstr(request, "panel-close launcher")) {
-        ++launcher_closes;
-    } else if (strstr(request, "window-minimize")) {
-        assert(strstr(request, "\"a\""));
-        ++minimizes;
+    if (strstr(request, "window-focus-left")) {
+        ++left_switches;
+    } else if (strstr(request, "window-focus-right")) {
+        ++right_switches;
     } else {
         assert(!"unexpected IPC request");
     }
@@ -110,51 +100,43 @@ int main(void)
     wl_signal_add(&cursor->events.swipe_end, &end);
 
     swipe(cursor, loop, 4, -65, 1, false);
-    assert(begins == 1 && ends == 1 && fingers == 3 && total_x == -65 && total_y == 1);
-    swipe(cursor, loop, 4, 2, 65, false);
-    assert(begins == 1 && ends == 1 && fingers == 3 && total_x == 2 && total_y == 65);
-    layout = "stacking";
-    swipe(cursor, loop, 4, -65, 2, false);
-    assert(begins == 1 && ends == 1 && fingers == 3 && total_x == 0 && total_y == 65);
+    assert(begins == 1 && ends == 1 && fingers == 3 && total_x == 0 && total_y == 0);
+    assert(left_switches == 1 && right_switches == 0);
     swipe(cursor, loop, 4, 65, 2, false);
-    assert(begins == 1 && ends == 1 && fingers == 3 && total_x == 0 && total_y == -65);
-    swipe(cursor, loop, 4, 1, -65, false);
-    assert(launcher_opens == 1 && total_x == 0 && total_y == 0);
-    swipe(cursor, loop, 4, 1, 65, false);
-    assert(launcher_closes == 1 && minimizes == 1);
-    swipe(cursor, loop, 4, 1, 65, false);
-    assert(launcher_closes == 2 && minimizes == 1);
-    swipe(cursor, loop, 4, 1, -65, true);
-    assert(ended_cancelled && launcher_opens == 1 && minimizes == 1);
+    assert(right_switches == 1 && total_x == 0 && total_y == 0);
+    swipe(cursor, loop, 4, 2, 65, false);
+    assert(begins == 1 && ends == 1 && fingers == 3 && total_x == 0 && total_y == 65);
+    swipe(cursor, loop, 4, -2, -65, false);
+    assert(total_x == 0 && total_y == -65);
+    swipe(cursor, loop, 4, 20, 1, false);
+    assert(right_switches == 1 && total_y == 0);
+    swipe(cursor, loop, 4, -65, 1, true);
+    assert(ended_cancelled && left_switches == 1);
     swipe(cursor, loop, 3, -65, 0, false);
     assert(begins == 0 && ends == 0);
     swipe(cursor, loop, 2, -65, 0, false);
     assert(begins == 1 && ends == 1 && fingers == 2 && total_x == -65);
-    layout = "master";
-    swipe(cursor, loop, 4, -65, 0, false);
-    assert(fingers == 4);
 
     assert(!getenv("LD_PRELOAD"));
-    layout = "stacking";
     struct wlr_session_lock_manager_v1 *manager = wlr_session_lock_manager_v1_create(display);
     assert(manager);
     struct wlr_session_lock_v1 lock = {0};
     wl_signal_init(&lock.events.unlock);
     wl_signal_init(&lock.events.destroy);
     wl_signal_emit_mutable(&manager->events.new_lock, &lock);
-    swipe(cursor, loop, 4, 0, -65, false);
-    assert(begins == 0 && ends == 0 && launcher_opens == 1);
+    swipe(cursor, loop, 4, 65, 0, false);
+    assert(begins == 0 && ends == 0 && right_switches == 1);
     wl_signal_emit_mutable(&lock.events.unlock, &lock);
     wl_signal_emit_mutable(&lock.events.destroy, &lock);
-    swipe(cursor, loop, 4, 0, -65, false);
-    assert(launcher_opens == 2);
+    swipe(cursor, loop, 4, 65, 0, false);
+    assert(right_switches == 2);
 
-    // An unavailable IPC socket leaves Umbriel's original four-finger route.
+    // Native workspace navigation remains available without IPC.
     wl_event_source_remove(source);
     close(listener);
     unlink(path);
-    swipe(cursor, loop, 4, -65, 0, false);
-    assert(fingers == 4 && total_x == -65);
+    swipe(cursor, loop, 4, 0, -65, false);
+    assert(fingers == 3 && total_y == -65);
 
     wl_list_remove(&begin.link);
     wl_list_remove(&update.link);

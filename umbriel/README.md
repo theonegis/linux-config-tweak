@@ -2,16 +2,14 @@
 
 ## 触控板手势
 
-本机的 Umbriel `a5acdbc91027` 可通过 `LD_PRELOAD` 加载[手势扩展](gestures/preload.c)。三指拖动由 libinput 生成，四指手势按当前输出的活动工作区布局处理。
+本机的 Umbriel `a5acdbc91027` 可通过 `LD_PRELOAD` 加载[手势扩展](gestures/preload.c)。三指拖动由 libinput 生成。Stacking 和 scrolling 使用相同的四指方向。
 
-| 布局 | 四指水平滑动 | 四指上滑 | 四指下滑 |
-| --- | --- | --- | --- |
-| Stacking | 左滑到上一个工作区，右滑到下一个 | 打开 Noctalia 应用启动器 | 收起启动器，最小化可最小化的窗口 |
-| Scrolling | 拖动横向窗口带 | 切换工作区 | 切换工作区 |
+- **四指垂直滑动**沿用 Umbriel 原生的工作区切换动画。
+- **四指水平滑动**在松手时聚焦左侧或右侧的窗口，每次切换一个窗口。Stacking 按窗口位置顺序循环，scrolling 会把聚焦窗口带入视野。
 
-以上方向使用 Umbriel 默认的纵向工作区排列。三指拖动需要触控板驱动支持，四指导航沿用 Umbriel 原生的滚动和切换动画。
+以上方向使用 Umbriel 默认的纵向工作区排列。三指拖动需要触控板驱动支持。
 
-构建需要 C 编译器、`pkg-config` 及 `wlroots-0.20`、`wayland-server`、`libinput` 1.27 或更新版本和 `json-c` 的开发文件。在仓库根目录执行：
+构建需要 C 编译器、`pkg-config` 及 `wlroots-0.20`、`wayland-server` 和 `libinput` 1.27 或更新版本的开发文件。在仓库根目录执行：
 
 ```bash
 umbriel/gestures/install.sh --test

@@ -13,7 +13,7 @@ deploy_dir=
 trap 'rm -rf -- "$build_dir"; if [ -n "$deploy_dir" ]; then rm -rf -- "$deploy_dir"; fi' EXIT
 trap 'exit 1' HUP INT TERM
 
-packages='wlroots-0.20 wayland-server libinput json-c'
+packages='wlroots-0.20 wayland-server libinput'
 pkg-config --atleast-version=1.27 libinput
 # pkg-config emits separate command-line arguments for the compiler.
 # shellcheck disable=SC2086
