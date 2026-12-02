@@ -372,7 +372,8 @@ def stage_desktop(stage, homes):
     local_data = homes["data"]
     if (data / TRAY_LIBRARY).is_file() or (local_data / TRAY_LIBRARY).is_file():
         start = systemd_quote(str(local_data / TRAY / "start").replace("$", "$$"))
-        unit = "[Service]\nExecStart=\n" + f"ExecStart={start}\nExecStopPost={start} service-stopped\n"
+        unit = (ROOT / "config" / TRAY_UNIT).read_text(encoding="utf-8")
+        unit = unit.replace(f"%h/.local/share/{TRAY}/start", start)
         unit += f"Environment={systemd_quote(f'XDG_DATA_HOME={local_data}')}\n"
         write(conf / TRAY_UNIT, unit)
     if have_wowtype:

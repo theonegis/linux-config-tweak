@@ -10,6 +10,7 @@ end
 
 -- DMS_STARTUP_BEGIN
 hl.on("hyprland.start", function()
+	hl.exec_cmd('qs --no-duplicate --path "${XDG_CONFIG_HOME:-$HOME/.config}/hypr/startup-wallpaper.qml"')
 	local command = "dbus-update-activation-environment --systemd --all"
 	if not os.getenv("HYPRLAND_NO_SD_TARGET") then
 		command = command .. "; systemctl --user start hyprland-session.target"
@@ -90,7 +91,7 @@ hl.window_rule({
 	no_initial_focus = true,
 	pin = true,
 })
-hl.layer_rule({ match = { namespace = "^(quickshell)$" }, no_anim = true })
+hl.layer_rule({ match = { namespace = "^(quickshell|startup-wallpaper)$" }, no_anim = true })
 hl.layer_rule({ match = { namespace = "^dms:.*" }, no_anim = true })
 
 require("dms.colors")

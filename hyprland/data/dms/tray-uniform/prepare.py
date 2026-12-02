@@ -32,9 +32,10 @@ def bundled_ui(binary, scratch):
     runtime.mkdir(mode=0o700)
     env = os.environ.copy()
     for key in ("DMS_SHELL_DIR", "DMS_SOCKET", "DMS_LOG_FILE", "HYPRLAND_INSTANCE_SIGNATURE",
-                "WAYLAND_DISPLAY", "DISPLAY", "SWAYSOCK", "NIRI_SOCKET", "NOTIFY_SOCKET"):
+                "WAYLAND_DISPLAY", "WAYLAND_SOCKET", "DISPLAY", "SWAYSOCK", "NIRI_SOCKET", "NOTIFY_SOCKET"):
         env.pop(key, None)
-    env.update(XDG_RUNTIME_DIR=str(runtime), DBUS_SESSION_BUS_ADDRESS="unix:path=/dev/null")
+    env.update(XDG_RUNTIME_DIR=str(runtime), DBUS_SESSION_BUS_ADDRESS="unix:path=/dev/null",
+               QT_QPA_PLATFORM="offscreen")
     for key in ("CONFIG", "CACHE", "DATA", "STATE"):
         env[f"XDG_{key}_HOME"] = str(scratch / key.lower())
     report = subprocess.run([binary, "doctor", "--json"], env=env,
@@ -521,6 +522,57 @@ TRAY_WINDOW_ACTIVATION_EDITS = tuple(
 )
 
 
+WALLPAPER_BACKGROUND = Path("Modules/WallpaperBackground.qml")
+STARTUP_WALLPAPER_EDITS = (
+    (
+        WALLPAPER_BACKGROUND,
+        "        updatesEnabled: root.renderActive || root._settleFrames > 0\n",
+        "        updatesEnabled: root.renderActive || root._settleFrames > 0 || root.savingStartupWallpaper\n",
+    ),
+    (
+        WALLPAPER_BACKGROUND,
+        "            readonly property bool idleShellLocked: IdleService.isShellLocked\n",
+        """            readonly property bool startupWallpaperReady: CompositorService.isHyprland && wallpaperWindow.visible
+                && !effectActive && !backdropBusy && !framePending && width > 0 && height > 0
+            readonly property string startupWallpaperKey: JSON.stringify([
+                modelData.name, wallpaperSource, currentSource, settingsWallpaperFillMode, settingsWallpaperBackgroundColor,
+                backdropLoader.item?.renderKey ?? "", width, height
+            ])
+            property bool savingStartupWallpaper: false
+
+            onStartupWallpaperKeyChanged: saveStartupWallpaper.restart()
+            onStartupWallpaperReadyChanged: if (startupWallpaperReady)
+                saveStartupWallpaper.restart()
+
+            Timer {
+                id: saveStartupWallpaper
+                interval: 3000
+                onTriggered: {
+                    if (!root.startupWallpaperReady || root.savingStartupWallpaper)
+                        return;
+                    const cache = Quickshell.env("XDG_CACHE_HOME") || Quickshell.env("HOME") + "/.cache";
+                    const file = cache + "/dms-tray-uniform/startup-" + encodeURIComponent(modelData.name);
+                    const pending = file + ".pending.png";
+                    const key = root.startupWallpaperKey;
+                    const scale = Math.min(1, 1920 / Math.max(root.width, root.height));
+                    const size = Qt.size(Math.ceil(root.width * scale), Math.ceil(root.height * scale));
+
+                    root.savingStartupWallpaper = true;
+                    if (!root.grabToImage(result => {
+                        root.savingStartupWallpaper = false;
+                        if (root.startupWallpaperReady && root.startupWallpaperKey === key && result.saveToFile(pending))
+                            Quickshell.execDetached(["/usr/bin/mv", "-f", "--", pending, file + ".png"]);
+                    }, size))
+                        root.savingStartupWallpaper = false;
+                }
+            }
+
+            readonly property bool idleShellLocked: IdleService.isShellLocked
+""",
+    ),
+)
+
+
 def apply_optional_edits(ui, label, replacements):
     edits = {}
     for relative_path, before, after in replacements:
@@ -540,9 +592,9 @@ def apply_optional_edits(ui, label, replacements):
     return True
 
 
-def prepare(binary, cache):
+def prepare(binary, cache, runtime_cache):
     key = cache_key(binary)
-    failed = cache / "failed"
+    failed = runtime_cache / "failed"
     destination = cache / key
     with (cache / "prepare.lock").open("a") as lock:
         fcntl.flock(lock.fileno(), fcntl.LOCK_EX)
@@ -563,9 +615,13 @@ def prepare(binary, cache):
                 apply_optional_edits(ui, "Colloid app artwork icon", APP_ARTWORK_EDITS)
                 apply_optional_edits(ui, "Dock icon geometry", DOCK_ICON_GEOMETRY_EDITS)
                 apply_optional_edits(ui, "Dock icon opacity", DOCK_ICON_OPACITY_EDITS)
+                apply_optional_edits(ui, "startup wallpaper", STARTUP_WALLPAPER_EDITS)
                 if apply_optional_edits(ui, "minimized Dock windows", MINIMIZED_WINDOW_EDITS):
                     apply_optional_edits(ui, "ChatGPT tray restoration", TRAY_WINDOW_ACTIVATION_EDITS)
                 ui.chmod(ui.stat().st_mode | stat.S_IWUSR)
+                if destination.exists() or destination.is_symlink():
+                    # Move an incomplete entry aside so the generated directory can be published atomically.
+                    destination.rename(scratch / "previous")
                 ui.rename(destination)
             finally:
                 # Dux extracts read-only directories. Here we only clean up the private probe.
@@ -576,10 +632,12 @@ def prepare(binary, cache):
 
 if __name__ == "__main__":
     try:
-        runtime = Path(os.environ["XDG_RUNTIME_DIR"])
-        cache = runtime / "dms-tray-uniform"
-        cache.mkdir(mode=0o700, exist_ok=True)
-        print(prepare(Path(sys.argv[1]), cache))
+        runtime_cache = Path(os.environ["XDG_RUNTIME_DIR"]) / "dms-tray-uniform"
+        cache_home = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache")
+        cache = cache_home / "dms-tray-uniform"
+        runtime_cache.mkdir(mode=0o700, exist_ok=True)
+        cache.mkdir(mode=0o700, parents=True, exist_ok=True)
+        print(prepare(Path(sys.argv[1]), cache, runtime_cache))
     except (KeyError, OSError, RuntimeError, ValueError, subprocess.SubprocessError) as error:
         print(f"Dux tray customization skipped: {error}", file=sys.stderr)
         sys.exit(1)

@@ -119,6 +119,7 @@ XWayland 窗口提供有效的 `_GTK_FRAME_EXTENTS` 时，插件会按四边声�
 ### 登录、文件管理和应用外观
 
 - [`greetd/config.toml`](system/etc/greetd/config.toml) 将 Dux Greeter 设为默认登录界面，启动 Hyprland，并使用 `/var/cache/dms-greeter` 保存缓存。[登录界面 Lua 配置](system/etc/greetd/dms-hypr.lua) 让独立的 `greeter` 账户使用系统安装的 `Bibata-Modern-Ice` XCursor 主题，大小为 24。当前 `display-manager.service` 对应 `greetd.service`。仓库也保留 [greetd 会话列表](system/etc/greetd/environments) 与 [Hyprland 的 NVIDIA 条件环境脚本](system/etc/profile.d/Hyprland.sh)。
+- 输完密码后，greeter 退出并把显示器交给用户的 Hyprland 会话。[启动壁纸](config/hypr/startup-wallpaper.qml) 随用户会话启动，显示 Dux 上次保存的纯壁纸图像。Dux 就绪后会关闭过渡图层。每个屏幕单独保存图像，首次运行或新连接的屏幕在 Dux 绘制壁纸后生成缓存。Dux 定制界面也缓存在 `${XDG_CACHE_HOME:-$HOME/.cache}/dms-tray-uniform/`，跨登录复用，安装的 Dux 或定制组件变化时重新生成。只在生成界面缓存时离屏运行 Dux 的检测，启动失败标记保留在当前运行时目录。
 
 ### CachyOS 开机菜单与登录界面
 

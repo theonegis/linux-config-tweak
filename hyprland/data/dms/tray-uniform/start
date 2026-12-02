@@ -7,13 +7,13 @@ if [[ -z ${XDG_RUNTIME_DIR:-} ]]; then
     exec /usr/bin/dms run --session
 fi
 
-cache="$XDG_RUNTIME_DIR/dms-tray-uniform"
-attempt="$cache/attempt"
+runtime_cache="$XDG_RUNTIME_DIR/dms-tray-uniform"
+attempt="$runtime_cache/attempt"
 if [[ ${1:-} == service-stopped ]]; then
     if [[ -f "$attempt" && -n ${SERVICE_RESULT:-} && "$SERVICE_RESULT" != success ]]; then
         # The marker is written just before exec. Only early failures indicate a startup problem.
         if started=$(stat -c %Y -- "$attempt") && now=$(date +%s) && (( now - started < 30 )); then
-            mv -f -- "$attempt" "$cache/failed"
+            mv -f -- "$attempt" "$runtime_cache/failed"
             printf '%s\n' "Dux tray customization failed during startup; the next launch will use the bundled UI." >&2
             exit 0
         fi
