@@ -1,6 +1,10 @@
 local actions = { minimized_prefix = "special:minimized-" }
 local desktop_snapshot
 
+local function is_minimized(window)
+	return window and window.workspace and window.workspace.addressable_name == actions.minimized_prefix .. window.address
+end
+
 function actions.present(window)
 	local workspace = window.workspace
 	if not workspace then
@@ -27,6 +31,15 @@ function actions.activate(selector)
 	local window = hl.get_window(selector)
 	if not window then
 		return
+	end
+	if is_minimized(window) then
+		if not actions.restore_minimized(window) then
+			return
+		end
+		window = hl.get_window(selector)
+		if not window then
+			return
+		end
 	end
 
 	local active = hl.get_active_window()
@@ -94,6 +107,33 @@ end
 function actions.restore_desktop_window(window)
 	local entry = desktop_snapshot and desktop_snapshot.by_address[window.address]
 	return entry ~= nil and restore_window(entry)
+end
+
+function actions.restore_minimized(window)
+	if not is_minimized(window) then
+		return false
+	end
+	if actions.restore_desktop_window(window) then
+		return true
+	end
+
+	local workspace = hl.get_active_workspace()
+	if not workspace or workspace.special then
+		return false
+	end
+	local selector = "address:" .. window.address
+	hl.dispatch(hl.dsp.window.move({ window = selector, workspace = workspace.addressable_name, follow = false }))
+	local restored = hl.get_window(selector)
+	return restored and restored.workspace and restored.workspace.addressable_name == workspace.addressable_name
+end
+
+function actions.activate_minimized_app(app_id)
+	for _, window in ipairs(hl.get_windows()) do
+		if window.initial_class == app_id and is_minimized(window) then
+			actions.activate("address:" .. window.address)
+			return
+		end
+	end
 end
 
 local function restore_desktop()

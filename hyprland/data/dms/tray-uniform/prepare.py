@@ -367,22 +367,163 @@ DOCK_ICON_GEOMETRY_EDITS = (
 )
 
 
+DOCK_INDICATOR_MODEL = """        %s {
+            spacing: Theme.spacingXXS
+            width: implicitWidth
+            height: implicitHeight
+
+            Repeater {
+                model: {
+"""
+
+
+MINIMIZED_WINDOW_EDITS = (
+    (
+        Path("Services/CompositorService.qml"),
+        "    function specialWorkspaceName(toplevel) {\n",
+        """    function isManagedMinimizedWindow(toplevel) {
+        const address = hyprlandAddressFor(toplevel).replace(/^0x/i, "");
+        return !!address && specialWorkspaceName(toplevel) === "minimized-0x" + address;
+    }
+
+    function specialWorkspaceName(toplevel) {
+""",
+    ),
+    (
+        Path("Services/HyprlandService.qml"),
+        "    function focusWindow(windowAddress) {\n",
+        """    function restoreManagedWindow(address) {
+        if (!luaConfigActive || !/^(?:0x)?[0-9a-f]+$/i.test(address))
+            return false;
+        const selector = luaString(windowSelector(address));
+        Hyprland.dispatch(`function() require("window-actions").activate(${selector}) end`);
+        return true;
+    }
+
+    function restoreChatGPTFromTray(item) {
+        if (luaConfigActive && item?.tooltipTitle === "ChatGPT" && /^chrome_status_icon_[0-9]+$/.test(item.id))
+            Hyprland.dispatch('function() require("window-actions").activate_minimized_app("chatgpt") end');
+    }
+
+    function focusWindow(windowAddress) {
+""",
+    ),
+    (
+        Path("Modules/SurfaceWidgets/ApplicationStrip.qml"),
+        "    readonly property var visibleWindows: options.currentWorkspace && dockScreen ? CompositorService.filterCurrentWorkspace(CompositorService.sortedToplevels, dockScreen.name) : CompositorService.sortedToplevels\n",
+        """    readonly property var visibleWindows: {
+        const all = CompositorService.sortedToplevels;
+        if (!options.currentWorkspace || !dockScreen)
+            return all;
+        const current = CompositorService.filterCurrentWorkspace(all, dockScreen.name);
+        if (!options.restoreSpecialWorkspaceOnClick || !HyprlandService.luaConfigActive)
+            return current;
+        return all.filter(window => current.includes(window) || CompositorService.isManagedMinimizedWindow(window));
+    }
+""",
+    ),
+    (
+        DOCK_BUTTON,
+        """    readonly property bool isMinimized: {
+        if (!CompositorService.supportsMinimize || !appData) {
+            return false;
+        }
+
+        switch (appData.type) {
+        case "window":
+            return getToplevelObject()?.minimized === true;
+        case "grouped":
+            {
+                const toplevels = getGroupedToplevels();
+                return toplevels.length > 0 && toplevels.every(t => t.minimized);
+            }
+        default:
+            return false;
+        }
+    }
+""",
+        """    function isToplevelMinimized(toplevel) {
+        return (CompositorService.supportsMinimize && toplevel?.minimized === true)
+            || (root.options.restoreSpecialWorkspaceOnClick && CompositorService.isManagedMinimizedWindow(toplevel));
+    }
+
+    readonly property bool isMinimized: {
+        if (appData?.type === "window")
+            return isToplevelMinimized(getToplevelObject());
+        if (appData?.type === "grouped") {
+            const toplevels = getGroupedToplevels();
+            return toplevels.length > 0 && toplevels.every(t => isToplevelMinimized(t));
+        }
+        return false;
+    }
+""",
+    ),
+    (
+        DOCK_BUTTON,
+        "        HyprlandService.toggleSpecial(specialName);\n",
+        """        if (CompositorService.isManagedMinimizedWindow(waylandToplevel)
+            && HyprlandService.restoreManagedWindow(CompositorService.hyprlandAddressFor(waylandToplevel)))
+            return true;
+
+        HyprlandService.toggleSpecial(specialName);
+""",
+    ),
+    (
+        DOCK_BUTTON,
+        "        const nextToplevel = toplevels[(currentIndex + 1) % toplevels.length];\n",
+        """        const minimized = root.options.restoreSpecialWorkspaceOnClick
+            ? toplevels.find(t => CompositorService.isManagedMinimizedWindow(t)) : null;
+        const nextToplevel = minimized ?? toplevels[(currentIndex + 1) % toplevels.length];
+""",
+    ),
+) + tuple(
+    (
+        DOCK_BUTTON,
+        DOCK_INDICATOR_MODEL % layout,
+        (DOCK_INDICATOR_MODEL % layout)
+        + """                    if (root.isMinimized && root.options.indicatorStyle === "circle")
+                        return 1;
+""",
+    )
+    for layout in ("Row", "Column")
+)
+
+
+TRAY_WINDOW_ACTIVATION_EDITS = tuple(
+    (Path("Modules/DBar/Widgets") / file, "import qs.Common\n", "import qs.Common\nimport qs.Services\n")
+    for file in ("TrayOverflowGrid.qml", "TrayOverflowMenu.qml")
+) + tuple(
+    (
+        Path("Modules/DBar/Widgets") / file,
+        f"{indent}{item}.activate();\n",
+        f"{indent}HyprlandService.restoreChatGPTFromTray({item});\n{indent}{item}.activate();\n",
+    )
+    for file, item, indent in (
+        ("SystemTrayBar.qml", "trayItem", " " * 12),
+        ("SystemTrayBar.qml", "delegateRoot.trayItem", " " * 24),
+        ("TrayOverflowGrid.qml", "overflowItemRoot.trayItem", " " * 24),
+        ("TrayOverflowMenu.qml", "item", " " * 20),
+    )
+)
+
+
 def apply_optional_edits(ui, label, replacements):
     edits = {}
     for relative_path, before, after in replacements:
         path = ui / relative_path
         if not path.is_file():
             print(f"Dux {label} override skipped: {relative_path} is missing", file=sys.stderr)
-            return
+            return False
         contents = edits[path] if path in edits else path.read_text(encoding="utf-8")
         if contents.count(before) != 1:
             print(f"Dux {label} override skipped: {relative_path} changed upstream", file=sys.stderr)
-            return
+            return False
         edits[path] = contents.replace(before, after, 1)
 
     for path, contents in edits.items():
         path.chmod(0o644)
         path.write_text(contents, encoding="utf-8")
+    return True
 
 
 def prepare(binary, cache):
@@ -407,6 +548,8 @@ def prepare(binary, cache):
                 apply_optional_edits(ui, "automatic white edge icon", AUTO_DOCK_EDGE_EDITS)
                 apply_optional_edits(ui, "Colloid app artwork icon", APP_ARTWORK_EDITS)
                 apply_optional_edits(ui, "Dock icon geometry", DOCK_ICON_GEOMETRY_EDITS)
+                if apply_optional_edits(ui, "minimized Dock windows", MINIMIZED_WINDOW_EDITS):
+                    apply_optional_edits(ui, "ChatGPT tray restoration", TRAY_WINDOW_ACTIVATION_EDITS)
                 ui.chmod(ui.stat().st_mode | stat.S_IWUSR)
                 ui.rename(destination)
             finally:

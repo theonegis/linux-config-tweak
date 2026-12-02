@@ -97,7 +97,7 @@ struct WpsTitlebarPress {
 
 std::optional<WpsTitlebarPress> wpsTitlebarPress;
 
-constexpr auto minimizeDuration = std::chrono::milliseconds(120);
+constexpr auto minimizeDuration = std::chrono::milliseconds(200);
 
 enum class DockEdge : GLint { Bottom, Top, Right, Left };
 
@@ -1140,7 +1140,7 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
         minimizeRender = Event::bus()->m_events.render.stage.listen(renderMinimizeAnimation);
     }
 
-    return {"native-window-controls", "Native window controls and geometry.", "Local configuration", "1.20"};
+    return {"native-window-controls", "Native window controls and geometry.", "Local configuration", "1.21"};
 }
 
 APICALL EXPORT void PLUGIN_EXIT() {

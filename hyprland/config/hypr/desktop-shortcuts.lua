@@ -58,20 +58,9 @@ hl.on("window.active", function(window)
 	-- Let the dock's workspace activation settle before returning the window.
 	hl.timer(function()
 		local focused = hl.get_active_window()
-		local workspace = hl.get_active_workspace()
 		if focused and focused.address == address and focused.workspace
-			and focused.workspace.addressable_name == minimized_workspace and workspace then
-			if not window_actions.restore_desktop_window(focused) then
-				hl.dispatch(hl.dsp.window.move({
-					window = "address:" .. address,
-					workspace = workspace.addressable_name,
-					follow = true,
-				}))
-			end
-			local restored = hl.get_active_window()
-			if restored and restored.address == address then
-				window_actions.present(restored)
-			end
+			and focused.workspace.addressable_name == minimized_workspace then
+			window_actions.activate("address:" .. address)
 		end
 	end, { timeout = 30, type = "oneshot" })
 end)

@@ -25,6 +25,7 @@ SOURCE = SCRIPT.with_name(f"{NAME}.cpp")
 WPS_PROBE = SCRIPT.with_name("wps-xwayland-probe.c")
 QT_PROBE = SCRIPT.with_name("qt-wayland-dialog-probe.cpp")
 RULES = SCRIPT.parent.parent / "window-controls.lua"
+ACTIONS = SCRIPT.parent.parent / "window-actions.lua"
 LOG = logging.getLogger(NAME)
 
 NESTED_CONFIG = """
@@ -38,6 +39,7 @@ hl.config({
     misc = { disable_hyprland_logo = true, disable_splash_rendering = true },
 })
 hl.window_rule({ match = { class = ".*" }, float = true })
+package.path = os.getenv("XDG_CONFIG_HOME") .. "/hypr/?.lua;" .. package.path
 dofile(os.getenv("XDG_CONFIG_HOME") .. "/hypr/window-controls.lua")
 """
 
@@ -648,10 +650,21 @@ def verify_genie_minimize(env, monitor, output):
                 break
         else:
             raise ValueError("Genie 最小化截图中没有检测到向下收窄的窗口")
-    LOG.info("Genie 最小化动画与独立工作区验证通过")
+
+        def restored():
+            current = current_window()
+            return current and current["address"] == address and current["workspace"]["id"] == origin \
+                and query("activewindow", env).get("address") == address
+
+        evaluate(f'require("window-actions").activate("{selector}")')
+        wait_for(restored, fixture, "按 Dock 窗口地址恢复同一窗口")
+        evaluate(f'require("window-actions").minimize(hl.get_window("{selector}"), false)')
+        evaluate(f'require("window-actions").activate_minimized_app({json.dumps(window["initialClass"])})')
+        wait_for(restored, fixture, "从托盘按应用恢复同一窗口")
+    LOG.info("Genie 最小化动画、独立工作区、Dock 和托盘窗口恢复验证通过")
 
 
-def smoke_test(hyprland, socket, artifact, probe, qt_probes, rules):
+def smoke_test(hyprland, socket, artifact, probe, qt_probes, rules, actions):
     # Keep the private Unix socket path within Linux's sockaddr_un limit.
     with tempfile.TemporaryDirectory(prefix="nwc-", dir="/tmp") as temporary:
         root = Path(temporary)
@@ -673,6 +686,7 @@ def smoke_test(hyprland, socket, artifact, probe, qt_probes, rules):
         rules_path = root / "config/hypr/window-controls.lua"
         rules_path.parent.mkdir()
         rules_path.write_bytes(rules)
+        rules_path.with_name(ACTIONS.name).write_bytes(actions)
 
         def ready():
             try:
@@ -730,9 +744,10 @@ def verified_artifact(hyprland, build, socket, cache, force):
         if subprocess.run(["pkg-config", "--exists", *modules], check=False, timeout=5).returncode == 0:
             qt_versions.append((major, run("pkg-config", "--modversion", *modules)))
     rules = RULES.read_bytes()
+    actions = ACTIONS.read_bytes()
     key = hashlib.sha256()
     for payload in (json.dumps(build, sort_keys=True).encode(), digest(hyprland).encode(),
-                    SCRIPT.read_bytes(), source, probe_source, qt_source, json.dumps(qt_versions).encode(), rules):
+                    SCRIPT.read_bytes(), source, probe_source, qt_source, json.dumps(qt_versions).encode(), rules, actions):
         key.update(hashlib.sha256(payload).digest())
     directory = cache / key.hexdigest()
     directory.mkdir(mode=0o700, exist_ok=True)
@@ -768,7 +783,7 @@ def verified_artifact(hyprland, build, socket, cache, force):
             qt_flags = shlex.split(run("pkg-config", "--cflags", "--libs", f"Qt{major}Widgets"))
             run("g++", "-std=c++17", "-fPIC", "-O2", qt_snapshot, "-o", qt_probe, *qt_flags, timeout=45)
             qt_probes.append((qt_probe, "wpsoffice" if major == 5 else "wechat"))
-        smoke_test(hyprland, socket, candidate, probe, qt_probes, rules)
+        smoke_test(hyprland, socket, candidate, probe, qt_probes, rules, actions)
         os.replace(candidate, artifact)
         proof = temporary / marker.name
         proof.write_text(digest(artifact) + "\n")

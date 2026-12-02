@@ -32,7 +32,8 @@
 
 ### 默认浮动、窗口边界和位置记忆
 
-- [`hyprland.lua`](config/hypr/hyprland.lua) 通过全局窗口规则使新窗口默认浮动，保留 Dwindle 供手动平铺。关闭鼠标跟随焦点和自动移动指针，启用可抓取窗口边缘和 8 个逻辑像素的贴边间距。普通窗口使用圆角、阴影、非活跃窗口变暗和打开、关闭、移动动画，最大化使用方角。
+- [`hyprland.lua`](config/hypr/hyprland.lua) 通过全局窗口规则使新窗口默认浮动，保留 Dwindle 供手动平铺。点击窗体时聚焦并将点击交给应用，指针跨屏时保留键盘焦点，关闭窗口后回到最近使用的窗口。启用可抓取窗口边缘和8个逻辑像素的贴边间距，最大化使用方角。
+- 新窗口各自独立。拖到已有分组的标签栏上可手动加入，拖过窗体可以正常重叠。`Mod+R`、`Mod+[`和`Mod+]`仅在焦点位于普通平铺窗口时调整分割。移除了 Dux 默认将窗口送入隐藏工作区的`Mod+Shift+S`，显示桌面和最小化分别用`Mod+D`和`Mod+H`。
 - [`window-placement.lua`](config/hypr/window-placement.lua) 仅记忆应用主浮窗的尺寸与显示器相对坐标，按 `initial_class` 存入本机 `window-geometry.tsv`。关闭主窗口或退出会话时保存，重开时恢复。打开窗口时等插件完成 `app-popup` 分类再恢复几何，对话框留用应用提供的尺寸和位置，关闭时也不会写入同一应用的主窗口记录。它保留旧存档格式的读取，并在显示器布局或顶栏、Dock 的保留区域变化时重新约束窗口边界。该状态文件由会话生成。
 - 同屏移动沿用上述可用区域，窗口移动到顶栏、Dock 或屏幕边缘时停止。跨屏键根据显示器的位置、缩放和旋转选择对应方向的最近输出。窗口跨屏从焦点窗口所在屏幕出发，鼠标单独跨屏从指针所在屏幕出发。目标方向没有可用屏幕时不移动。原来的方向式窗口移动还可用 `Mod+Shift+H/J/K/L`，按工作区移动窗口可用 `Mod+Ctrl+U/I`。
 - [原生窗口控件插件](config/hypr/plugins/native-window-controls.cpp) 针对 Hyprland 0.57.2 补齐原生 Wayland 最小化事件和 `xdg_toplevel` 最大化状态同步，让应用自己的按钮继续工作。插件还会为有内嵌几何的客户端同步表面的裁切和点击坐标，并在浮窗超过工作区时按边框占用尺寸约束浮窗。
@@ -48,8 +49,8 @@
 ### 暖白与松绿外观
 
 - 普通窗口使用松绿焦点描边 `#316B53` 与灰绿非焦点描边 `#8D978A`。主窗以 16 个逻辑像素的圆角为基准，圆角曲率为 `3.2`，非焦点窗口变暗幅度为 `8%`。窗口样式在 Dux 生成的布局及颜色设置后应用。[`hyprland.lua`](config/hypr/hyprland.lua)
-- 窗口打开时从所在显示器的顶部滑入并淡入，关闭时从当前位置向屏幕底边滑动并线性淡出，各用时120毫秒。最大化与还原在原窗口和目标区域之间缩放，约145毫秒。[`hyprland.lua`](config/hypr/hyprland.lua)
-- 单独最小化采用120毫秒的 Genie 效果。GLSL让窗口快照靠近 Dock 的一侧先收窄，再收进当前显示器上对应的应用图标。图标位置不可用时，快照收向当前屏幕底部中央。实际窗口立即隐藏，可从 Dock 恢复。插件未加载时直接最小化。批量显示桌面采用即时切换。[`window-actions.lua`](config/hypr/window-actions.lua) · [`native-window-controls.cpp`](config/hypr/plugins/native-window-controls.cpp)
+- 窗口打开时从所在显示器的顶部滑入并淡入，关闭时从当前位置向屏幕底边滑动并线性淡出，各用时150毫秒。最大化与还原在原窗口和目标区域之间缩放，用时120毫秒。[`hyprland.lua`](config/hypr/hyprland.lua)
+- 单独最小化采用200毫秒的 Genie 效果。GLSL让窗口快照靠近 Dock 的一侧先收窄，再收进当前显示器上对应的应用图标。图标位置不可用时，快照收向当前屏幕底部中央。实际窗口立即隐藏，可从 Dock 恢复。插件未加载时直接最小化。批量显示桌面采用即时切换。[`window-actions.lua`](config/hypr/window-actions.lua) · [`native-window-controls.cpp`](config/hypr/plugins/native-window-controls.cpp)
 - Dock 只在主屏 `eDP-1` 底部显示，使用任务栏模式，横跨主屏宽度，图标居中。图标尺寸为 40 像素，间距为 12 像素，背景不透明度为 90%。Dock 图层以背景模糊呈现磨砂效果，悬停图标按余弦曲线放大到 `112%`。全新安装采用仓库的 Dock 样式。已有 Dock 可在 Dux 的 Dock 外观设置里填入这些数值，沿用自己的固定项目和顺序。[`settings.json`](config/dms/settings.json)
 - 四指上滑、`Mod+A` 和 `Alt+Tab` 共用参考 Liquid Glass 材质的面板。暖白半透明渐变、内沿高光和背景模糊构成玻璃效果，选中的项目带松绿细描边。面板外的松绿遮罩不透明度约为 `20%`，Hyprland 图层规则用 `ignore_alpha = 0.70` 将模糊限定在面板内。四指上滑和 `Mod+A` 的总览上浮 12 个逻辑像素并淡入，`Alt+Tab` 即时显示图标，图标面板和图标按 1.2 倍布局，图标网格的外边距为 10 个逻辑像素。[`window-thumbnails.qml`](config/hypr/window-thumbnails.qml) · [Hyprland 图层规则](https://wiki.hypr.land/0.57.0/configuring/core/rules/layer-rules/) · [Apple 材质设计指南](https://developer.apple.com/design/human-interface-guidelines/materials)
 
@@ -74,7 +75,7 @@
 
 此前 GenOffice 的保存确认框还有一处 GTK 3 样式调整。该调整针对空标题栏的上角和底色，由 GTK 3 主题模块加载。[`data/gtk-3.0/modules/desktop-theme.c`](data/gtk-3.0/modules/desktop-theme.c)
 
-**验证。** 用 `hyprctl plugin list` 确认加载了 `native-window-controls` 1.20。可用 `hyprctl -j clients` 查看弹窗标签，再以地址查询 `hyprctl getprop 'address:<窗口地址>' rounding`。带有 `app-popup-opaque` 的弹窗应为 `12`，其余由应用绘制边缘的弹窗应为 `0`。两类的 `border_size` 都应为 `0`。
+**验证。** 用 `hyprctl plugin list` 确认加载了 `native-window-controls` 1.21。可用 `hyprctl -j clients` 查看弹窗标签，再以地址查询 `hyprctl getprop 'address:<窗口地址>' rounding`。带有 `app-popup-opaque` 的弹窗应为 `12`，其余由应用绘制边缘的弹窗应为 `0`。两类的 `border_size` 都应为 `0`。
 
 XWayland 窗口提供有效的 `_GTK_FRAME_EXTENTS` 时，插件会按四边声明的边距，将系统描边画到内容边缘。ONLYOFFICE 的浮动主窗口还会按同一边距裁去外圈，并让窗口内容与描边共用 Hyprland 的圆角。窗口规则关闭该浮窗外圈原有的阴影和模糊。插件响应边距属性的更新，窗口大小和输入区域仍由客户端管理。WPS 使用它自己的裁切规则。
 
@@ -92,7 +93,7 @@ XWayland 窗口提供有效的 `_GTK_FRAME_EXTENTS` 时，插件会按四边声�
 - [`open-apps.sh`](config/hypr/open-apps.sh) 在会话启动时预热缩略图服务，并通过 IPC 打开或关闭总览。缩略图进程设置 `QS_DISABLE_DMABUF=1`，这套桌面用共享内存捕获。图标切换和三维切换的按键及确认事件由 Hyprland 直接传给 Quickshell。一次切换期间保持窗口列表顺序，松开对应的修饰键后激活选中的窗口。
 - [`WindowStack.qml`](config/hypr/WindowStack.qml) 为 `Mod+Tab` 显示沿斜向排开的透视窗口。卡片左边较高，窗口越远，尺寸越小，间距也越紧。卡片使用窗口快照，连续按 Tab 时沿原方向平滑移动并循环回到队尾。叠放布局参考 [CKFlip3D 的 Cascade 演示](https://github.com/CYMERKAROL/CKFlip3D#showcase)。
 - [`window-actions.lua`](config/hypr/window-actions.lua) 为 `Mod+D` 记录本次最小化的窗口及其工作区。再次按键恢复这一批窗口，并回到原焦点。已经最小化的窗口可以继续通过 Dock 恢复。
-- [`window-actions.lua`](config/hypr/window-actions.lua) 给每个最小化窗口分配独立的特殊工作区。Dock 激活窗口时，Lua 把它移回当前工作区并提升窗口。普通浮窗在聚焦前提升，最大化窗口获得焦点时会把同一工作区里其他未固定的浮窗移到后方，保持目标窗口的最大化状态。
+- [`window-actions.lua`](config/hypr/window-actions.lua) 给每个最小化窗口分配独立的特殊工作区。Dux 的当前工作区过滤会保留这些窗口，应用全部最小化时在 Dock 图标下显示一个小圆点。点击 Dock 图标按窗口地址恢复原窗口，点击 ChatGPT 托盘图标也会请求 Hyprland 恢复。普通浮窗在聚焦前提升，最大化窗口获得焦点时会把同一工作区里其他未固定的浮窗移到后方。
 - Warp 曾出现顶栏显示已聚焦、ChatGPT 窗口却仍盖在前面的现象。浮窗的焦点与叠放顺序是两份状态，给最大化窗口焦点还可能留下普通浮窗压在它上面。窗口缩略图、`Mod+Tab` 和 Dock 最终都使用上述置前逻辑。
 
 ### Dux 顶栏、Dock、截图和输入法
@@ -321,7 +322,7 @@ hyprctl reload
 每次登录 Hyprland 时，Lua 会启动检查脚本。脚本比对当前会话和磁盘上 Hyprland 的版本、ABI 和可执行文件。系统更新后仍在运行旧会话时，重新登录即可在新会话检查。首次使用，或合成器构建、插件源码、窗口规则和测试代码变化时，脚本会用匹配的开发头文件重新编译，并在隔离的嵌套 Hyprland 中加载候选插件。
 
 - **Wayland。** GTK 4 测试检查主窗口和浮动对话框的分类、圆角规则，以及客户端实际收到的平铺边状态。
-- **Genie 最小化。** 嵌套会话检查窗口移入独立特殊工作区，并用截图确认快照在动画中向 Dock 方向收窄。
+- **Genie 最小化。** 嵌套会话检查窗口移入独立特殊工作区，用截图确认快照向 Dock 方向收窄，并验证从 Dock 和托盘恢复的是同一窗口。
 - **WPS 和 XWayland。** 使用 [XWayland 测试窗口](config/hypr/plugins/wps-xwayland-probe.c) 复现 WPS 的 `wpsoffice` 窗口类别、10 像素自绘边框和发出或省略 `_NET_WM_MOVERESIZE` 的行为。检查器截取四边像素，确认焦点描边与窗体贴合。虚拟鼠标再验证达到拖动阈值后恢复原尺寸、保持标题栏抓取位置、跟随移动和在松开后停止。测试窗口无需安装 WPS。
 
 编译以及 Wayland 和 XWayland 测试全部通过后才登记并加载构建产物。相同构建下次登录可复用通过验证的二进制，脚本会校验其摘要。失败时本次启动跳过插件加载，可查看 `${XDG_STATE_HOME:-$HOME/.local/state}/native-window-controls/last-check.log`。

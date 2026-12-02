@@ -22,9 +22,6 @@ hl.config({
 		-- empty inherits XKB_DEFAULT_LAYOUT (libxkbcommon), falls back to "us"
 		kb_layout = "",
 		numlock_by_default = true,
-		follow_mouse = 0,
-		float_switch_override_focus = 0,
-		focus_on_close = 2,
 		-- dms/input.lua is required later and wins per key
 		touchpad = {
 			tap_to_click = true,
@@ -66,12 +63,12 @@ hl.curve("window_arrive", { type = "bezier", points = { { 0.20, 0.65 }, { 0.30, 
 hl.curve("window_glide", { type = "bezier", points = { { 0.20, 0.76 }, { 0.26, 1.00 } } })
 
 hl.config({ decoration = { dim_inactive = true, dim_strength = 0.08 } })
-hl.animation({ leaf = "windowsIn", enabled = true, speed = 1.2, bezier = "window_arrive", style = "slide top" })
-hl.animation({ leaf = "windowsOut", enabled = true, speed = 1.2, bezier = "linear", style = "slide bottom" })
-hl.animation({ leaf = "windowsMove", enabled = true, speed = 1.45, bezier = "window_arrive" })
+hl.animation({ leaf = "windowsIn", enabled = true, speed = 1.5, bezier = "window_arrive", style = "slide top" })
+hl.animation({ leaf = "windowsOut", enabled = true, speed = 1.5, bezier = "linear", style = "slide bottom" })
+hl.animation({ leaf = "windowsMove", enabled = true, speed = 1.2, bezier = "window_arrive" })
 hl.animation({ leaf = "fade", enabled = true, speed = 2.6, bezier = "window_glide" })
-hl.animation({ leaf = "fadeIn", enabled = true, speed = 1.2, bezier = "window_glide" })
-hl.animation({ leaf = "fadeOut", enabled = true, speed = 1.2, bezier = "linear" })
+hl.animation({ leaf = "fadeIn", enabled = true, speed = 1.5, bezier = "window_glide" })
+hl.animation({ leaf = "fadeOut", enabled = true, speed = 1.5, bezier = "linear" })
 hl.animation({ leaf = "fadeDim", enabled = true, speed = 2.2, bezier = "window_glide" })
 hl.animation({ leaf = "border", enabled = true, speed = 2.2, bezier = "window_glide" })
 hl.animation({ leaf = "workspaces", enabled = true, speed = 3.6, bezier = "window_glide", style = "slidefade 18%" })
@@ -102,8 +99,19 @@ require("dms.cursor")
 require("dms.input")
 require("dms.binds")
 
--- Apply these after the DMS layout and cursor defaults.
+-- Apply these after the DMS layout, input, and cursor defaults.
 hl.config({
+	input = {
+		follow_mouse = 0,
+		swallow_focus_click = false,
+		float_switch_override_focus = 0,
+		focus_on_close = 2,
+	},
+	misc = { mouse_move_focuses_monitor = false },
+	group = {
+		auto_group = false,
+		drag_into_group = 2, -- Dropping onto a group bar is an explicit grouping action.
+	},
 	general = {
 		border_size = 1,
 		col = {
@@ -131,6 +139,25 @@ hl.bind("SUPER + W", hl.dsp.window.close(), { description = "Close window" })
 hl.bind("ALT + F4", hl.dsp.window.close(), { description = "Close window" })
 hl.bind("SUPER + ALT + W", hl.dsp.group.toggle(), { description = "Toggle window group" })
 hl.bind("SUPER + ALT + C", hl.dsp.window.center(), { description = "Center window" })
+
+-- The stock shortcut sends a window to the scratchpad. Its companion keys are screenshots here.
+hl.unbind("SUPER + SHIFT + S")
+for _, binding in ipairs({
+	{ "R", "togglesplit", "Toggle tiled split" },
+	{ "bracketleft", "preselect l", "Select left split for next tile" },
+	{ "bracketright", "preselect r", "Select right split for next tile" },
+}) do
+	local key, message, description = table.unpack(binding)
+	local shortcut = "SUPER + " .. key
+	local dispatch = hl.dsp.layout(message)
+	hl.unbind(shortcut)
+	hl.bind(shortcut, function()
+		local window = hl.get_active_window()
+		if window and not window.floating and window.fullscreen == 0 then
+			hl.dispatch(dispatch)
+		end
+	end, { description = description })
+end
 
 require("dms.binds-user")
 require("dms.windowrules")
