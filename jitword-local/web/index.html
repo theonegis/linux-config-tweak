@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f6f8fc">
+  <title>JitWord 本地文档</title>
+  <link rel="icon" href="/icon-192.png" type="image/png">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="stylesheet" href="/cdn/arco.css">
+  <link rel="stylesheet" href="/cdn/px-editor.css">
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/cdn/vue.global.prod.js" defer></script>
+  <script src="/cdn/arco-vue.min.js" defer></script>
+  <script src="/cdn/arco-vue-icon.min.js" defer></script>
+  <script src="/cdn/echarts.min.js" defer></script>
+  <script src="/cdn/mind-elixir.js" defer></script>
+  <script src="/cdn/px-editor.standalone.js" defer></script>
+  <script src="/app.js" type="module"></script>
+</head>
+<body>
+  <header class="app-header">
+    <div class="brand"><img src="/icon-192.png" width="34" height="34" alt=""><span>JitWord 本地文档</span></div>
+    <div class="document-info">
+      <input id="document-title" aria-label="文档名称" autocomplete="off" maxlength="180" placeholder="未命名文档" disabled>
+      <div id="status" role="status">正在加载编辑器…</div>
+    </div>
+    <div class="actions" role="group" aria-label="文档操作">
+      <button id="new" type="button" title="Ctrl+N" disabled>新建</button>
+      <button id="open" type="button" title="Ctrl+O" disabled>打开</button>
+      <button id="save" class="primary" type="button" title="Ctrl+S" disabled>保存</button>
+      <details id="export">
+        <summary>导出</summary>
+        <div class="export-menu">
+          <button type="button" data-export="docx" disabled>导出 DOCX</button>
+          <button type="button" data-export="pdf" disabled>导出 PDF</button>
+          <button type="button" data-export="md" disabled>导出 Markdown</button>
+          <button type="button" data-export="html" disabled>导出 HTML</button>
+          <button type="button" data-export="json" disabled>导出 JSON</button>
+        </div>
+      </details>
+    </div>
+  </header>
+  <div class="workspace">
+    <aside class="sidebar">
+      <h2 id="recent-heading">最近文档</h2>
+      <nav id="recent" aria-labelledby="recent-heading"></nav>
+      <p class="file-hint">也可以拖入 DOCX、Markdown、HTML 或 JSON 文件。</p>
+    </aside>
+    <main id="editor-host" aria-label="文档编辑器" inert></main>
+  </div>
+  <input id="file-input" type="file" hidden accept=".docx,.md,.markdown,.html,.htm,.json">
+  <div id="drop-overlay" hidden><div>放开以打开本地文件</div></div>
+</body>
+</html>

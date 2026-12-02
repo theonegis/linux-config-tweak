@@ -1,0 +1,14 @@
+[Unit]
+Description=JitWord local document editor
+Documentation=https://github.com/jitOffice/jitword-sdk
+
+[Service]
+Type=notify
+ExecStart=/usr/bin/python3 "%h/.local/share/jitword-local/server.py"
+Restart=on-failure
+RestartSec=3s
+NoNewPrivileges=yes
+Environment=PYTHONDONTWRITEBYTECODE=1
+
+[Install]
+WantedBy=default.target
