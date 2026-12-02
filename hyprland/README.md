@@ -161,6 +161,12 @@ strata --install-portal
 - [`qt5ct`](config/qt5ct/qt5ct.conf) 和 [`qt6ct`](config/qt6ct/qt6ct.conf) 将通用界面字体设为 `Inter 11`。[`hyprland.lua`](config/hypr/hyprland.lua) 与 [UWSM 环境](config/uwsm/env) 设置 `QT_QPA_PLATFORMTHEME=qt6ct:qt5ct`，让 Qt 5 和 Qt 6 各自找到对应插件。[Fontconfig 回退](config/fontconfig/conf.d/52-qt-ui-fallback.conf) 用 Sarasa UI SC 补齐 Inter 缺少的中文字符，ChatGPT 另有 [CJK 回退配置](config/fontconfig/conf.d/53-chatgpt-cjk.conf)。
 - Qt 5 和 Qt 6 的 Qt Widgets 应用通过 `qt5ct`、`qt6ct` 的 `style=kvantum` 读取默认样式，并共用 [Kvantum 的 KvMojaveMixed 主题](config/Kvantum/kvantum.kvconfig)。应用自行指定的样式继续生效，例如腾讯会议启动器为自带的 Qt 运行时选择 Fusion。
 - [Print Settings 的桌面入口](data/applications/system-config-printer.desktop) 启用 `ZorinBlue-Light`，并通过 `FONTCONFIG_FILE` 为该进程加载[专用字体配置](config/fontconfig/system-config-printer.conf)。它包含系统 Fontconfig 配置，并在应用请求 GTK 的默认 Adwaita Sans 时优先匹配 Inter 和 Sarasa UI SC。
+
+### 网页默认字体
+
+Chrome 的网页默认正文字体按字形选择。拉丁文字优先使用 Inter，回退到 Helvetica。简体中文字形优先使用 PingFang SC，回退到 Sarasa UI SC。缺失的符号字形回退到 Noto Sans Symbols，彩色表情使用 Noto Color Emoji。网站指定的字体及 `@font-face` 可继续按网页自己的样式加载。[Fontconfig 浏览器回退设置](config/fontconfig/conf.d/55-browser-web-fallback.conf)
+
+- Chrome 的普通和无衬线字体由配置档案的 `Preferences` 控制。完全退出浏览器后，将 `webkit.webprefs.fonts` 下的 `standard` 和 `sansserif` 两组中的 `Zyyy`、`Hans` 都设为 `,Inter,Helvetica`。开头的逗号表示按顺序选择可用字体。
 - [Keyboard Layout](data/applications/kbd-layout-viewer5.desktop) 和 [Fcitx 5 Migration Wizard](data/applications/org.fcitx.fcitx5-migrator.desktop) 的用户级桌面入口设置 `NoDisplay=true`，让应用菜单和 Dux Spotlight 省略这两个项目。原有命令仍可直接调用。
 
 ### 腾讯会议原生 Wayland 和高 DPI 缩放
