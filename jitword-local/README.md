@@ -10,7 +10,7 @@ JitWord 本地文档通过 systemd 用户服务在 `127.0.0.1:1234` 提供编辑
 ./jitword-local/install.sh
 ```
 
-安装时下载固定版本的 JitWord SDK，也可以向脚本传入包含该提交的本地 Git 仓库。安装程序会启用 `jitword-local.service` 和当前账户的 linger，让服务在系统启动后、登录前运行。应用每次启动都使用本机打包的资源。
+安装时下载固定版本的 JitWord SDK，也可以向脚本传入包含该提交的本地 Git 仓库。安装程序会启用 `jitword-local.service`，并立即启动服务。账户的 linger 关闭时，服务会在登录后自动启动。应用每次启动都使用本机打包的资源。
 
 ## 编辑和保存
 

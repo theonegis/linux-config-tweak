@@ -61,7 +61,4 @@ fi
 systemctl --user daemon-reload
 systemctl --user enable jitword-local.service
 systemctl --user restart jitword-local.service
-if [[ $(loginctl show-user "$(id -un)" --property=Linger --value) != yes ]]; then
-  loginctl enable-linger "$(id -un)"
-fi
 printf 'JitWord 已安装，本机入口为 http://127.0.0.1:1234/\n'
