@@ -2,6 +2,7 @@
     "version": "2.2.1",
     "autoload": {
         "AT Translated Set 2 keyboard": "Caps Tap Hold",
+        "Microsoft Surface 045E:09AE": "macOS Caps",
         "Microsoft Surface 045E:09AE Keyboard": "macOS Caps",
         "Apple Inc. Apple Internal Keyboard / Trackpad": "macOS Caps"
     }

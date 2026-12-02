@@ -1,6 +1,7 @@
+# Include this file, then select it: [effects] border = "spectrum"
+# Fixed green → blue → purple gradient around the focused window edge.
 [effects.preset.spectrum]
 kind = "border"
 shader = "shader.glsl"
-palette = false
 animated = false
-padding = 14
+padding = 8
