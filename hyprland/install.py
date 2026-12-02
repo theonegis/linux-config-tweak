@@ -45,7 +45,9 @@ GTK_MODULE = Path("gtk-3.0/modules/libdesktop-theme.so")
 ONLYOFFICE_ENTRY = Path("applications/onlyoffice-desktopeditors.desktop")
 DMS_WANTS = Path("systemd/user/hyprland-session.target.wants/dms.service")
 WOWTYPE_UNIT = Path("systemd/user/wowtype-fcitx5.service")
+WOWTYPE_READY_UNIT = WOWTYPE_UNIT.with_suffix(".service.d") / "10-wayland-ready.conf"
 WOWTYPE_DPI_UNIT = WOWTYPE_UNIT.with_suffix(".service.d") / "20-xwayland-dpi.conf"
+WOWTYPE_WANTS = WOWTYPE_UNIT.parent / "graphical-session.target.wants" / WOWTYPE_UNIT.name
 WOWTYPE_AUTOSTART = Path("autostart/org.fcitx.Fcitx5.desktop")
 WOWTYPE_RUNTIME = Path("wowtype-runtime")
 
@@ -319,7 +321,7 @@ def stage_desktop(stage, homes):
             if relative.parts[0] == "fcitx5" and relative.name == "profile":
                 if not have_wowtype or exists(homes["config"] / relative):
                     continue
-            if relative in {WOWTYPE_UNIT, WOWTYPE_DPI_UNIT, WOWTYPE_AUTOSTART} and not have_wowtype:
+            if relative in {WOWTYPE_UNIT, WOWTYPE_READY_UNIT, WOWTYPE_DPI_UNIT, WOWTYPE_AUTOSTART} and not have_wowtype:
                 continue
             if relative.parts[0] == "applications" and not any((directory / relative.name).is_file() for directory in applications):
                 continue
@@ -374,6 +376,10 @@ def stage_desktop(stage, homes):
         unit += f"Environment={systemd_quote(f'XDG_DATA_HOME={local_data}')}\n"
         write(conf / TRAY_UNIT, unit)
     if have_wowtype:
+        if not exists(homes["config"] / WOWTYPE_WANTS):
+            link = conf / WOWTYPE_WANTS
+            link.parent.mkdir(parents=True, exist_ok=True)
+            link.symlink_to(Path("..") / WOWTYPE_UNIT.name)
         for relative, executable, prefix in ((WOWTYPE_UNIT, "run", ""), (WOWTYPE_DPI_UNIT, "set-xwayland-dpi", "-")):
             unit_path = conf / relative
             default = f"{prefix}%h/.local/share/{WOWTYPE_RUNTIME}/{executable}"

@@ -10,10 +10,11 @@ end
 
 -- DMS_STARTUP_BEGIN
 hl.on("hyprland.start", function()
-	hl.exec_cmd("dbus-update-activation-environment --systemd --all")
+	local command = "dbus-update-activation-environment --systemd --all"
 	if not os.getenv("HYPRLAND_NO_SD_TARGET") then
-		hl.exec_cmd("systemctl --user start hyprland-session.target")
+		command = command .. "; systemctl --user start hyprland-session.target"
 	end
+	hl.exec_cmd(command)
 end)
 -- DMS_STARTUP_END
 

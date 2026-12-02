@@ -108,6 +108,7 @@ XWayland 窗口提供有效的 `_GTK_FRAME_EXTENTS` 时，插件会按四边声�
 - 可选的 [日历托盘隐藏配置](config/systemd/user/dms.service.d/61-hide-calendar-tray.conf) 给 `dms.service` 设置 `DMS_HIDE_TRAYIDS=dank-calendar`，由 Dux 托盘组件过滤。
 - [高 DPI 截图补丁](patches/dux-shell-2.1.2-screenshot-hidpi.patch) 以输出缩放倍率生成截图工具条和指针提示，使用 Pango/Cairo 渲染浮层文字。只给区域截图调用单独编译的 `screenshot-hidpi`，找不到时回退到 `dms screenshot region`。窗口和全屏截图直接用 Dux 自带命令。[Dux 源码许可证](patches/dux-shell-LICENSE)。
 - [Fcitx5 配置](config/fcitx5/) 将 WowType 设为默认输入法，保留美式键盘。候选栏使用仓库的 [微信输入法 SVG 主题](../fcitx5-theme)，浅色为 `wechat-light`，深色为 `wechat-dark`。当前机器使用 [WowType 用户服务](config/systemd/user/wowtype-fcitx5.service) 和本地 [运行包装器](data/wowtype-runtime/run)。
+- 登录后，Fcitx5 在 Wayland 环境就绪时启动，注册 D-Bus 名称并预加载 WowType，图形会话、Dux 和依赖该会话的自启动应用随后继续。[Wayland 启动顺序](config/systemd/user/wowtype-fcitx5.service.d/10-wayland-ready.conf)
 
 ### 输入法切换提示
 
@@ -206,7 +207,7 @@ WPS Office、Writer、Spreadsheets、Presentation 和 PDF 的[桌面入口](data
 - 已有 `hypr/dms/outputs.lua` 原样保留。独立的静态 `hl.monitor({...})` 调用和常见旧版 `monitor = ...` 行可以迁移到该模块。脚本遇到无法确定的动态规则或自定义布局时会停止。请先把活动的显示器规则集中在 `hypr/dms/outputs.lua`，再运行脚本。
 - 已有的 Dux 显示器配置、顶栏和 Dock 的屏幕分配及当前会话状态保留。新账户会获得仓库的默认顶栏、Dock 和自动匹配的显示器规则。
 - 脚本会将 Dux 加入 Hyprland 会话的用户服务。`--config-only` 跳过安装时的 Qt 6 和 GTK 3 模块编译，仍安装登录时运行的原生窗口插件检查。发行版包、greetd、Firefox 配置档案及下文的应用专用设置按需配置。
-- 安装器在发现 WowType 用户运行时后安装 Fcitx5 自启动入口、用户服务和 XWayland DPI 启动步骤。WPS 覆盖入口只安装已存在对应发行版入口的应用组件。完整安装会构建 GenOffice 使用的 GTK 3 主题模块，由 UWSM 环境加载。
+- 安装器在发现 WowType 用户运行时后安装 Fcitx5 自启动入口、用户服务及启动顺序和 XWayland DPI 配置，并在图形会话目标中启用该服务。自启动入口也指向同一个 systemd 服务。WPS 覆盖入口只安装已存在对应发行版入口的应用组件。完整安装会构建 GenOffice 使用的 GTK 3 主题模块，由 UWSM 环境加载。
 
 完成后重新登录 Hyprland。若用户的 systemd 实例仍在运行，例如启用了 linger，在登录前运行 `systemctl --user daemon-reload` 以载入新的 Dux 服务覆盖。
 
