@@ -1,0 +1,14 @@
+#!/bin/sh
+set -eu
+
+library=${0%/*}/umbriel-gestures.so
+# The hook uses wlroots 0.20 structures and the swipe semantics of this build.
+case "$(/usr/bin/umbriel --version 2>/dev/null)" in
+    *'(a5acdbc91027)')
+        if [ -r "$library" ]; then
+            UMBRIEL_GESTURE_PRELOAD=1 LD_PRELOAD="$library" exec /usr/bin/umbriel "$@"
+        fi
+        ;;
+    *) printf '%s\n' 'umbriel-gestures: this Umbriel revision uses its standard gestures' >&2 ;;
+esac
+exec /usr/bin/umbriel "$@"

@@ -1,5 +1,27 @@
 # Umbriel 桌面配置
 
+## 触控板手势
+
+本机的 Umbriel `a5acdbc91027` 可通过 `LD_PRELOAD` 加载[手势扩展](gestures/preload.c)。三指拖动由 libinput 生成，四指手势按当前输出的活动工作区布局处理。
+
+| 布局 | 四指水平滑动 | 四指上滑 | 四指下滑 |
+| --- | --- | --- | --- |
+| Stacking | 左滑到上一个工作区，右滑到下一个 | 打开 Noctalia 应用启动器 | 收起启动器，最小化可最小化的窗口 |
+| Scrolling | 拖动横向窗口带 | 切换工作区 | 切换工作区 |
+
+以上方向使用 Umbriel 默认的纵向工作区排列。三指拖动需要触控板驱动支持，四指导航沿用 Umbriel 原生的滚动和切换动画。
+
+构建需要 C 编译器、`pkg-config` 及 `wlroots-0.20`、`wayland-server`、`libinput` 1.27 或更新版本和 `json-c` 的开发文件。在仓库根目录执行：
+
+```bash
+umbriel/gestures/install.sh --test
+umbriel/gestures/install.sh
+```
+
+安装把启动脚本和共享库放到 `~/.local/libexec/umbriel-gestures/`，并为 `umbriel.service` 添加用户级 drop-in。下次登录 Umbriel 时生效。可用 `journalctl --user -b -u umbriel.service -g umbriel-gestures` 查看载入与三指拖动状态。Umbriel 版本变化后，启动脚本会自动回到该版本的默认手势。
+
+如需恢复默认，移除 `~/.config/systemd/user/umbriel.service.d/40-touchpad-gestures.conf`，运行 `systemctl --user daemon-reload`，再重新登录 Umbriel。
+
 ## 输入法与文件管理器
 
 在运行 Umbriel、Noctalia 5.4 或更新版和 Fcitx5 的图形会话里执行：
