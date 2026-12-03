@@ -1,0 +1,10 @@
+[Unit]
+Description=Fit the Noctalia top bar to maximized Umbriel windows
+Requisite=umbriel.service
+After=umbriel.service
+PartOf=umbriel.service
+
+[Service]
+ExecStart=/usr/bin/python3 %E/noctalia/hooks/maximized-bar.py
+Restart=on-failure
+RestartSec=3s

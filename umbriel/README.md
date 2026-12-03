@@ -34,3 +34,9 @@ bash umbriel/install-input-and-files.sh
 - 顶栏组件只读取 Fcitx5 和 WowType 的 D-Bus 状态。Noctalia 的键盘布局 OSD 单独关闭，Fcitx5 的切换提示保留。WowType 候选栏和模式提示由 WowType 管理。如果托盘抽屉已启用且只固定了 Fcitx5 图标，脚本会将它移回抽屉，顶栏使用新字标。
 - 目录默认关联和 `org.freedesktop.FileManager1` 使用 Luciole。Umbriel 会话的 XDG FileChooser 优先使用 Luciole，GTK 作为后备。应用自带的文件对话框是否经过 XDG FileChooser 由应用决定。
 - 若使用自定义 Umbriel 配置，将本目录 `config.toml` 的 `Mod+E` 绑定合入现有文件，按下时从主目录打开 Luciole。
+
+## 最大化时顶栏贴边
+
+Noctalia 的[启动 Hook](noctalia/maximized-bar-hook.toml)启动[用户服务](noctalia/noctalia-maximized-bar.service)。[监听脚本](noctalia/hooks/maximized-bar.py)订阅 Umbriel 的窗口事件，活动窗口最大化时将顶栏的顶部和左右边距设为 0，切回普通窗口后恢复常规边距。
+
+将 Hook 配置和脚本分别放到 `~/.config/noctalia/` 和 `~/.config/noctalia/hooks/`，把服务文件放到 `~/.config/systemd/user/`。常规边距在 `~/.config/noctalia/config.toml` 的 `[bar.default]` 中设置。若 `~/.local/state/noctalia/settings.toml` 中有 `margin_edge` 或 `margin_ends`，将这两项移到常规配置，以便 Hook 的临时配置生效。安装后运行 `systemctl --user daemon-reload`，下次启动 Noctalia 时会自动加载 Hook。
