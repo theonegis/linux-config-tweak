@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Dock the Noctalia bar while Umbriel's active window is maximized."""
+"""Dock the Noctalia bar while Umbriel has a maximized window."""
 
 import json
 import os
@@ -52,7 +52,7 @@ def main():
                     if snapshot.get("event") != "windows":
                         continue
                     docked = any(
-                        window.get("active") and window.get("maximized") and not window.get("fullscreen")
+                        window.get("maximized") and not window.get("minimized") and not window.get("fullscreen")
                         for window in snapshot["data"]
                     )
                     if update_override(override, docked):
