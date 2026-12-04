@@ -1,0 +1,79 @@
+--- a/meson.build
++++ b/meson.build
+@@ -18,17 +18,18 @@
+   '-Wno-invalid-offsetof',
+   language: 'cpp',
+ )
++archive_revision = 'a5acdbc91027-minimize'
+ git_program = find_program('git', required: false)
+ if git_program.found()
+   umbriel_git_revision_h = vcs_tag(
+     input: 'src/core/git_revision.h.in',
+     output: 'umbriel_git_revision.h',
+     command: [git_program, 'describe', '--tags', '--always', '--dirty=-dirty', '--abbrev=12'],
+-    fallback: 'unknown',
++    fallback: archive_revision,
+   )
+ else
+   umbriel_git_revision_config = configuration_data()
+-  umbriel_git_revision_config.set('VCS_TAG', 'unknown')
++  umbriel_git_revision_config.set('VCS_TAG', archive_revision)
+   umbriel_git_revision_h = configure_file(
+     input: 'src/core/git_revision.h.in',
+     output: 'umbriel_git_revision.h',
+--- a/src/view/view.h
++++ b/src/view/view.h
+@@ -1032,6 +1032,7 @@
+     bool m_tabHidden = false;
+     bool m_minimized = false;
+     uint64_t m_minimizeSerial = 0;
++    CloseSnapshotId m_minimizeSnapshot = kInvalidCloseSnapshot;
+     ViewEffects m_effects;
+     ViewPresentation m_presentation;
+     DragPhysics m_dragPhysics;
+--- a/src/view/view_state.cpp
++++ b/src/view/view_state.cpp
+@@ -286,10 +286,34 @@
+     }
+     const View* keyboardView = View::fromSurface(m_server->seat()->wlr()->keyboard_state.focused_surface);
+     const bool heldKeyboard = keyboardView != nullptr && keyboardView->placementRoot() == this;
++    if (minimized) {
++      // Capture before suppressing the live view. Its workspace owns the snapshot during a slide or switch.
++      m_minimizeSnapshot = beginCloseAnimation(m_workspace);
++      if (m_minimizeSnapshot != kInvalidCloseSnapshot && m_workspace != nullptr) {
++        m_workspace->trackCloseSnapshot(m_minimizeSnapshot, m_presentedBox);
++      }
++      cancelFadeAnimation();
++    } else if (m_minimizeSnapshot != kInvalidCloseSnapshot) {
++      // A quick restore must not double-composite the still-fading snapshot with the live window.
++      m_server->setCloseSnapshotFade(m_minimizeSnapshot, 0.0F);
++      m_minimizeSnapshot = kInvalidCloseSnapshot;
++    }
+     m_minimized = minimized;
+     if (minimized) {
+       m_minimizeSerial = ++gNextMinimizeSerial;
+     }
++    const auto& animation = config().animation;
++    Overview* overview = m_server->overview();
++    if (!minimized && m_mapped && !presentationSuppressed() && !m_tiled && !m_server->sessionLocked()
++        && (overview == nullptr || !overview->active()) && animation.enabled && animation.windowsIn.enabled
++        && animation.windowsIn.style != "none") {
++      // Keep the window at its remembered size. Focus may activate its workspace just after this call.
++      m_customFade = false;
++      m_fade.snap(0.0);
++      setFadeAlpha(0.0F);
++      m_fade.retarget(1.0, 240, AnimationCurve{.easing = Easing::EaseOutCubic});
++      scheduleFrame();
++    }
+     if (m_sceneTree != nullptr) {
+       setNodeEnabled(!minimized && m_mapped && m_onActiveWorkspace);
+     }
+@@ -299,7 +323,7 @@
+     if (m_xsurface != nullptr) {
+       wlr_xwayland_surface_set_minimized(m_xsurface, minimized);
+     }
+-    if (Overview* overview = m_server->overview(); overview != nullptr && overview->active()) {
++    if (overview != nullptr && overview->active()) {
+       overview->onViewPresentationChanged(this);
+     }
+     m_server->scheduleIpcWindowsEvent();

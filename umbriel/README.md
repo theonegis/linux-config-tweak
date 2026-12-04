@@ -38,3 +38,9 @@ bash umbriel/install-input-and-files.sh
 ## 窗口最大化
 
 窗口最大化按钮、`Super+M`和`Super+Ctrl+F`使用 Umbriel 的普通最大化，遵循布局间距和面板预留区域。Noctalia 顶栏在窗口最大化和还原时使用同一套边距、内边距、圆角和阴影设置。
+
+## 最小化与恢复动画
+
+[补丁](minimize-animation/minimize-animation.patch)基于 Umbriel `a5acdbc91027`。最小化沿用关闭窗口的淡出动画，`[animation.windows_out]`将两者设为 360 毫秒。从最小化恢复时，窗口在原位置和原尺寸上淡入 240 毫秒。
+
+在当前用户下运行`sh umbriel/minimize-animation/install.sh`即可下载固定版本、验证源码、编译并安装到`~/.local/libexec/umbriel-minimize/`。构建需要该版本 Umbriel 的开发依赖、Meson、Ninja 和 C++23 编译器。服务配置在下次登录 Umbriel 时生效，并会加载已有的手势扩展。系统 Umbriel 版本变化后，启动器会自动回到系统版本。手动回退时移除`~/.config/systemd/user/umbriel.service.d/50-minimize-animation.conf`，执行`systemctl --user daemon-reload`并重新登录。

@@ -861,12 +861,12 @@ curve = "settle"
 style = "popin"
 scale = 0.88
 
-# Close: the same gesture in reverse, a little smaller so it reads as leaving.
+# Closing and minimizing both fade out at the same pace.
 [animation.windows_out]
 enabled = true
-curve = "settle"
-style = "popin"
-scale = 0.92
+duration_ms = 360
+curve = "easeout"
+style = "fade"
 
 # Keep position and size in sync during maximize, resize, and restore.
 [animation.windows_move]

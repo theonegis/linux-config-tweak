@@ -1,0 +1,18 @@
+#!/bin/sh
+set -eu
+
+custom=${0%/*}/umbriel
+gestures="$HOME/.local/libexec/umbriel-gestures"
+
+if [ -x "$custom" ] && [ "$(/usr/bin/umbriel --version)" = 'umbriel 0.1.0 (a5acdbc91027)' ]; then
+    if [ -r "$gestures/umbriel-gestures.so" ]; then
+        UMBRIEL_GESTURE_PRELOAD=1 LD_PRELOAD="$gestures/umbriel-gestures.so" exec "$custom" "$@"
+    fi
+    exec "$custom" "$@"
+fi
+
+printf '%s\n' 'umbriel-minimize: using the system Umbriel because the patched build is missing or the system version changed' >&2
+if [ -x "$gestures/start" ]; then
+    exec "$gestures/start" "$@"
+fi
+exec /usr/bin/umbriel "$@"
