@@ -39,6 +39,10 @@ bash umbriel/install-input-and-files.sh
 
 窗口最大化按钮、`Super+M`和`Super+Ctrl+F`使用 Umbriel 的普通最大化，遵循布局间距和面板预留区域。Noctalia 顶栏在窗口最大化和还原时使用同一套边距、内边距、圆角和阴影设置。
 
+## 窗口位置交换
+
+`Ctrl+Shift+方向键`将当前窗口与对应方向的相邻窗口交换位置。堆叠布局通过[交换脚本](swap-window.py)处理浮动窗口，平铺布局使用 Umbriel 的方向交换。部署这些绑定时，将脚本复制到`~/.config/umbriel/swap-window.py`。
+
 ## 最小化与恢复动画
 
 [补丁](minimize-animation/minimize-animation.patch)基于 Umbriel `a5acdbc91027`。最小化沿用关闭窗口的淡出动画，`[animation.windows_out]`将两者设为 360 毫秒。从最小化恢复时，窗口在原位置和原尺寸上淡入 240 毫秒。

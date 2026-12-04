@@ -357,6 +357,10 @@ follows_mouse = "off"                           # "off", "sloppy", or "always"; 
 "Mod+Shift+T" = "window-focus-switch-floating"
 "Mod+P" = "window-toggle-pinned"
 "Mod+M" = "window-toggle-maximize"
+"Ctrl+Shift+Left" = { action = "spawn /usr/bin/python3 \"${XDG_CONFIG_HOME:-$HOME/.config}/umbriel/swap-window.py\" left", repeat = false }
+"Ctrl+Shift+Right" = { action = "spawn /usr/bin/python3 \"${XDG_CONFIG_HOME:-$HOME/.config}/umbriel/swap-window.py\" right", repeat = false }
+"Ctrl+Shift+Up" = { action = "spawn /usr/bin/python3 \"${XDG_CONFIG_HOME:-$HOME/.config}/umbriel/swap-window.py\" up", repeat = false }
+"Ctrl+Shift+Down" = { action = "spawn /usr/bin/python3 \"${XDG_CONFIG_HOME:-$HOME/.config}/umbriel/swap-window.py\" down", repeat = false }
 
 "Mod+Alt+Left" = "column-move-left"
 "Mod+Alt+Right" = "column-move-right"
@@ -854,30 +858,29 @@ blur_optimized = false
 enabled = true
 curve = "glide"
 
-# Open: grow from 88% while fading in, with a short settle.
+# Open with a short pop-in and fade.
 [animation.windows_in]
 enabled = true
-curve = "settle"
+duration_ms = 220
+curve = "easeout"
 style = "popin"
 scale = 0.88
 
-# Closing and minimizing both fade out at the same pace.
+# Closing uses a simple fade-out.
 [animation.windows_out]
 enabled = true
 duration_ms = 360
 curve = "easeout"
 style = "fade"
 
-# Keep position and size in sync during maximize, resize, and restore.
+# Moves and resizes use the same spring as other geometry changes.
 [animation.windows_move]
 enabled = true
-duration_ms = 240
-curve = "window_geometry"
+curve = "glide"
 
 [animation.windows_resize]
 enabled = true
-duration_ms = 240
-curve = "window_geometry"
+curve = "glide"
 
 # Focus changes to window-rule opacity. Same glide as unfocused dim.
 [animation.windows_opacity]
@@ -938,9 +941,6 @@ max_displacement_px = 36.0
 settle_after_pause_s = 0.2
 
 # Documentation: https://docs.noctalia.dev/umbriel/animation/#curves
-
-[animation.beziers]
-window_geometry = [0.22, 0.61, 0.36, 1.0]
 
 [animation.springs]
 settle = { damping = 0.86, stiffness = 380 }    # One soft overshoot, then rest
