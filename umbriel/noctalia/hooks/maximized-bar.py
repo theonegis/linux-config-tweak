@@ -11,7 +11,15 @@ from tempfile import NamedTemporaryFile
 
 
 RELOAD = ("noctalia", "msg", "config-reload")
-DOCKED_CONFIG = "[bar.default]\nmargin_edge = 0\nmargin_ends = 0\n"
+DOCKED_CONFIG = """[bar.default]
+margin_edge = 0
+margin_ends = 0
+radius = 0
+radius_top_left = 0
+radius_top_right = 0
+radius_bottom_left = 0
+radius_bottom_right = 0
+"""
 
 
 def update_override(path, docked):
