@@ -1,2 +1,0 @@
-[hooks]
-started = 'if [ -n "${UMBRIEL_SOCKET:-}" ]; then systemctl --user start --no-block noctalia-maximized-bar.service; fi'

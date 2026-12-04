@@ -356,7 +356,7 @@ follows_mouse = "off"                           # "off", "sloppy", or "always"; 
 "Mod+T" = "window-toggle-floating"
 "Mod+Shift+T" = "window-focus-switch-floating"
 "Mod+P" = "window-toggle-pinned"
-"Mod+M" = "window-toggle-maximize-to-edges"
+"Mod+M" = "window-toggle-maximize"
 
 "Mod+Alt+Left" = "column-move-left"
 "Mod+Alt+Right" = "column-move-right"
@@ -397,7 +397,7 @@ follows_mouse = "off"                           # "off", "sloppy", or "always"; 
 "Mod+Ctrl+Up" = "window-move-to-output-up"
 "Mod+Ctrl+Down" = "window-move-to-output-down"
 "Mod+F" = "window-toggle-fullscreen"             # Exit restores the previous layout size immediately
-"Mod+Ctrl+F" = "window-toggle-maximize-to-edges"
+"Mod+Ctrl+F" = "window-toggle-maximize"
 "Mod+R" = "window-cycle-primary-extent"
 "Mod+Shift+R" = "window-cycle-primary-extent-back"
 "Mod+Comma" = "window-consume-left"
@@ -543,7 +543,7 @@ follows_mouse = "off"                           # "off", "sloppy", or "always"; 
 [layout]
 mode = "scrolling"                              # scrolling, dwindle, or master
 gap = 8                                         # Logical pixels between tiles, 0-500
-client_maximize = "edges"                       # Keep the window flush with reserved panel space
+client_maximize = "column"                      # Respect layout gaps and reserved panel space
 extent_presets = [0.333, 0.5, 0.667]             # Primary and secondary extent fractions
 
 [layout.struts]

@@ -35,8 +35,6 @@ bash umbriel/install-input-and-files.sh
 - 目录默认关联和 `org.freedesktop.FileManager1` 使用 Luciole。Umbriel 会话的 XDG FileChooser 优先使用 Luciole，GTK 作为后备。应用自带的文件对话框是否经过 XDG FileChooser 由应用决定。
 - 若使用自定义 Umbriel 配置，将本目录 `config.toml` 的 `Mod+E` 绑定合入现有文件，按下时从主目录打开 Luciole。
 
-## 最大化时顶栏贴边
+## 窗口最大化
 
-Noctalia 的[启动 Hook](noctalia/maximized-bar-hook.toml)启动[用户服务](noctalia/noctalia-maximized-bar.service)。[监听脚本](noctalia/hooks/maximized-bar.py)订阅 Umbriel 的窗口事件。只要任一工作区还有未最小化的最大化窗口，顶栏的顶部和左右边距以及四个圆角半径就保持为 0。最后一个这样的窗口还原、最小化或关闭后，顶栏恢复常规边距和圆角。`Super+M`和`Super+Ctrl+F`都使用贴边最大化，窗口紧接在顶栏下方。
-
-将 Hook 配置和脚本分别放到 `~/.config/noctalia/`和`~/.config/noctalia/hooks/`，把服务文件放到`~/.config/systemd/user/`。常规边距和圆角在`~/.config/noctalia/config.toml`的`[bar.default]`中设置。若`~/.local/state/noctalia/settings.toml`中有`margin_edge`、`margin_ends`、`radius`或单角半径，将这些值移到常规配置，以便 Hook 的临时配置生效。安装后运行`systemctl --user daemon-reload`，下次启动 Noctalia 时会自动加载 Hook。
+窗口最大化按钮、`Super+M`和`Super+Ctrl+F`使用 Umbriel 的普通最大化，遵循布局间距和面板预留区域。Noctalia 顶栏在窗口最大化和还原时使用同一套边距、内边距、圆角和阴影设置。
