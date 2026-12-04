@@ -37,6 +37,6 @@ bash umbriel/install-input-and-files.sh
 
 ## 最大化时顶栏贴边
 
-Noctalia 的[启动 Hook](noctalia/maximized-bar-hook.toml)启动[用户服务](noctalia/noctalia-maximized-bar.service)。[监听脚本](noctalia/hooks/maximized-bar.py)订阅 Umbriel 的窗口事件。只要任一工作区还有未最小化的最大化窗口，顶栏的顶部和左右边距以及四个圆角半径就保持为 0。最后一个这样的窗口还原、最小化或关闭后，顶栏恢复常规边距和圆角。`Super+M`和`Super+Ctrl+F`都使用贴边最大化，窗口紧接在顶栏下方。
+Noctalia 的[启动 Hook](noctalia/maximized-bar-hook.toml)启动[用户服务](noctalia/noctalia-maximized-bar.service)。[监听脚本](noctalia/hooks/maximized-bar.py)订阅 Umbriel 的窗口事件。只要任一工作区还有未最小化的最大化窗口，顶栏的顶部和左右边距以及四个圆角半径就保持为 0，同时关闭顶栏阴影和附属面板的接缝阴影。最后一个这样的窗口还原、最小化或关闭后，顶栏恢复常规样式。`Super+M`和`Super+Ctrl+F`都使用贴边最大化，窗口紧接在顶栏下方。
 
-将 Hook 配置和脚本分别放到 `~/.config/noctalia/`和`~/.config/noctalia/hooks/`，把服务文件放到`~/.config/systemd/user/`。常规边距和圆角在`~/.config/noctalia/config.toml`的`[bar.default]`中设置。若`~/.local/state/noctalia/settings.toml`中有`margin_edge`、`margin_ends`、`radius`或单角半径，将这些值移到常规配置，以便 Hook 的临时配置生效。安装后运行`systemctl --user daemon-reload`，下次启动 Noctalia 时会自动加载 Hook。
+将 Hook 配置和脚本分别放到`~/.config/noctalia/`和`~/.config/noctalia/hooks/`，把服务文件放到`~/.config/systemd/user/`。常规样式在`~/.config/noctalia/config.toml`的`[bar.default]`中设置。若`~/.local/state/noctalia/settings.toml`中有`margin_edge`、`margin_ends`、`radius`、单角半径、`shadow`或`contact_shadow`，将这些值移到常规配置，以便 Hook 的临时配置生效。安装后运行`systemctl --user daemon-reload`，下次启动 Noctalia 时会自动加载 Hook。

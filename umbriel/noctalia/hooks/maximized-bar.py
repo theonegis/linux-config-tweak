@@ -19,6 +19,8 @@ radius_top_left = 0
 radius_top_right = 0
 radius_bottom_left = 0
 radius_bottom_right = 0
+shadow = false
+contact_shadow = false
 """
 
 
