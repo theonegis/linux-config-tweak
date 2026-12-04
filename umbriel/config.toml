@@ -868,15 +868,16 @@ curve = "settle"
 style = "popin"
 scale = 0.92
 
-# Moves, reflow, maximize, and restore. No squash: a scrolling layout
-# reflows often, and a squeeze on every move fights the popin.
+# Keep position and size in sync during maximize, resize, and restore.
 [animation.windows_move]
 enabled = true
-curve = "glide"
+duration_ms = 240
+curve = "window_geometry"
 
 [animation.windows_resize]
 enabled = true
-curve = "glide"
+duration_ms = 240
+curve = "window_geometry"
 
 # Focus changes to window-rule opacity. Same glide as unfocused dim.
 [animation.windows_opacity]
@@ -937,6 +938,9 @@ max_displacement_px = 36.0
 settle_after_pause_s = 0.2
 
 # Documentation: https://docs.noctalia.dev/umbriel/animation/#curves
+
+[animation.beziers]
+window_geometry = [0.22, 0.61, 0.36, 1.0]
 
 [animation.springs]
 settle = { damping = 0.86, stiffness = 380 }    # One soft overshoot, then rest
