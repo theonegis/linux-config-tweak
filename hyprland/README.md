@@ -160,9 +160,11 @@ strata --install-portal
 
 ### GTK 与 Qt 界面主题、字体和应用入口
 
-- GTK 3、GTK 4 和 libadwaita 使用会话的 `org.gnome.desktop.interface font-name`。GTK 3 和 GTK 4 的 `settings.ini` 都记录 `Inter 11`，供未提供会话设置的环境使用。
-- Dux 的界面和标题字体使用 Inter。[微信的 Fontconfig 规则](config/fontconfig/conf.d/54-wechat-cjk-default.conf) 将微信请求的默认中文字体匹配到 Sarasa UI SC。
-- [`qt5ct`](config/qt5ct/qt5ct.conf) 和 [`qt6ct`](config/qt6ct/qt6ct.conf) 将通用界面字体设为 `Inter 11`。[`hyprland.lua`](config/hypr/hyprland.lua) 与 [UWSM 环境](config/uwsm/env) 设置 `QT_QPA_PLATFORMTHEME=qt6ct:qt5ct`，让 Qt 5 和 Qt 6 各自找到对应插件。[Fontconfig 回退](config/fontconfig/conf.d/52-qt-ui-fallback.conf) 用 Sarasa UI SC 补齐 Inter 缺少的中文字符，ChatGPT 另有 [CJK 回退配置](config/fontconfig/conf.d/53-chatgpt-cjk.conf)。
+- GTK 3、GTK 4 和 libadwaita 使用会话的 `org.gnome.desktop.interface font-name`。GTK 3 和 GTK 4 的 `settings.ini` 都记录 `Inter Medium 11`，供未提供会话设置的环境使用。
+- Dux 的界面字体默认使用 Medium（500）。[微信的 Fontconfig 规则](config/fontconfig/conf.d/54-wechat-cjk-default.conf) 将微信请求的默认中文字体匹配到 Sarasa UI SC。
+- [`qt5ct`](config/qt5ct/qt5ct.conf) 和 [`qt6ct`](config/qt6ct/qt6ct.conf) 将通用界面字体设为 `Inter Medium 11`。[`hyprland.lua`](config/hypr/hyprland.lua) 与 [UWSM 环境](config/uwsm/env) 设置 `QT_QPA_PLATFORMTHEME=qt6ct:qt5ct`，让 Qt 5 和 Qt 6 各自找到对应插件。[Fontconfig 回退](config/fontconfig/conf.d/52-qt-ui-fallback.conf) 用 Sarasa UI SC 补齐 Inter 缺少的中文字符，ChatGPT 另有 [CJK 回退配置](config/fontconfig/conf.d/53-chatgpt-cjk.conf)。
+- [默认字重规则](config/fontconfig/conf.d/60-ui-default-weight.conf) 为 Inter、苹方等桌面默认字体的 Regular 请求优先选择 Medium，适用于通过 Fontconfig 读取这些字体的浏览器和 Electron 应用。应用内嵌的字体由应用渲染，缺少 Medium 的字体按可用字重匹配。完全退出并重开应用后加载规则。
+- Firefox 使用[浏览器界面样式](data/firefox/medium-ui.css)将标签、地址栏和菜单面板的默认字重设为 500。恢复配置时，将样式放入 `about:support` 所示配置档案的 `chrome/` 目录，在 `chrome/userChrome.css` 顶部加入 `@import "medium-ui.css";`，并在 `about:config` 启用 `toolkit.legacyUserProfileCustomizations.stylesheets` 后重启 Firefox。
 - Qt 5 和 Qt 6 的 Qt Widgets 应用通过 `qt5ct`、`qt6ct` 的 `style=kvantum` 读取默认样式，并共用 [Kvantum 的 KvMojaveMixed 主题](config/Kvantum/kvantum.kvconfig)。应用自行指定的样式继续生效，例如腾讯会议启动器为自带的 Qt 运行时选择 Fusion。
 - [Print Settings 的桌面入口](data/applications/system-config-printer.desktop) 启用 `ZorinBlue-Light`，并通过 `FONTCONFIG_FILE` 为该进程加载[专用字体配置](config/fontconfig/system-config-printer.conf)。它包含系统 Fontconfig 配置，并在应用请求 GTK 的默认 Adwaita Sans 时优先匹配 Inter 和 Sarasa UI SC。
 
@@ -282,7 +284,7 @@ fi
 ```bash
 config_home="${XDG_CONFIG_HOME:-$HOME/.config}"
 data_home="${XDG_DATA_HOME:-$HOME/.local/share}"
-gsettings set org.gnome.desktop.interface font-name 'Inter 11'
+gsettings set org.gnome.desktop.interface font-name 'Inter Medium 11'
 install -Dm644 config/fontconfig/system-config-printer.conf \
   "$config_home/fontconfig/system-config-printer.conf"
 install -d "$data_home/applications"
@@ -399,7 +401,7 @@ install -Dm755 "$bin_dir/screenshot-hidpi" "$data_home/dms/screenshot-hidpi"
 - 最小化一个窗口，用 `Alt+Tab` 或 `Alt+Shift+Tab` 选中它，松开 Alt 后确认恢复原窗口。分别先松开 Tab 和先松开 Alt，确认都由 Alt 松开触发切换。所有窗口最小化时也能打开图标切换。检查四指上滑总览包含最小化窗口，四指下滑能到桌面。
 - 分别试三种截图和输入状态，检查候选皮肤、托盘字标及窗口缩略图的中英文字体。
 - 检查 Dock 的九点 Applications、Settings、Hylki、Warp 和垃圾桶。加入一个符合 Colloid 底板尺寸的白底图标，确认只出现一道细灰边。可用 `journalctl --user -u dms.service -b` 查看 Dux 更新后的覆盖结果。
-- 用 `gsettings get org.gnome.desktop.interface font-name` 确认 GTK 会话字体为 `Inter 11`。在 GTK 3、GTK 4、libadwaita、Qt 5 和 Qt 6 的界面中核对中英混排。Print Settings 的英文使用 Inter，中文字形回退到 Sarasa UI SC，并使用 Zorin 蓝色样式。
+- 用 `gsettings get org.gnome.desktop.interface font-name` 确认 GTK 会话字体为 `Inter Medium 11`。在 GTK 3、GTK 4、libadwaita、Qt 5 和 Qt 6 的界面中核对中英混排。Print Settings 的英文使用 Inter，中文字形回退到 Sarasa UI SC，并使用 Zorin 蓝色样式。
 - 打开 Dux Spotlight，搜索 Keyboard Layout 和 Fcitx 5 Migration Wizard，确认两者都已隐藏。
 - 用 `systemctl status display-manager.service` 核对 greetd，用 `xdg-mime query default inode/directory` 核对 Dux Files。
 

@@ -202,6 +202,7 @@
   "iconThemeDark": "Colloid-Catppuccin-Uniform",
   "iconThemeLight": "Colloid-Catppuccin-Uniform",
   "fontFamily": "Inter",
+  "fontWeight": 500,
   "monoFontFamily": "JetBrains Maple Mono Medium",
   "displayFontFamily": "Inter"
 }

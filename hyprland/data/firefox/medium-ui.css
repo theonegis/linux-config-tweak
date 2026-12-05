@@ -1,0 +1,11 @@
+@-moz-document url("chrome://browser/content/browser.xhtml") {
+  :root {
+    --font-weight: 500 !important;
+  }
+
+  :root,
+  panel,
+  menupopup {
+    font-weight: 500 !important;
+  }
+}
