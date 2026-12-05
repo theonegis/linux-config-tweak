@@ -170,7 +170,7 @@ strata --install-portal
 
 ### 网页默认字体
 
-Chrome 的网页默认正文字体按字形选择。拉丁文字优先使用 Inter，回退到 Helvetica。简体中文字形优先使用 PingFang SC，回退到 Sarasa UI SC。缺失的符号字形回退到 Noto Sans Symbols，彩色表情使用 Noto Color Emoji。网站指定的字体及 `@font-face` 可继续按网页自己的样式加载。[Fontconfig 浏览器回退设置](config/fontconfig/conf.d/55-browser-web-fallback.conf)
+Chrome 的网页默认正文字体按字形选择。拉丁文字优先使用 Inter Medium，回退到 Helvetica。简体中文优先使用苹方 Medium，回退到 Sarasa UI SC。缺失的符号字形回退到 Noto Sans Symbols，彩色表情使用 Noto Color Emoji。网站指定的字体及 `@font-face` 继续按网页样式加载。[Fontconfig 浏览器回退设置](config/fontconfig/conf.d/55-browser-web-fallback.conf)
 
 - Chrome 的普通和无衬线字体由配置档案的 `Preferences` 控制。完全退出浏览器后，将 `webkit.webprefs.fonts` 下的 `standard` 和 `sansserif` 两组中的 `Zyyy`、`Hans` 都设为 `,Inter,Helvetica`。开头的逗号表示按顺序选择可用字体。
 - [Keyboard Layout](data/applications/kbd-layout-viewer5.desktop) 和 [Fcitx 5 Migration Wizard](data/applications/org.fcitx.fcitx5-migrator.desktop) 的用户级桌面入口设置 `NoDisplay=true`，让应用菜单和 Dux Spotlight 省略这两个项目。原有命令仍可直接调用。
