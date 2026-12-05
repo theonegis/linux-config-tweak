@@ -1,0 +1,46 @@
+/* ==UserStyle==
+@name         网页正文 · Inter 和苹方
+@namespace    https://github.com/theonegis/linux-config-tweak
+@version      1.0.0
+@description  英文正文使用 Inter Medium，简体中文正文使用苹方 Medium。
+@preprocessor default
+==/UserStyle== */
+
+/* 英文和拉丁字符 */
+@font-face {
+  font-family: "Local Web Text";
+  src: local("Inter-Medium"), local("Inter Medium");
+  font-weight: 400 500;
+  unicode-range: U+0020-024F, U+1E00-1EFF, U+2000-206F;
+}
+
+@font-face {
+  font-family: "Local Web Text";
+  src: local("Inter-Bold"), local("Inter Bold");
+  font-weight: 600 900;
+  unicode-range: U+0020-024F, U+1E00-1EFF, U+2000-206F;
+}
+
+/* 简体中文和全角标点 */
+@font-face {
+  font-family: "Local Web Text";
+  src: local("PingFangSC-Medium"), local("PingFang SC Medium");
+  font-weight: 400 500;
+  unicode-range: U+2E80-2FFF, U+3000-303F, U+3100-312F, U+31A0-31BF,
+                 U+31C0-31EF, U+3400-9FFF, U+F900-FAFF, U+FE30-FE4F,
+                 U+FF01-FF60, U+20000-2FA1F, U+30000-323AF;
+}
+
+@font-face {
+  font-family: "Local Web Text";
+  src: local("PingFangSC-Semibold"), local("PingFang SC Semibold");
+  font-weight: 600 900;
+  unicode-range: U+2E80-2FFF, U+3000-303F, U+3100-312F, U+31A0-31BF,
+                 U+31C0-31EF, U+3400-9FFF, U+F900-FAFF, U+FE30-FE4F,
+                 U+FF01-FF60, U+20000-2FA1F, U+30000-323AF;
+}
+
+/* 正文容器提供继承字体，代码和图标使用各自的样式。 */
+html, body, .markdown-body {
+  font-family: "Local Web Text", "Noto Color Emoji", sans-serif !important;
+}
