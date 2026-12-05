@@ -5,7 +5,7 @@ local last_floating = {}
 local login_windows = {}
 local monitor_areas = {}
 
-hl.config({ misc = { float_force_onscreen = 2, new_float_force_onscreen = 2 } })
+hl.config({ misc = { float_force_onscreen = 0, new_float_force_onscreen = 2 } })
 
 -- These clients use the same app ID for their main window and their fixed-size
 -- sign-in or startup windows. Include legacy sizes saved with XWayland scaling.

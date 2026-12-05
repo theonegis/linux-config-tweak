@@ -116,6 +116,7 @@ hl.config({
 	},
 	general = {
 		border_size = 1,
+		float_gaps = -1, -- Follow the configured tiled outer gaps.
 		col = {
 			active_border = "rgb(316b53)",
 			inactive_border = "rgb(8d978a)",
@@ -167,13 +168,6 @@ require("desktop-shortcuts")
 require("window-controls")
 
 require("window-placement")
-
--- Use square corners and no compositor border when maximized.
-hl.window_rule({
-    match = { fullscreen_state_internal = 1 },
-    rounding = 0,
-	border_size = 0,
-})
 
 hl.window_rule({
     name = "firefox-no-outer-border",

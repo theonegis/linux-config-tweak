@@ -178,7 +178,7 @@
       "visible": true,
       "popupGapsAuto": true,
       "popupGapsManual": 4,
-      "maximizeDetection": true,
+      "maximizeDetection": false,
       "useOverlayLayer": false,
       "hideOnFullscreen": false,
       "scrollEnabled": true,
