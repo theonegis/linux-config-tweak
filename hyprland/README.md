@@ -161,7 +161,7 @@ strata --install-portal
 ### GTK 与 Qt 界面主题、字体和应用入口
 
 - GTK 3、GTK 4 和 libadwaita 使用会话的 `org.gnome.desktop.interface font-name`。GTK 3 和 GTK 4 的 `settings.ini` 都记录 `Inter Medium 11`，供未提供会话设置的环境使用。
-- Dux 的界面字体默认使用 Medium（500）。[微信的 Fontconfig 规则](config/fontconfig/conf.d/54-wechat-cjk-default.conf) 将微信请求的默认中文字体匹配到 Sarasa UI SC。
+- Dux 的界面字体默认使用 Medium（500）。
 - [`qt5ct`](config/qt5ct/qt5ct.conf) 和 [`qt6ct`](config/qt6ct/qt6ct.conf) 将通用界面字体设为 `Inter Medium 11`。[`hyprland.lua`](config/hypr/hyprland.lua) 与 [UWSM 环境](config/uwsm/env) 设置 `QT_QPA_PLATFORMTHEME=qt6ct:qt5ct`，让 Qt 5 和 Qt 6 各自找到对应插件。[Fontconfig 回退](config/fontconfig/conf.d/52-qt-ui-fallback.conf) 用 Sarasa UI SC 补齐 Inter 缺少的中文字符，ChatGPT 另有 [CJK 回退配置](config/fontconfig/conf.d/53-chatgpt-cjk.conf)。
 - [默认字重规则](config/fontconfig/conf.d/60-ui-default-weight.conf) 为 Inter、苹方等桌面默认字体的 Regular 请求优先选择 Medium，适用于通过 Fontconfig 读取这些字体的浏览器和 Electron 应用。应用内嵌的字体由应用渲染，缺少 Medium 的字体按可用字重匹配。完全退出并重开应用后加载规则。
 - Firefox 使用[浏览器界面样式](data/firefox/medium-ui.css)将标签、地址栏和菜单面板的默认字重设为 500。恢复配置时，将样式放入 `about:support` 所示配置档案的 `chrome/` 目录，在 `chrome/userChrome.css` 顶部加入 `@import "medium-ui.css";`，并在 `about:config` 启用 `toolkit.legacyUserProfileCustomizations.stylesheets` 后重启 Firefox。
@@ -189,6 +189,7 @@ CachyOS 上的 `wemeet-bin` 3.26.10.401-5 自带 Qt Wayland 插件，但包里�
 - 微信、QQ 和腾讯会议的登录窗与主窗共用应用 ID。[`window-placement.lua`](config/hypr/window-placement.lua) 用应用 ID 和已知逻辑尺寸识别登录窗及启动小窗，跳过这些窗口的位置与尺寸保存和恢复，并忽略旧记录中已知的小窗尺寸。应用登录后即使复用原窗口，也会在显示主窗时恢复已有的主窗记录。
 - [QQ 启动参数](config/qq-flags.conf) 由 `linuxqq` 脚本读取。`--ozone-platform=wayland` 选择原生 Wayland，`--disable-features=Vulkan` 解决当前 QQ 的 Electron Wayland 后端与 Vulkan 的启动冲突。
 
+- 微信启动器使用[专用 Fontconfig 配置](config/fontconfig/wechat.conf)，将输入框和聊天正文的默认字体统一为 Inter Medium 和苹方 Medium，表情使用 Noto Color Emoji。该配置为 Qt 5 的表情字体补齐中英文回退，并排除会抢占输入框英文字形的 Segoe UI Emoji。完全退出微信并从应用菜单重开后生效。
 ### WPS 中文输入和候选框缩放
 
 WPS Office、Writer、Spreadsheets、Presentation 和 PDF 的[桌面入口](data/applications/) 给 XWayland 进程指定 `QT_IM_MODULE=fcitx` 和 `XMODIFIERS=@im=fcitx`，使用 WPS 自带的 Qt 输入法插件。入口内的 `QT_FONT_DPI=192` 对应本机的 2 倍缩放，候选框由 Fcitx5 按上面的 XWayland DPI 绘制。不同缩放倍率下可调整入口中的 DPI，并核对 WPS 自绘边缘的裁剪宽度。
@@ -320,6 +321,7 @@ install -Dm644 config/qq-flags.conf "$config_home/qq-flags.conf"
 hyprctl reload
 ```
 
+install -Dm644 config/fontconfig/wechat.conf "$config_home/fontconfig/wechat.conf"
 完整退出仍在托盘运行的微信或 QQ 后，从应用菜单重开，以便进程读取新的启动参数。如果旧的 `window-geometry.tsv` 已为微信存下异常尺寸，可在微信退出后备份该文件，删除 `wechat` 对应的一行，再重载 Hyprland，重新调整并保存主窗尺寸。
 
 ### 原生窗口插件升级检查

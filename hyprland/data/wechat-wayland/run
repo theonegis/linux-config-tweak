@@ -3,6 +3,11 @@
 export QT_QPA_PLATFORM=wayland
 export QT_IM_MODULE=text-input-unstable-v3
 
+wechat_fonts="${XDG_CONFIG_HOME:-$HOME/.config}/fontconfig/wechat.conf"
+if [ -z "${FONTCONFIG_FILE:-}" ] && [ -r "$wechat_fonts" ]; then
+    export FONTCONFIG_FILE="$wechat_fonts"
+fi
+
 # Opening the menu entry should bring back an existing window hidden in the tray.
 if [ "$#" -eq 0 ] && [ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ] && command -v dms >/dev/null && command -v jq >/dev/null; then
     if clients=$(hyprctl -j clients 2>/dev/null) &&
