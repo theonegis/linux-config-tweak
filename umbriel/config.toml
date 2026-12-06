@@ -395,7 +395,7 @@ follows_mouse = "off"                           # "off", "sloppy", or "always"; 
 "Mod+Shift+S" = { action = "spawn noctalia msg screenshot-fullscreen", repeat = false }
 "Mod+Ctrl+S" = { action = "spawn noctalia msg screenshot-window", repeat = false }
 # Common keybinds
-"Mod+slash" = { action = "cheatsheet-toggle", repeat = false }
+"Mod+slash" = { action = "spawn /usr/bin/python3 \"${XDG_DATA_HOME:-$HOME/.local/share}/linux-config-tweak/show-desktop-shortcuts.py\" umbriel", repeat = false }
 "Mod+Escape" = "session-quit"
 # Keep one escape binding available when a game or remote desktop client asks
 # Umbriel to pass ordinary compositor shortcuts through.
@@ -594,6 +594,11 @@ new_becomes_master = false                      # New windows take the master sl
 
 [[window_rule]]
 match.layout = "stacking"
+title_bar = "off"
+
+[[window_rule]]
+match.app_id = "^io[.]github[.]theonegis[.]DesktopShortcuts[.]Umbriel$"
+default_floating = true
 title_bar = "off"
 
 # Client-drawn dialog shadows can occupy transparent space inside the surface.

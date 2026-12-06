@@ -46,7 +46,7 @@ bash umbriel/install-input-and-files.sh
 | 快捷键 | 操作 |
 | --- | --- |
 | `Mod+Space`、`Mod+A`、`Mod+I` | 应用搜索、工作区总览、桌面设置 |
-| `Mod+/` | 打开快捷键速查 |
+| `Mod+/` | 查看当前自定义快捷键 |
 | `Mod+Enter`、`Mod+K`、`Mod+B`、`Mod+G`、`Mod+C` | Warp、Kitty、Chrome、ChatGPT、VS Code |
 | `Mod+E` | 打开文件管理器，Umbriel 使用 Luciole，Hyprland 使用 Dux Files |
 | `Alt+Tab`、`Mod+Tab` | 切换窗口，配合 `Shift` 反向选择 |
@@ -59,6 +59,13 @@ bash umbriel/install-input-and-files.sh
 | `Mod+S` 或 `Print`、`Mod+Shift+S`、`Mod+Ctrl+S` | 交互式区域截图、当前显示器截图、当前活动窗口截图 |
 
 将 [`quit-app.py`](quit-app.py) 复制到 `${XDG_CONFIG_HOME:-$HOME/.config}/umbriel/` 以启用 `Mod+Q`。Umbriel 中，`Mod+Ctrl+T` 在浮动与平铺窗口间移动焦点。
+
+`Mod+/` 与 Hyprland 共用同一套可搜索速查面板。它比较用户配置与 `/usr/share/umbriel/config.toml`，收录改过动作和新增的键。需要系统 Python 的 PyGObject、GTK 4 和 libadwaita 1.8 或更新版本。在仓库根目录执行以下安装命令。
+
+```bash
+install -Dm644 hyprland/data/linux-config-tweak/show-desktop-shortcuts.py \
+  "${XDG_DATA_HOME:-$HOME/.local/share}/linux-config-tweak/show-desktop-shortcuts.py"
+```
 
 ## 窗口最大化
 

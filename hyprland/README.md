@@ -32,6 +32,8 @@
 | `Mod+Shift+S` | 截取当前显示器 |
 | `Mod+Ctrl+S` | 截取当前活动窗口 |
 
+`Mod+/` 打开两套桌面共用的 [快捷键面板](data/linux-config-tweak/show-desktop-shortcuts.py)，显示 Hyprland 当前注册且带描述的自定义键。面板需要系统 Python 的 PyGObject、GTK 4 和 libadwaita 1.8 或更新版本。
+
 ## 实现细节
 
 ### 默认浮动、窗口边界和位置记忆
