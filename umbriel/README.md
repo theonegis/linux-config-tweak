@@ -46,6 +46,7 @@ bash umbriel/install-input-and-files.sh
 | 快捷键 | 操作 |
 | --- | --- |
 | `Mod+Space`、`Mod+A`、`Mod+I` | 应用搜索、工作区总览、桌面设置 |
+| `Mod+/` | 打开快捷键速查 |
 | `Mod+Enter`、`Mod+K`、`Mod+B`、`Mod+G`、`Mod+C` | Warp、Kitty、Chrome、ChatGPT、VS Code |
 | `Mod+E` | 打开文件管理器，Umbriel 使用 Luciole，Hyprland 使用 Dux Files |
 | `Alt+Tab`、`Mod+Tab` | 切换窗口，配合 `Shift` 反向选择 |

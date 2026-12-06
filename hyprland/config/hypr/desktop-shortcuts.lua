@@ -124,6 +124,7 @@ bind("A", hl.dsp.exec_cmd("dms ipc call hypr toggleOverview"), "Workspace overvi
 bind("O", hl.dsp.window.center(), "Center window")
 bind("CTRL + F", hl.dsp.window.float({ action = "toggle" }), "Toggle window floating")
 bind("space", hl.dsp.exec_cmd("dms ipc call spotlight toggle"), "Spotlight search")
+bind("Slash", hl.dsp.exec_cmd([[/usr/bin/python3 "${XDG_CONFIG_HOME:-$HOME/.config}/hypr/show-shortcuts.py"]]), "Show custom shortcuts")
 bind("Q", quit_focused_app, "Quit focused app")
 bind("M", hl.dsp.window.fullscreen({ mode = "maximized", action = "toggle" }), "Maximize or restore window")
 bind("H", minimize_focused_window, "Minimize window to dock")

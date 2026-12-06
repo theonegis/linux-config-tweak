@@ -15,6 +15,7 @@
 | `Alt+Tab`、`Alt+Shift+Tab` | 显示 74 个逻辑像素的应用图标，包含已最小化的窗口。松开 Alt 即切换到选中的窗口，最小化的窗口会恢复 |
 | `Mod+Tab`、`Mod+Shift+Tab` | 打开三维窗口预览，按住 Mod 正向或反向选窗，松开 Mod 激活，Esc 取消 |
 | `Mod+A`、`Mod+Space` | 分别打开 Dux 工作区总览和 Spotlight |
+| `Mod+/` | 查看当前自定义快捷键 |
 | `Mod+O` 或 `Mod+Alt+C` | 居中当前浮窗 |
 | `Mod+H`、`Mod+M` | 分别最小化窗口、切换最大化 |
 | `Mod+D` | 最小化应用窗口以显示桌面，再按一次恢复这一批窗口 |
