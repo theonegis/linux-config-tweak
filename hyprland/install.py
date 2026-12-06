@@ -43,6 +43,7 @@ TRAY_LIBRARY = TRAY / "modules/TrayArtwork/libtrayartwork.so"
 TRAY_UNIT = Path("systemd/user/dms.service.d/60-tray-uniform.conf")
 GTK_MODULE = Path("gtk-3.0/modules/libdesktop-theme.so")
 ONLYOFFICE_ENTRY = Path("applications/onlyoffice-desktopeditors.desktop")
+WORDCRAFT_ENTRY = Path("applications/ai.storyteller.wordcraft.desktop")
 DMS_WANTS = Path("systemd/user/hyprland-session.target.wants/dms.service")
 WOWTYPE_UNIT = Path("systemd/user/wowtype-fcitx5.service")
 WOWTYPE_READY_UNIT = WOWTYPE_UNIT.with_suffix(".service.d") / "10-wayland-ready.conf"
@@ -280,6 +281,25 @@ def stage_onlyoffice_launcher(applications, data):
         write(data / ONLYOFFICE_ENTRY, updated)
 
 
+def stage_wayland_office_launchers(applications, local_data, data):
+    tencent_docs = r'Exec=sh -c "exec \\"\\${XDG_DATA_HOME:-\\$HOME/.local/share}/tencent-docs-wayland/run\\" \\"\\$@\\"" tencent-docs-wayland'
+    wordcraft = "Exec=env WORDCRAFT_WAYLAND=1 XMODIFIERS=@im=fcitx wordcraft"
+    for entry, executable, command in (
+        (WORDCRAFT_ENTRY, r"(?:env XMODIFIERS=@im=fcitx )?(?:/usr/bin/)?wordcraft", wordcraft),
+        (Path("applications/tencent-docs.desktop"), r'(?P<quote>"?)/opt/tencent/tencent-docs/tdappdesktop(?P=quote)', tencent_docs),
+    ):
+        packaged = next((directory / entry.name for directory in applications
+                         if (directory / entry.name).is_file()), None)
+        if packaged is None:
+            continue
+        installed = local_data / entry
+        source = installed if installed.is_file() else packaged
+        launcher = source.read_text(encoding="utf-8")
+        updated = re.sub(rf"(?m)^Exec={executable}(?=[ \t]|$)", lambda _: command, launcher)
+        if updated != launcher:
+            write(data / entry, updated)
+
+
 def stage_input_method_widget(settings):
     def widget_id(widget):
         if isinstance(widget, dict):
@@ -331,6 +351,7 @@ def stage_desktop(stage, homes):
             copy(source, stage / bucket / relative)
 
     stage_onlyoffice_launcher(applications, data)
+    stage_wayland_office_launchers(applications, homes["data"], data)
     stage_outputs(homes["config"], conf / OUTPUTS)
     stage_dms_session(homes["config"], conf)
     for name in ("wechat-light", "wechat-dark"):
