@@ -218,6 +218,10 @@ offset_y = 1                                    # Vertical offset, -200 to 200
 [effects]
 border = "aurora-drift"
 
+[effects.preset.warp-square-corners]
+kind = "window"
+shader = "shaders/window/warp-square-corners.glsl"
+
 # ──────────────────────────────── Input ─────────────────────────────────────
 # Configure keyboards, pointers, tablets, cursor behavior, and focus policy.
 # Documentation: https://docs.noctalia.dev/umbriel/input/
@@ -626,6 +630,12 @@ shadow = false
 match.app_id = "^xdg-desktop-portal-gtk$"
 blur = false
 shadow = false
+
+# Fill Warp's client-drawn corner cutouts before Umbriel rounds the frame.
+[[window_rule]]
+match.app_id = "^dev[.]warp[.]Warp$"
+match.is_maximized = true
+window_effect = "warp-square-corners"
 
 # 0.9 opacity over the cached wallpaper blur. Optimized blur is the gaussian
 # sample of the desktop; turning it off resamples the window itself once the
