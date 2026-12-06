@@ -19,6 +19,18 @@ hl.on("hyprland.start", function()
 end)
 -- DMS_STARTUP_END
 
+-- Clear the console buffer before the compositor returns the VT to text mode.
+hl.on("hyprland.shutdown", function()
+	if not os.getenv("XDG_VTNR") then
+		return
+	end
+	local tty = io.open("/dev/tty", "w")
+	if tty then
+		tty:write("\27[H\27[2J\27[3J")
+		tty:close()
+	end
+end)
+
 hl.config({
 	input = {
 		-- empty inherits XKB_DEFAULT_LAYOUT (libxkbcommon), falls back to "us"
