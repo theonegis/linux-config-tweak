@@ -2,12 +2,14 @@
 
 ## 触控板手势
 
-本机的 Umbriel `a5acdbc91027` 可通过 `LD_PRELOAD` 加载[手势扩展](gestures/preload.c)。三指拖动由 libinput 生成。Stacking 和 scrolling 使用相同的四指方向。
+[三指拖动扩展](gestures/drag.c)通过 libinput 的公开 API 启用触控板三指拖动。Umbriel 更新后，启动器会在下次登录时继续加载它。适用条件是 Umbriel 使用 libinput 处理触控板输入，且触控板支持三指拖动。
+
+[四指手势扩展](gestures/preload.c)依赖 wlroots 0.20 的结构，仅在 Umbriel `a5acdbc91027` 和 `dc1406a9de46` 上加载。其他版本沿用 Umbriel 原生滑动手势。Stacking 和 scrolling 使用相同的四指方向。
 
 - **四指垂直滑动**沿用 Umbriel 原生的工作区切换动画。
 - **四指水平滑动**在松手时聚焦左侧或右侧的窗口，每次切换一个窗口。Stacking 按窗口位置顺序循环，scrolling 会把聚焦窗口带入视野。
 
-以上方向使用 Umbriel 默认的纵向工作区排列。三指拖动需要触控板驱动支持。
+以上方向使用 Umbriel 默认的纵向工作区排列。
 
 构建需要 C 编译器、`pkg-config` 及 `wlroots-0.20`、`wayland-server` 和 `libinput` 1.27 或更新版本的开发文件。在仓库根目录执行：
 
@@ -16,7 +18,7 @@ umbriel/gestures/install.sh --test
 umbriel/gestures/install.sh
 ```
 
-安装把启动脚本和共享库放到 `~/.local/libexec/umbriel-gestures/`，并为 `umbriel.service` 添加用户级 drop-in。下次登录 Umbriel 时生效。可用 `journalctl --user -b -u umbriel.service -g umbriel-gestures` 查看载入与三指拖动状态。Umbriel 版本变化后，启动脚本会自动回到该版本的默认手势。
+安装把启动脚本和两个共享库放到 `~/.local/libexec/umbriel-gestures/`，并为 `umbriel.service` 添加用户级 drop-in。下次登录 Umbriel 时生效。可用 `journalctl --user -b -u umbriel.service -g umbriel-gestures` 查看载入与三指拖动状态。
 
 如需恢复默认，移除 `~/.config/systemd/user/umbriel.service.d/40-touchpad-gestures.conf`，运行 `systemctl --user daemon-reload`，再重新登录 Umbriel。
 
@@ -35,9 +37,30 @@ bash umbriel/install-input-and-files.sh
 - 目录默认关联和 `org.freedesktop.FileManager1` 使用 Luciole。Umbriel 会话的 XDG FileChooser 优先使用 Luciole，GTK 作为后备。应用自带的文件对话框是否经过 XDG FileChooser 由应用决定。
 - 若使用自定义 Umbriel 配置，将本目录 `config.toml` 的 `Mod+E` 绑定合入现有文件，按下时从主目录打开 Luciole。
 
+## 工作区布局
+
+`Mod+Alt+F` 将当前工作区切换到浮动布局（stacking），`Mod+Alt+S` 切换到 scrolling 布局。浮动布局隐藏 Umbriel 绘制的标题栏。`Mod+Alt+Shift+S` 截取当前窗口。
+
+## 与 Hyprland 共用的自定义快捷键
+
+| 快捷键 | 操作 |
+| --- | --- |
+| `Mod+Space`、`Mod+O`、`Mod+I` | 应用搜索、工作区总览、桌面设置 |
+| `Mod+Enter`、`Mod+K`、`Mod+B`、`Mod+G`、`Mod+C` | Warp、Kitty、Chrome、ChatGPT、VS Code |
+| `Mod+E` | 打开文件管理器，Umbriel 使用 Luciole，Hyprland 使用 Dux Files |
+| `Alt+Tab`、`Mod+Tab` | 切换窗口，配合 `Shift` 反向选择 |
+| `Mod+W`、`Mod+Q` | 关闭当前窗口、关闭同一应用的窗口 |
+| `Mod+M`、`Mod+H`、`Mod+D` | 最大化、最小化、显示或恢复桌面 |
+| `Mod+Shift+T`、`Mod+Alt+C` | 切换当前窗口的浮动状态、居中浮窗 |
+| `Mod+方向键`、`Ctrl+Alt+方向键` | 贴靠屏幕半区、微移浮窗 |
+| `Mod+Shift+方向键`、`Mod+Alt+方向键` | 切换工作区、移窗到相邻显示器 |
+| `Mod+S` 或 `Print`、`Mod+Alt+Shift+S`、`Mod+Ctrl+S` | 区域截图、窗口截图、整屏截图 |
+
+Umbriel 的 `Mod+A` 也打开工作区总览，Hyprland 的 `Mod+A` 打开应用列表。将 [`quit-app.py`](quit-app.py) 复制到 `${XDG_CONFIG_HOME:-$HOME/.config}/umbriel/` 以启用 `Mod+Q`。Umbriel 中，`Mod+Ctrl+T` 在浮动与平铺窗口间移动焦点，`Mod+Shift+T` 在平铺布局中切换当前窗口的浮动状态。
+
 ## 窗口最大化
 
-窗口最大化按钮、`Super+M`和`Super+Ctrl+F`使用 Umbriel 的普通最大化，遵循布局间距和面板预留区域。Noctalia 顶栏在窗口最大化和还原时使用同一套边距、内边距、圆角和阴影设置。
+窗口最大化按钮、`Super+M`和`Super+Ctrl+F`使用 Umbriel 的普通最大化，遵循布局间距和面板预留区域。普通应用窗口最大化后继承 `appearance` 的圆角与焦点描边。Noctalia 顶栏在窗口最大化和还原时使用同一套边距、内边距、圆角和阴影设置。
 
 ## 窗口位置交换
 

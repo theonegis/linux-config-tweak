@@ -1,14 +1,30 @@
 #!/bin/sh
 set -eu
 
-library=${0%/*}/umbriel-gestures.so
-# The hook uses wlroots 0.20 structures and the swipe semantics of this build.
-case "$(/usr/bin/umbriel --version 2>/dev/null)" in
-    *'(a5acdbc91027)')
-        if [ -r "$library" ]; then
-            UMBRIEL_GESTURE_PRELOAD=1 LD_PRELOAD="$library" exec /usr/bin/umbriel "$@"
+directory=${0%/*}
+binary=/usr/bin/umbriel
+if [ "${1:-}" = --binary ]; then
+    binary=$2
+    shift 2
+fi
+
+preload=
+# Three-finger drag only uses libinput's public API.
+if [ -r "$directory/umbriel-drag.so" ]; then
+    preload="$directory/umbriel-drag.so"
+fi
+
+# Swipe routing also uses wlroots 0.20 structures and Umbriel's swipe semantics.
+case "$("$binary" --version 2>/dev/null)" in
+    *'(a5acdbc91027)'|*'(dc1406a9de46)')
+        if [ -r "$directory/umbriel-gestures.so" ]; then
+            preload="${preload:+$preload:}$directory/umbriel-gestures.so"
         fi
         ;;
-    *) printf '%s\n' 'umbriel-gestures: this Umbriel revision uses its standard gestures' >&2 ;;
+    *) printf '%s\n' 'umbriel-gestures: this Umbriel revision uses its standard swipes' >&2 ;;
 esac
-exec /usr/bin/umbriel "$@"
+
+if [ -n "$preload" ]; then
+    UMBRIEL_GESTURE_PRELOAD=1 LD_PRELOAD="$preload" exec "$binary" "$@"
+fi
+exec "$binary" "$@"

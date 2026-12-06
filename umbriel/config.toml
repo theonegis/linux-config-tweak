@@ -252,7 +252,6 @@ click_method = "clickfinger"                  # button_areas or clickfinger; omi
 # natural_scroll = false                        # Omit to preserve the libinput default
 # accel_profile = "flat"                        # Omit to preserve the libinput default
 sensitivity = 0.0                               # Pointer speed, -1.0 to 1.0
-scroll_wheel_step = 60                          # Logical pixels per layout-scroll action, 1-1000
 # scroll_button = "MouseBack"                   # Hold to scroll with pointer motion; omit to leave the device alone
 # scroll_button_lock = false                    # One press latches scrolling instead of holding
 
@@ -334,51 +333,66 @@ follows_mouse = "off"                           # "off", "sloppy", or "always"; 
 [keybinds]
 
 # Applications and session
-"Mod+Return" = "spawn kitty"
+"Mod+Return" = "spawn gtk-launch dev.warp.Warp"
+"Mod+K" = "spawn kitty"
+"Mod+A" = { action = "overview-toggle", repeat = false }
 "Mod+Space" = "spawn noctalia msg panel-toggle launcher"
 "Mod+I" = { action = "spawn noctalia msg settings-toggle", repeat = false }
-"Mod+E" = "spawn luciole"
-"Mod+B" = "spawn google-chrome"
+"Mod+E" = { action = "spawn luciole", repeat = false }
+"Mod+B" = "spawn google-chrome-stable"
+"Mod+G" = "spawn gtk-launch chatgpt"
+"Mod+C" = "spawn code"
 "Mod+X" = "spawn nautilus"
-"Mod+Q" = "window-close"
-"Mod+Tab" = "window-focus-next"
+"Mod+Q" = { action = "spawn /usr/bin/python3 \"${XDG_CONFIG_HOME:-$HOME/.config}/umbriel/quit-app.py\"", repeat = false }
+"Mod+W" = { action = "window-close", repeat = false }
+"Alt+F4" = { action = "window-close", repeat = false }
+"Mod+O" = { action = "overview-toggle", repeat = false }
+"Mod+Tab" = { action = "spawn noctalia msg window-switcher hold", repeat = false }
+"Mod+Shift+Tab" = { action = "spawn noctalia msg window-switcher hold reverse", repeat = false }
 "Alt+Tab" = { action = "spawn noctalia msg window-switcher hold", repeat = false }
+"Alt+Shift+Tab" = { action = "spawn noctalia msg window-switcher hold reverse", repeat = false }
 
-# Focus navigation. In overview, Mod+Up/Down retain normal layout focus, so they
-# traverse stacks in the default horizontal layout. Bare Up/Down move between
-# workspace rows.
-"Mod+Left" = "window-focus-left"
-"Mod+Down" = "window-focus-down"
-"Mod+Up" = "window-focus-up"
-"Mod+Right" = "window-focus-right"
+# Place stacking windows in the corresponding half of their output.
+"Mod+Left" = { action = "window-set-region left", repeat = false }
+"Mod+Right" = { action = "window-set-region right", repeat = false }
+"Mod+Up" = { action = "window-set-region top", repeat = false }
+"Mod+Down" = { action = "window-set-region bottom", repeat = false }
+"Ctrl+Alt+Left" = "window-move-by -48 0"
+"Ctrl+Alt+Right" = "window-move-by 48 0"
+"Ctrl+Alt+Up" = "window-move-by 0 -48"
+"Ctrl+Alt+Down" = "window-move-by 0 48"
 
 # Window state and layout
-"Mod+T" = "window-toggle-floating"
-"Mod+Shift+T" = "window-focus-switch-floating"
+"Mod+Alt+F" = { action = "workspace-set-layout stacking", repeat = false }
+"Mod+Alt+S" = { action = "workspace-set-layout scrolling", repeat = false }
+"Mod+Shift+T" = { action = "window-toggle-floating", repeat = false }
+"Mod+Ctrl+T" = { action = "window-focus-switch-floating", repeat = false }
 "Mod+P" = "window-toggle-pinned"
 "Mod+M" = "window-toggle-maximize"
+"Mod+H" = { action = "window-minimize", repeat = false }
+"Mod+D" = { action = "workspace-toggle-show-desktop", repeat = false }
+"Mod+Alt+W" = { action = "column-toggle-tabbed", repeat = false }
 "Ctrl+Shift+Left" = { action = "spawn /usr/bin/python3 \"${XDG_CONFIG_HOME:-$HOME/.config}/umbriel/swap-window.py\" left", repeat = false }
 "Ctrl+Shift+Right" = { action = "spawn /usr/bin/python3 \"${XDG_CONFIG_HOME:-$HOME/.config}/umbriel/swap-window.py\" right", repeat = false }
 "Ctrl+Shift+Up" = { action = "spawn /usr/bin/python3 \"${XDG_CONFIG_HOME:-$HOME/.config}/umbriel/swap-window.py\" up", repeat = false }
 "Ctrl+Shift+Down" = { action = "spawn /usr/bin/python3 \"${XDG_CONFIG_HOME:-$HOME/.config}/umbriel/swap-window.py\" down", repeat = false }
 
-"Mod+Alt+Left" = "column-move-left"
-"Mod+Alt+Right" = "column-move-right"
-"Mod+Alt+Up" = "window-move-up"
-"Mod+Alt+Down" = "window-move-down"
-"Mod+Alt+C" = "column-center"
+"Mod+Alt+Left" = { action = "window-move-to-output-left", repeat = false }
+"Mod+Alt+Right" = { action = "window-move-to-output-right", repeat = false }
+"Mod+Alt+Up" = { action = "window-move-to-output-up", repeat = false }
+"Mod+Alt+Down" = { action = "window-move-to-output-down", repeat = false }
+"Mod+Alt+C" = { action = "window-center", repeat = false }
 "Mod+Equal" = "window-modify-width-right 0.1"
 "Mod+Minus" = "window-modify-width-right -0.1"
 "Mod+Alt+Equal" = "window-modify-height-down 0.1"
 "Mod+Alt+Minus" = "window-modify-height-down -0.1"
 
 
-# Overview
-"Mod+A" = { action = "overview-toggle", repeat = false }
-
+# Screenshots
 "Mod+S" = { action = "spawn noctalia msg screenshot-region", repeat = false }
-"Mod+Alt+S" = { action = "spawn noctalia msg screenshot-window", repeat = false }
-"Mod+Ctrl+S" = { action = "spawn noctalia msg screenshot-fullscreen pick", repeat = false }
+"Print" = { action = "spawn noctalia msg screenshot-region", repeat = false }
+"Mod+Alt+Shift+S" = { action = "spawn noctalia msg screenshot-window", repeat = false }
+"Mod+Ctrl+S" = { action = "spawn noctalia msg screenshot-fullscreen", repeat = false }
 "Mod+Shift+S" = { action = "spawn noctalia msg screenshot-annotate", repeat = false}
 # Common keybinds
 "Mod+slash" = { action = "cheatsheet-toggle", repeat = false }
@@ -387,22 +401,20 @@ follows_mouse = "off"                           # "off", "sloppy", or "always"; 
 # Umbriel to pass ordinary compositor shortcuts through.
 "Mod+Shift+Escape" = { action = "shortcuts-inhibit-toggle", allow_when_inhibited = true, repeat = false }
 "Mod+F1" = "window-focus-next"
-"Mod+H" = "window-focus-left"
 "Mod+J" = "window-focus-down"
-"Mod+K" = "window-focus-up"
 "Mod+L" = "window-focus-right"
-# Monitors: focus output / move window across outputs
-"Mod+Shift+Left" = "output-focus-left"
-"Mod+Shift+Right" = "output-focus-right"
-"Mod+Shift+Up" = "output-focus-up"
-"Mod+Shift+Down" = "output-focus-down"
-"Mod+Ctrl+Left" = "window-move-to-output-left"
-"Mod+Ctrl+Right" = "window-move-to-output-right"
-"Mod+Ctrl+Up" = "window-move-to-output-up"
-"Mod+Ctrl+Down" = "window-move-to-output-down"
+# Workspace and output navigation
+"Mod+Shift+Left" = { action = "workspace-previous", repeat = false }
+"Mod+Shift+Right" = { action = "workspace-next", repeat = false }
+"Mod+Shift+Up" = { action = "workspace-previous", repeat = false }
+"Mod+Shift+Down" = { action = "workspace-next", repeat = false }
+"Mod+Ctrl+Left" = { action = "output-focus-left", repeat = false }
+"Mod+Ctrl+Right" = { action = "output-focus-right", repeat = false }
+"Mod+Ctrl+Up" = { action = "output-focus-up", repeat = false }
+"Mod+Ctrl+Down" = { action = "output-focus-down", repeat = false }
 "Mod+F" = "window-toggle-fullscreen"             # Exit restores the previous layout size immediately
 "Mod+Ctrl+F" = "window-toggle-maximize"
-"Mod+R" = "window-cycle-primary-extent"
+"Mod+R" = { action = "layout-toggle-split", repeat = false }
 "Mod+Shift+R" = "window-cycle-primary-extent-back"
 "Mod+Comma" = "window-consume-left"
 "Mod+Period" = "window-consume-right"
@@ -453,10 +465,10 @@ follows_mouse = "off"                           # "off", "sloppy", or "always"; 
 # hidden scratchpad target to the output under the pointer. The first form
 # follows `input.cursor.follows_focus`; the `-warp` form always moves the cursor.
 # Documentation: https://docs.noctalia.dev/umbriel/scratchpads/
-"Alt+Shift+Space" = "window-move-to-scratchpad"
+"Mod+Shift+Space" = "window-move-to-scratchpad"
 "Alt+Space" = "scratchpad-toggle"
-"Alt+Ctrl+Space" = "window-restore-from-scratchpad"
-"Alt+Shift+Tab" = "scratchpad-focus-next"
+"Mod+Ctrl+Space" = "window-restore-from-scratchpad"
+"Alt+Ctrl+Space" = "scratchpad-focus-next"
 
 # Named mode recipe: uncomment the definitions above, then replace the four
 # action values with named forms such as these. Every scratchpad action needs a
@@ -494,7 +506,7 @@ follows_mouse = "off"                           # "off", "sloppy", or "always"; 
 # "Mod+Alt+Shift+R" = "window-cycle-secondary-extent-back"
 # "Mod+Grave" = "window-focus-last"
 # "Mod+BackSpace" = "window-consume-or-expel-left"
-"Mod+C" = "column-center"
+"Mod+Alt+Shift+C" = "column-center"
 # "Mod+Shift+C" = "window-center"
 # "Mod+Ctrl+T" = "workspace-set-layout toggle"
 # "Mod+MouseMiddle" = "layout-scroll-drag"
@@ -581,10 +593,15 @@ new_becomes_master = false                      # New windows take the master sl
 
 # Frosted glass is opt-in. A later rule turns it on for the listed apps only.
 
+[[window_rule]]
+match.layout = "stacking"
+title_bar = "off"
+
 # Client-drawn dialog shadows can occupy transparent space inside the surface.
-# Keep compositor borders and border effects off for floating windows and dialogs.
+# Keep the undecorated floating style until the window is maximized.
 [[window_rule]]
 match.is_floating = true
+match.is_maximized = false
 blur = false
 border_width = 0
 outer_border_width = 0

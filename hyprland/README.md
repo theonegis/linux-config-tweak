@@ -24,9 +24,9 @@
 | `Mod+Shift+方向键` | 切换工作区，左、上切到上一个，右、下切到下一个 |
 | `Mod+W`、`Mod+Q` | 分别关闭当前窗口、关闭同一应用类的窗口 |
 | `Mod+Shift+T` | 切换当前窗口的浮动状态 |
-| `Mod+E`、`Mod+Enter`、`Mod+K` | 分别打开 Strata、Warp、Kitty |
+| `Mod+E`、`Mod+Enter`、`Mod+K` | 分别打开 Dux Files、Warp、Kitty |
 | `Mod+S` 或 `Print` | 交互式选择截图区域 |
-| `Mod+Alt+S` | 截取焦点窗口 |
+| `Mod+Alt+Shift+S` | 截取焦点窗口 |
 | `Mod+Ctrl+S` | 截取整屏 |
 
 ## 实现细节
@@ -139,7 +139,7 @@ sudo bootctl set-timeout 2
 
 ### Strata 文件管理器与文件选择器
 
-安装 Strata 后，`Mod+E` 通过 `io.github.lgse.Strata.desktop` 启动它。在 Hyprland 会话中执行以下命令，设置目录默认关联、优先使用 Strata 处理打开文件所在位置，并注册 XDG FileChooser 后端。使用门户的应用随后会打开 Strata 的文件选择器。
+在 Hyprland 会话中执行以下命令，将 Strata 设为目录默认应用，让它处理打开文件所在位置，并注册 XDG FileChooser 后端。使用门户的应用随后会打开 Strata 的文件选择器。
 
 ```bash
 xdg-mime default io.github.lgse.Strata.desktop inode/directory
@@ -231,7 +231,7 @@ WPS Office、Writer、Spreadsheets、Presentation 和 PDF 的[桌面入口](data
 ### 手动恢复
 
 1. 先对照文件版本和本机现有配置。按需将 `config/`、`data/`、`state/` 里的选定文件放到 `${XDG_CONFIG_HOME:-$HOME/.config}`、`${XDG_DATA_HOME:-$HOME/.local/share}`、`${XDG_STATE_HOME:-$HOME/.local/state}` 的同名路径。已有 Dux 设置和固定项目时，可分别合并 `settings.json` 和 `session.json` 的键。Dux 可在修改主题和显示设置时重新生成部分 `hypr/dms/` 模块。
-2. 安装 Hyprland、Dux Shell、Strata、Quickshell、XDG Desktop Portal Hyprland、Fontconfig、Inter 和 Sarasa UI SC。要使用 Dux Files 的固定 Dock 入口，可额外安装 Dux Files。托盘扩展还需要 Git 和 Python 的 `dbus` 模块。保留字标和面板样式时，另外安装对应的桌面字体、Colloid 图标和 Bibata 光标。缺少派生图标主题时，可在 Dux 与 GTK/Qt 设置里选择已安装的 Colloid-Catppuccin。
+2. 安装 Hyprland、Dux Shell、Strata、Quickshell、XDG Desktop Portal Hyprland、Fontconfig、Inter 和 Sarasa UI SC。安装 Dux Files 后可通过 `Mod+E` 或 Dock 打开它。托盘扩展还需要 Git 和 Python 的 `dbus` 模块。保留字标和面板样式时，另外安装对应的桌面字体、Colloid 图标和 Bibata 光标。缺少派生图标主题时，可在 Dux 与 GTK/Qt 设置里选择已安装的 Colloid-Catppuccin。
 3. 使用下面的命令构建需要的插件。确认 Hyprland 插件的头文件和运行中的版本、ABI 一致。Dux 托盘服务和 WowType 用户服务的启动命令使用默认的 `~/.local/share`。手动安装到自定义 `XDG_DATA_HOME` 时，同步调整服务和 QML 中的启动路径。
 4. 按照 [WowType 安装说明](https://github.com/Gloridust/WowType) 准备匹配的 Fcitx5 和 WowType。在原机布局里，完整用户运行时放在 `~/.local/share/wowtype-runtime/usr/`，包含 Fcitx5、WowType 插件和词库。照这个布局恢复时启用仓库里的用户服务。使用发行版打包的 WowType 时，按发行版方式启动 Fcitx5 并保留输入法 profile 和主题配置。同一会话只启动一套 Fcitx5。
 5. 将仓库的两个 `fcitx5-theme/wechat-*` 目录放到 `${XDG_DATA_HOME:-$HOME/.local/share}/fcitx5/themes/`。按 [Strata 文件管理器与文件选择器](#strata-文件管理器与文件选择器) 恢复目录关联和打开、保存对话框。

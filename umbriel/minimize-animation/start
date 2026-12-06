@@ -5,6 +5,9 @@ custom=${0%/*}/umbriel
 gestures="$HOME/.local/libexec/umbriel-gestures"
 
 if [ -x "$custom" ] && [ "$(/usr/bin/umbriel --version)" = 'umbriel 0.1.0 (a5acdbc91027)' ]; then
+    if [ -x "$gestures/start" ] && [ -r "$gestures/umbriel-drag.so" ]; then
+        exec "$gestures/start" --binary "$custom" "$@"
+    fi
     if [ -r "$gestures/umbriel-gestures.so" ]; then
         UMBRIEL_GESTURE_PRELOAD=1 LD_PRELOAD="$gestures/umbriel-gestures.so" exec "$custom" "$@"
     fi
