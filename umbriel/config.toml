@@ -392,9 +392,8 @@ follows_mouse = "off"                           # "off", "sloppy", or "always"; 
 # Screenshots
 "Mod+S" = { action = "spawn noctalia msg screenshot-region", repeat = false }
 "Print" = { action = "spawn noctalia msg screenshot-region", repeat = false }
-"Mod+Alt+Shift+S" = { action = "spawn noctalia msg screenshot-window", repeat = false }
-"Mod+Ctrl+S" = { action = "spawn noctalia msg screenshot-fullscreen", repeat = false }
-"Mod+Shift+S" = { action = "spawn noctalia msg screenshot-annotate", repeat = false}
+"Mod+Shift+S" = { action = "spawn noctalia msg screenshot-fullscreen", repeat = false }
+"Mod+Ctrl+S" = { action = "spawn noctalia msg screenshot-window", repeat = false }
 # Common keybinds
 "Mod+slash" = { action = "cheatsheet-toggle", repeat = false }
 "Mod+Escape" = "session-quit"
@@ -506,7 +505,7 @@ follows_mouse = "off"                           # "off", "sloppy", or "always"; 
 # "Mod+Alt+Shift+R" = "window-cycle-secondary-extent-back"
 # "Mod+Grave" = "window-focus-last"
 # "Mod+BackSpace" = "window-consume-or-expel-left"
-"Mod+Alt+Shift+C" = "column-center"
+"Mod+Ctrl+C" = { action = "column-center", repeat = false }
 # "Mod+Shift+C" = "window-center"
 # "Mod+Ctrl+T" = "workspace-set-layout toggle"
 # "Mod+MouseMiddle" = "layout-scroll-drag"

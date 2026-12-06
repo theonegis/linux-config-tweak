@@ -39,7 +39,7 @@ bash umbriel/install-input-and-files.sh
 
 ## 工作区布局
 
-`Mod+Alt+F` 将整个当前工作区切换到浮动布局（stacking），`Mod+Alt+S` 切换到 scrolling 布局。平铺布局中，`Mod+Ctrl+F` 让当前窗口浮动，再按一次将它放回平铺布局。浮动布局隐藏 Umbriel 绘制的标题栏。
+`Mod+Alt+F` 将整个当前工作区切换到浮动布局（stacking），`Mod+Alt+S` 切换到 scrolling 布局。平铺布局中，`Mod+Ctrl+F` 让当前窗口浮动，再按一次将它放回平铺布局。`Mod+Ctrl+C` 居中当前滚动列。浮动布局隐藏 Umbriel 绘制的标题栏。
 
 ## 与 Hyprland 共用的自定义快捷键
 
@@ -55,7 +55,7 @@ bash umbriel/install-input-and-files.sh
 | `Mod+O` 或 `Mod+Alt+C` | 居中当前浮窗 |
 | `Mod+方向键`、`Ctrl+Alt+方向键` | 贴靠屏幕半区、微移浮窗 |
 | `Mod+Shift+方向键`、`Mod+Alt+方向键` | 切换工作区、移窗到相邻显示器 |
-| `Mod+S` 或 `Print`、`Mod+Alt+Shift+S`、`Mod+Ctrl+S` | 区域截图、窗口截图、整屏截图 |
+| `Mod+S` 或 `Print`、`Mod+Shift+S`、`Mod+Ctrl+S` | 交互式区域截图、当前显示器截图、当前活动窗口截图 |
 
 将 [`quit-app.py`](quit-app.py) 复制到 `${XDG_CONFIG_HOME:-$HOME/.config}/umbriel/` 以启用 `Mod+Q`。Umbriel 中，`Mod+Ctrl+T` 在浮动与平铺窗口间移动焦点。
 

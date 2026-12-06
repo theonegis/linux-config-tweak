@@ -25,17 +25,19 @@
 | `Mod+Shift+方向键` | 切换工作区，左、上切到上一个，右、下切到下一个 |
 | `Mod+W`、`Mod+Q` | 分别关闭当前窗口、关闭同一应用类的窗口 |
 | `Mod+Ctrl+F` 或 `Mod+Shift+T` | 切换当前窗口的浮动状态 |
+| `Mod+Alt+F`、`Mod+Alt+S` | 将当前工作区切换到浮动、scrolling |
 | `Mod+E`、`Mod+Enter`、`Mod+K` | 分别打开 Dux Files、Warp、Kitty |
 | `Mod+S` 或 `Print` | 交互式选择截图区域 |
-| `Mod+Alt+Shift+S` | 截取焦点窗口 |
-| `Mod+Ctrl+S` | 截取整屏 |
+| `Mod+Shift+S` | 截取当前显示器 |
+| `Mod+Ctrl+S` | 截取当前活动窗口 |
 
 ## 实现细节
 
 ### 默认浮动、窗口边界和位置记忆
 
 - [`hyprland.lua`](config/hypr/hyprland.lua) 通过全局窗口规则使新窗口默认浮动，保留 Dwindle 供手动平铺。点击窗体时聚焦并将点击交给应用，指针跨屏时保留键盘焦点，关闭窗口后回到最近使用的窗口。启用可抓取窗口边缘和8个逻辑像素的贴边间距。
-- 新窗口各自独立。拖到已有分组的标签栏上可手动加入，拖过窗体可以正常重叠。`Mod+R`、`Mod+[`和`Mod+]`仅在焦点位于普通平铺窗口时调整分割。移除了 Dux 默认将窗口送入隐藏工作区的`Mod+Shift+S`，显示桌面和最小化分别用`Mod+D`和`Mod+H`。
+- [`window-placement.lua`](config/hypr/window-placement.lua) 用 `Mod+Alt+F` 将当前工作区的普通窗口浮动，用 `Mod+Alt+S` 将它们放进原生 scrolling 布局。此后新打开的普通窗口跟随该工作区的模式。对话框、固定窗口和最大化或全屏窗口保留当前状态。
+- 新窗口各自独立。拖到已有分组的标签栏上可手动加入，拖过窗体可以正常重叠。`Mod+R`、`Mod+[`和`Mod+]`仅在焦点位于普通平铺窗口时调整分割。`Mod+Shift+S`用于截取当前显示器，显示桌面和最小化分别用`Mod+D`和`Mod+H`。
 - [`window-placement.lua`](config/hypr/window-placement.lua) 仅记忆应用主浮窗的尺寸与显示器相对坐标，按 `initial_class` 存入本机 `window-geometry.tsv`。关闭主窗口或退出会话时保存，重开时恢复。打开窗口时等插件完成 `app-popup` 分类再恢复几何，对话框留用应用提供的尺寸和位置，关闭时也不会写入同一应用的主窗口记录。它保留旧存档格式的读取，并在显示器布局或顶栏、Dock 的保留区域变化时重新约束窗口边界。该状态文件由会话生成。
 - 鼠标可以把已有浮窗拖过屏幕边缘，松手后保留拖动位置。键盘同屏移动沿用上述可用区域，窗口移动到顶栏、Dock 或屏幕边缘时停止。跨屏键根据显示器的位置、缩放和旋转选择对应方向的最近输出。窗口跨屏从焦点窗口所在屏幕出发，鼠标单独跨屏从指针所在屏幕出发。目标方向没有可用屏幕时不移动。原来的方向式窗口移动还可用 `Mod+Shift+H/J/K/L`，按工作区移动窗口可用 `Mod+Ctrl+U/I`。
 - [原生窗口控件插件](config/hypr/plugins/native-window-controls.cpp) 针对 Hyprland 0.57.2 补齐原生 Wayland 最小化事件和 `xdg_toplevel` 最大化状态同步，让应用自己的按钮继续工作。插件还会为有内嵌几何的客户端同步表面的裁切和点击坐标，并在浮窗超过工作区时按边框占用尺寸约束浮窗。

@@ -279,6 +279,48 @@ local function place_window(window, restore)
 	end
 end
 
+local function set_workspace_window_floating(window, floating)
+	if not window.mapped or window.hidden or window.pinned or not window.accepts_input
+		or window.fullscreen ~= 0 or window.floating == floating or is_auxiliary_window(window)
+		or window.class == "dev.duxlabs.shell" or window.class == "com.danklinux.dms" then
+		return
+	end
+	hl.dispatch(hl.dsp.window.float({
+		window = "address:" .. window.address,
+		action = floating and "set" or "unset",
+	}))
+end
+
+local function switch_workspace_layout(floating)
+	local workspace = hl.get_active_workspace()
+	if not workspace or hl.get_active_special_workspace() then
+		return
+	end
+
+	local layout = floating and "dwindle" or "scrolling"
+	if workspace.tiled_layout ~= layout then
+		hl.workspace_rule({ workspace = workspace.addressable_name, layout = layout })
+	end
+	for _, window in ipairs(workspace:get_windows()) do
+		set_workspace_window_floating(window, floating)
+	end
+end
+
+hl.bind("SUPER + ALT + F", function()
+	switch_workspace_layout(true)
+end, { description = "Switch workspace to floating" })
+hl.bind("SUPER + ALT + S", function()
+	switch_workspace_layout(false)
+end, { description = "Switch workspace to scrolling" })
+
+local function place_new_main_window(window)
+	local workspace = window.workspace
+	if workspace and not workspace.special and workspace.tiled_layout == "scrolling" then
+		set_workspace_window_floating(window, false)
+	end
+	place_window(window, true)
+end
+
 local function restore_when_main(window, opened)
 	local address = window.address
 	if is_auxiliary_size(window.initial_class, window.size.x, window.size.y) then
@@ -287,10 +329,10 @@ local function restore_when_main(window, opened)
 		-- Some clients replace the login UI without opening a new window.
 		if floating_box(window) then
 			login_windows[address] = nil
-			place_window(window, true)
+			place_new_main_window(window)
 		end
 	elseif opened then
-		place_window(window, true)
+		place_new_main_window(window)
 	end
 end
 
