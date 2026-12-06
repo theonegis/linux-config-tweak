@@ -39,7 +39,7 @@ bash umbriel/install-input-and-files.sh
 
 ## 工作区布局
 
-`Mod+Alt+F` 将当前工作区切换到浮动布局（stacking），`Mod+Alt+S` 切换到 scrolling 布局。浮动布局隐藏 Umbriel 绘制的标题栏。`Mod+Alt+Shift+S` 截取当前窗口。
+`Mod+Alt+F` 将整个当前工作区切换到浮动布局（stacking），`Mod+Alt+S` 切换到 scrolling 布局。平铺布局中，`Mod+Ctrl+F` 让当前窗口浮动，再按一次将它放回平铺布局。浮动布局隐藏 Umbriel 绘制的标题栏。
 
 ## 与 Hyprland 共用的自定义快捷键
 
@@ -51,16 +51,17 @@ bash umbriel/install-input-and-files.sh
 | `Alt+Tab`、`Mod+Tab` | 切换窗口，配合 `Shift` 反向选择 |
 | `Mod+W`、`Mod+Q` | 关闭当前窗口、关闭同一应用的窗口 |
 | `Mod+M`、`Mod+H`、`Mod+D` | 最大化、最小化、显示或恢复桌面 |
-| `Mod+Shift+T`、`Mod+O` 或 `Mod+Alt+C` | 切换当前窗口的浮动状态、居中浮窗 |
+| `Mod+Ctrl+F` 或 `Mod+Shift+T` | 切换当前窗口的浮动状态 |
+| `Mod+O` 或 `Mod+Alt+C` | 居中当前浮窗 |
 | `Mod+方向键`、`Ctrl+Alt+方向键` | 贴靠屏幕半区、微移浮窗 |
 | `Mod+Shift+方向键`、`Mod+Alt+方向键` | 切换工作区、移窗到相邻显示器 |
 | `Mod+S` 或 `Print`、`Mod+Alt+Shift+S`、`Mod+Ctrl+S` | 区域截图、窗口截图、整屏截图 |
 
-将 [`quit-app.py`](quit-app.py) 复制到 `${XDG_CONFIG_HOME:-$HOME/.config}/umbriel/` 以启用 `Mod+Q`。Umbriel 中，`Mod+Ctrl+T` 在浮动与平铺窗口间移动焦点，`Mod+Shift+T` 在平铺布局中切换当前窗口的浮动状态。
+将 [`quit-app.py`](quit-app.py) 复制到 `${XDG_CONFIG_HOME:-$HOME/.config}/umbriel/` 以启用 `Mod+Q`。Umbriel 中，`Mod+Ctrl+T` 在浮动与平铺窗口间移动焦点。
 
 ## 窗口最大化
 
-窗口最大化按钮、`Super+M`和`Super+Ctrl+F`使用 Umbriel 的普通最大化，遵循布局间距和面板预留区域。普通应用窗口最大化后继承 `appearance` 的圆角与焦点描边。Noctalia 顶栏在窗口最大化和还原时使用同一套边距、内边距、圆角和阴影设置。
+窗口最大化按钮和 `Mod+M` 使用 Umbriel 的普通最大化，遵循布局间距和面板预留区域。普通应用窗口最大化后继承 `appearance` 的圆角与焦点描边。Noctalia 顶栏在窗口最大化和还原时使用同一套边距、内边距、圆角和阴影设置。
 
 ## 窗口位置交换
 

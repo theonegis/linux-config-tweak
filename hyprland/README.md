@@ -24,7 +24,7 @@
 | `Mod+方向键` | 将焦点窗口贴靠到当前屏幕的左、右、上或下半区 |
 | `Mod+Shift+方向键` | 切换工作区，左、上切到上一个，右、下切到下一个 |
 | `Mod+W`、`Mod+Q` | 分别关闭当前窗口、关闭同一应用类的窗口 |
-| `Mod+Shift+T` | 切换当前窗口的浮动状态 |
+| `Mod+Ctrl+F` 或 `Mod+Shift+T` | 切换当前窗口的浮动状态 |
 | `Mod+E`、`Mod+Enter`、`Mod+K` | 分别打开 Dux Files、Warp、Kitty |
 | `Mod+S` 或 `Print` | 交互式选择截图区域 |
 | `Mod+Alt+Shift+S` | 截取焦点窗口 |
