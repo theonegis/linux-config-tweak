@@ -45,18 +45,18 @@ bash umbriel/install-input-and-files.sh
 
 | 快捷键 | 操作 |
 | --- | --- |
-| `Mod+Space`、`Mod+O`、`Mod+I` | 应用搜索、工作区总览、桌面设置 |
+| `Mod+Space`、`Mod+A`、`Mod+I` | 应用搜索、工作区总览、桌面设置 |
 | `Mod+Enter`、`Mod+K`、`Mod+B`、`Mod+G`、`Mod+C` | Warp、Kitty、Chrome、ChatGPT、VS Code |
 | `Mod+E` | 打开文件管理器，Umbriel 使用 Luciole，Hyprland 使用 Dux Files |
 | `Alt+Tab`、`Mod+Tab` | 切换窗口，配合 `Shift` 反向选择 |
 | `Mod+W`、`Mod+Q` | 关闭当前窗口、关闭同一应用的窗口 |
 | `Mod+M`、`Mod+H`、`Mod+D` | 最大化、最小化、显示或恢复桌面 |
-| `Mod+Shift+T`、`Mod+Alt+C` | 切换当前窗口的浮动状态、居中浮窗 |
+| `Mod+Shift+T`、`Mod+O` 或 `Mod+Alt+C` | 切换当前窗口的浮动状态、居中浮窗 |
 | `Mod+方向键`、`Ctrl+Alt+方向键` | 贴靠屏幕半区、微移浮窗 |
 | `Mod+Shift+方向键`、`Mod+Alt+方向键` | 切换工作区、移窗到相邻显示器 |
 | `Mod+S` 或 `Print`、`Mod+Alt+Shift+S`、`Mod+Ctrl+S` | 区域截图、窗口截图、整屏截图 |
 
-Umbriel 的 `Mod+A` 也打开工作区总览，Hyprland 的 `Mod+A` 打开应用列表。将 [`quit-app.py`](quit-app.py) 复制到 `${XDG_CONFIG_HOME:-$HOME/.config}/umbriel/` 以启用 `Mod+Q`。Umbriel 中，`Mod+Ctrl+T` 在浮动与平铺窗口间移动焦点，`Mod+Shift+T` 在平铺布局中切换当前窗口的浮动状态。
+将 [`quit-app.py`](quit-app.py) 复制到 `${XDG_CONFIG_HOME:-$HOME/.config}/umbriel/` 以启用 `Mod+Q`。Umbriel 中，`Mod+Ctrl+T` 在浮动与平铺窗口间移动焦点，`Mod+Shift+T` 在平铺布局中切换当前窗口的浮动状态。
 
 ## 窗口最大化
 

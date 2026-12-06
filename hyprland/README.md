@@ -8,13 +8,14 @@
 
 | 操作 | 行为 |
 | --- | --- |
-| 四指上滑、`Mod+A` | 打开窗口总览，点击可切换或恢复已最小化的窗口 |
+| 四指上滑 | 打开窗口总览，点击可切换或恢复已最小化的窗口 |
 | 四指下滑 | 关闭缩略图，并逐一最小化窗口以显示桌面 |
 | 四指横滑 | 切换工作区 |
 | 三指拖动 | 由触控板处理拖动 |
 | `Alt+Tab`、`Alt+Shift+Tab` | 显示 74 个逻辑像素的应用图标，包含已最小化的窗口。松开 Alt 即切换到选中的窗口，最小化的窗口会恢复 |
 | `Mod+Tab`、`Mod+Shift+Tab` | 打开三维窗口预览，按住 Mod 正向或反向选窗，松开 Mod 激活，Esc 取消 |
-| `Mod+O`、`Mod+Space` | 分别打开 Dux 工作区总览和 Spotlight |
+| `Mod+A`、`Mod+Space` | 分别打开 Dux 工作区总览和 Spotlight |
+| `Mod+O` 或 `Mod+Alt+C` | 居中当前浮窗 |
 | `Mod+H`、`Mod+M` | 分别最小化窗口、切换最大化 |
 | `Mod+D` | 最小化应用窗口以显示桌面，再按一次恢复这一批窗口 |
 | `Ctrl+Alt+方向键` | 在当前屏幕移动焦点浮窗，每次 48 个逻辑像素，支持长按 |
@@ -53,7 +54,7 @@
 - 窗口打开时从所在显示器的顶部滑入并淡入，关闭时从当前位置向屏幕底边滑动并线性淡出，各用时150毫秒。最大化与还原在原窗口和目标区域之间缩放，用时120毫秒。[`hyprland.lua`](config/hypr/hyprland.lua)
 - 单独最小化采用200毫秒的 Genie 效果。GLSL让窗口快照靠近 Dock 的一侧先收窄，再收进当前显示器上对应的应用图标。图标位置不可用时，快照收向当前屏幕底部中央。实际窗口立即隐藏，可从 Dock 恢复。插件未加载时直接最小化。批量显示桌面采用即时切换。[`window-actions.lua`](config/hypr/window-actions.lua) · [`native-window-controls.cpp`](config/hypr/plugins/native-window-controls.cpp)
 - Dock 只在主屏 `eDP-1` 底部显示，使用任务栏模式，横跨主屏宽度，图标居中。图标尺寸为 40 像素，间距为 12 像素，背景不透明度为 90%。Dock 图层以背景模糊呈现磨砂效果，悬停图标按余弦曲线放大到 `112%`。全新安装采用仓库的 Dock 样式。已有 Dock 可在 Dux 的 Dock 外观设置里填入这些数值，沿用自己的固定项目和顺序。[`settings.json`](config/dms/settings.json)
-- 四指上滑、`Mod+A` 和 `Alt+Tab` 共用参考 Liquid Glass 材质的面板。暖白半透明渐变、内沿高光和背景模糊构成玻璃效果，选中的项目带松绿细描边。面板外的松绿遮罩不透明度约为 `20%`，Hyprland 图层规则用 `ignore_alpha = 0.70` 将模糊限定在面板内。四指上滑和 `Mod+A` 的总览上浮 12 个逻辑像素并淡入，`Alt+Tab` 即时显示图标，图标面板和图标按 1.2 倍布局，图标网格的外边距为 10 个逻辑像素。[`window-thumbnails.qml`](config/hypr/window-thumbnails.qml) · [Hyprland 图层规则](https://wiki.hypr.land/0.57.0/configuring/core/rules/layer-rules/) · [Apple 材质设计指南](https://developer.apple.com/design/human-interface-guidelines/materials)
+- 四指上滑和 `Alt+Tab` 共用参考 Liquid Glass 材质的面板。暖白半透明渐变、内沿高光和背景模糊构成玻璃效果，选中的项目带松绿细描边。面板外的松绿遮罩不透明度约为 `20%`，Hyprland 图层规则用 `ignore_alpha = 0.70` 将模糊限定在面板内。四指上滑打开的窗口总览上浮 12 个逻辑像素并淡入，`Alt+Tab` 即时显示图标，图标面板和图标按 1.2 倍布局，图标网格的外边距为 10 个逻辑像素。[`window-thumbnails.qml`](config/hypr/window-thumbnails.qml) · [Hyprland 图层规则](https://wiki.hypr.land/0.57.0/configuring/core/rules/layer-rules/) · [Apple 材质设计指南](https://developer.apple.com/design/human-interface-guidelines/materials)
 
 ### GTK 浮动对话框顶部看起来被裁掉
 
@@ -90,7 +91,7 @@ XWayland 窗口提供有效的 `_GTK_FRAME_EXTENTS` 时，插件会按四边声�
 
 ### 应用总览、最小化和切换
 
-- [`window-thumbnails.qml`](config/hypr/window-thumbnails.qml) 使用 Quickshell 的 Hyprland 窗口列表和 Wayland `ScreencopyView`，按焦点历史排列已映射的窗口。`Mod+A` 和四指上滑的总览以及 `Alt+Tab` 图标切换都包含最小化窗口。选中最小化窗口后，按窗口地址恢复并聚焦原窗口。`Alt+Tab` 图标模式暂停窗口捕获。缩略图获取不到内容时显示应用图标。标题居中，英文使用 Inter，简体中文通过 [Fontconfig 回退配置](config/hypr/window-thumbnails-fonts.conf) 使用 Sarasa UI SC。
+- [`window-thumbnails.qml`](config/hypr/window-thumbnails.qml) 使用 Quickshell 的 Hyprland 窗口列表和 Wayland `ScreencopyView`，按焦点历史排列已映射的窗口。四指上滑的窗口总览以及 `Alt+Tab` 图标切换都包含最小化窗口。选中最小化窗口后，按窗口地址恢复并聚焦原窗口。`Alt+Tab` 图标模式暂停窗口捕获。缩略图获取不到内容时显示应用图标。标题居中，英文使用 Inter，简体中文通过 [Fontconfig 回退配置](config/hypr/window-thumbnails-fonts.conf) 使用 Sarasa UI SC。
 - [`open-apps.sh`](config/hypr/open-apps.sh) 在会话启动时预热缩略图服务，并通过 IPC 打开或关闭总览。缩略图进程设置 `QS_DISABLE_DMABUF=1`，这套桌面用共享内存捕获。图标切换和三维切换的按键及确认事件由 Hyprland 直接传给 Quickshell。一次切换期间保持窗口列表顺序，松开对应的修饰键后激活选中的窗口。
 - [`WindowStack.qml`](config/hypr/WindowStack.qml) 为 `Mod+Tab` 显示沿斜向排开的透视窗口。卡片左边较高，窗口越远，尺寸越小，间距也越紧。卡片使用窗口快照，连续按 Tab 时沿原方向平滑移动并循环回到队尾。叠放布局参考 [CKFlip3D 的 Cascade 演示](https://github.com/CYMERKAROL/CKFlip3D#showcase)。
 - [`window-actions.lua`](config/hypr/window-actions.lua) 为 `Mod+D` 记录本次最小化的窗口及其工作区。再次按键恢复这一批窗口，并回到原焦点。已经最小化的窗口可以继续通过 Dock 恢复。

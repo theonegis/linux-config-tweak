@@ -346,7 +346,6 @@ follows_mouse = "off"                           # "off", "sloppy", or "always"; 
 "Mod+Q" = { action = "spawn /usr/bin/python3 \"${XDG_CONFIG_HOME:-$HOME/.config}/umbriel/quit-app.py\"", repeat = false }
 "Mod+W" = { action = "window-close", repeat = false }
 "Alt+F4" = { action = "window-close", repeat = false }
-"Mod+O" = { action = "overview-toggle", repeat = false }
 "Mod+Tab" = { action = "spawn noctalia msg window-switcher hold", repeat = false }
 "Mod+Shift+Tab" = { action = "spawn noctalia msg window-switcher hold reverse", repeat = false }
 "Alt+Tab" = { action = "spawn noctalia msg window-switcher hold", repeat = false }
@@ -369,6 +368,7 @@ follows_mouse = "off"                           # "off", "sloppy", or "always"; 
 "Mod+Ctrl+T" = { action = "window-focus-switch-floating", repeat = false }
 "Mod+P" = "window-toggle-pinned"
 "Mod+M" = "window-toggle-maximize"
+"Mod+O" = { action = "window-center", repeat = false }
 "Mod+H" = { action = "window-minimize", repeat = false }
 "Mod+D" = { action = "workspace-toggle-show-desktop", repeat = false }
 "Mod+Alt+W" = { action = "column-toggle-tabbed", repeat = false }

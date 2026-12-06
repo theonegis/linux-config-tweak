@@ -77,7 +77,6 @@ hl.on("hyprland.start", function()
 	hl.exec_cmd(open_apps_command .. " --prepare")
 end)
 
-bind("A", hl.dsp.exec_cmd(open_apps_command), "Open apps")
 local icon_switch_pending = false
 local function select_window_icon(direction)
 	return function()
@@ -121,7 +120,8 @@ hl.on("input.keyboard.key", function(keycode, _, state)
 		hl.dispatch(hl.dsp.event("window-stack:confirm"))
 	end
 end)
-bind("O", hl.dsp.exec_cmd("dms ipc call hypr toggleOverview"), "Workspace overview")
+bind("A", hl.dsp.exec_cmd("dms ipc call hypr toggleOverview"), "Workspace overview")
+bind("O", hl.dsp.window.center(), "Center window")
 bind("space", hl.dsp.exec_cmd("dms ipc call spotlight toggle"), "Spotlight search")
 bind("Q", quit_focused_app, "Quit focused app")
 bind("M", hl.dsp.window.fullscreen({ mode = "maximized", action = "toggle" }), "Maximize or restore window")
