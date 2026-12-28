@@ -1,0 +1,20 @@
+[Desktop Entry]
+Name=QQ
+Exec=/usr/bin/env FONTCONFIG_FILE=@HOME@/.config/qq-fonts/fonts.conf /opt/QQ/qq --ozone-platform=wayland --enable-wayland-ime --wayland-text-input-version=3 %U
+Terminal=false
+Type=Application
+Icon=deepin.com.qq.im
+StartupWMClass=QQ
+Categories=Network;
+Comment=QQ
+Name[zh]=QQ
+Name[zh_CN]=QQ
+Name[zh_CN.UTF-8]=QQ
+Comment[zh]=QQ
+Comment[zh_CN]=QQ
+Comment[zh_CN.UTF-8]=QQ
+PrefersNonDefaultGPU=false
+Hidden=false
+NoDisplay=false
+StartupNotify=false
+

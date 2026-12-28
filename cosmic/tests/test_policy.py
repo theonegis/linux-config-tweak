@@ -1,0 +1,123 @@
+import json
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import patch
+from dam.policy import Policy, DATA, field, fcitx_order
+from dam import audit, system
+
+class TestPolicy(unittest.TestCase):
+    def setUp(self):
+        tmp=tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.home=Path(tmp.name)
+        cfg=self.home/'.config/desktop-appearance-manager'
+        cfg.mkdir(parents=True)
+        (cfg/'profile.toml').write_bytes((DATA.parent/'profile.toml').read_bytes())
+        self.p=Policy(self.home)
+
+    def test_profile(self):
+        more='\n[Groups/0/Items/2]\nName=Extra\nLayout=\n'
+        orig=(DATA/'profile').read_text()+more
+        wrong=orig.replace('Name=keyboard-us','Name=wowtype').replace('Name=wowtype','Name=keyboard-us',1)
+        self.assertEqual(fcitx_order(wrong),orig)
+        missing=orig.replace('Name=keyboard-us','Name=Extra2')
+        result=fcitx_order(missing)
+        self.assertIn('Name=Extra2',result)
+        self.assertIn('Name=keyboard-us',result)
+        self.assertEqual(fcitx_order(result),result)
+
+    def test_flatpak(self):
+        file=self.home/'.local/share/flatpak/overrides/global'
+        file.parent.mkdir(parents=True)
+        file.write_text('[Context]\nfilesystems=xdg-download;\n[Environment]\nTEST=x\n')
+        self.p.flatpak()
+        self.assertIn('xdg-download;',file.read_text())
+        self.assertIn('TEST=x',file.read_text())
+        self.p.edits.clear()
+        self.p.flatpak()
+        self.assertFalse(self.p.edits)
+
+    def test_launchers(self):
+        s='[Desktop Entry]\nExec=old\nName=Hello\n[Desktop Action Extra]\nExec=extra\n'
+        self.assertEqual(field(s,'Desktop Entry','Exec','new'),s.replace('old','new'))
+
+    def test_no_automatic_fix(self):
+        for name in audit.P2:
+            with patch('dam.audit.inspect',return_value=['test']), patch('dam.audit.run') as notify, patch('dam.audit.repair') as repair:
+                audit.report(name,self.home)
+                audit.report(name,self.home)
+                repair.assert_not_called()
+                notify.assert_called_once()
+                self.assertIn('Notify',notify.call_args.args)
+                self.assertNotIn('pkexec',notify.call_args.args)
+            self.assertIn(name,system.TASKS)
+
+    def test_mirror_and_boot_drift(self):
+        source=self.home/'system.sources'
+        source.write_text((DATA/'system.sources').read_text().replace('mirrors.aliyun.com','example.test'))
+        self.assertEqual(audit.mirrors(source),['uris'])
+        self.assertEqual(len(audit.boot(self.home)),2)
+
+    def test_ron(self):
+        from dam.shortcuts import parse
+        entries=parse((DATA.parent/'shortcuts.ron').read_text())
+        self.assertNotIn((frozenset(['Ctrl']),'Tab'),entries)
+        for mods, key in [(['Super'], 'Tab'), (['Super'], 'XF86Launch9'), ([], 'XF86Launch9')]:
+            suffix = ' mapped-next' if key == 'XF86Launch9' else ''
+            self.assertIn(f'"@HOME@/.local/bin/dam-window-picker{suffix}"', entries[(frozenset(mods),key)][0])
+        self.assertIn('USR1',str(entries[(frozenset(['Alt']),'Tab')][0]))
+
+    @patch('dam.policy.out', return_value='test_version')
+    @patch('dam.policy.run')
+    def test_picker_cache_and_recovery(self, run, out):
+        from dam import policy
+        import hashlib
+        blob = b'\x7fELFtest'
+        p = self.p
+        binary = p.lib/'desktop-appearance-manager/window-picker'
+        p.assets.mkdir(parents=True)
+        saved = p.assets/'window-picker'
+        saved.write_bytes(blob)
+        stamp = p.store/'picker-version'
+        stamp.write_text(policy.picker_key('test_version')+' '+hashlib.sha256(blob).hexdigest())
+        policy.picker(p)
+        self.assertEqual(binary.read_bytes(),blob)
+        self.assertTrue(binary.stat().st_mode & 0o100)
+        run.assert_called_once_with('systemctl','--user','try-restart','dam-picker.service')
+        p.edits.clear()
+        policy.picker(p)
+        self.assertEqual(p.edits, [])
+        self.assertEqual(run.call_count, 1)
+        out.return_value = 'new_version'
+        run.side_effect = ValueError('build failed')
+        with self.assertRaises(ValueError):
+            policy.picker(p)
+        self.assertEqual(binary.read_bytes(),blob)
+        self.assertTrue(stamp.read_text().startswith('test_version '))
+
+    def test_reverse_bindings(self):
+        from dam.shortcuts import parse
+        entries=parse((DATA.parent/'shortcuts.ron').read_text())
+        for key in ('Tab','XF86Launch9'):
+            suffix = 'mapped-prev' if key == 'XF86Launch9' else 'reverse'
+            self.assertIn(f'"@HOME@/.local/bin/dam-window-picker {suffix}"',
+                          entries[frozenset(['Super','Shift']),key][0])
+        self.assertIn('Launcher',entries[frozenset(['Super']),'space'][0])
+
+    def test_oppo_family(self):
+        from dam.engine import fonts
+        from xml.etree import ElementTree as ET
+        self.assertEqual((self.p.a['latin'],self.p.a['han']),('OPPO Sans','OPPO Sans'))
+        files = [DATA/'51-inter-display-oppo.conf', DATA/'flatpak.conf',
+                 DATA/'qq.conf', DATA/'wemeet.conf',
+                 DATA.parent/'maintenance/scripts/desktop-repair/wechat.conf']
+        for xml in [fonts(self.p.a)] + [f.read_bytes() for f in files]:
+            doc=ET.fromstring(xml)
+            names = [e.text for e in doc.iter() if e.tag in ('family','string')]
+            self.assertIn('OPPO Sans',names)
+            self.assertNotIn('Inter Display',names)
+            self.assertNotIn('OPPO Sans 4.0',names)
+            for preferred in doc.iter('prefer'):
+                values=[n.text for n in preferred]
+                self.assertEqual(len(values),len(set(values)))

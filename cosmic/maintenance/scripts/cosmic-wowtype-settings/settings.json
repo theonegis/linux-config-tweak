@@ -1,0 +1,14 @@
+{
+  "classicui": {
+    "Font": "Sans 13",
+    "MenuFont": "Sans 13",
+    "TrayFont": "Sans Bold 10",
+    "Theme": "wowtype-svg",
+    "DarkTheme": "wowtype-svg-dark",
+    "UseDarkTheme": "True",
+    "PreferTextIcon": "True",
+    "ShowLayoutNameInIcon": "True",
+    "UseInputMethodLanguageToDisplayText": "True"
+  },
+  "wowtype": {"PageSize":"7"}
+}

@@ -1,0 +1,25 @@
+set -eu
+cd "$(dirname "$0")"
+mkdir -p lib
+cd wayland-*/
+printf '#define HAVE_ACCEPT4 1\n#define HAVE_GETTID 1\n' > config.h
+wayland-scanner public-code protocol/wayland.xml ../protocol.c
+python3 - <<'PY'
+from pathlib import Path
+s=Path("src/wayland-client.c").read_text()
+s=s.replace('struct wl_display {','struct wl_display {').replace('struct wl_connection *connection;','struct wl_connection *connection;\n struct warp_ctx *warp; ',1)
+assert s.count("struct warp_ctx *warp;")==1
+pos=s.index('WL_EXPORT struct wl_proxy *\nwl_proxy_marshal_array_flags(')
+s=s[:pos]+'#include "corners.inc"\n'+s[pos:]
+pos=s.index('pthread_mutex_lock(&disp->mutex);',pos)
+s=s[:pos]+'warp_before(proxy, opcode);\n\t'+s[pos:]
+pos=s.index('return new_proxy;',pos)
+s=s[:pos]+'if(new_proxy) warp_new(proxy,new_proxy,args);\n\t'+s[pos:]
+pos=s.index('if (proxy->dispatcher) {',s.index('dispatch_event(struct wl_display'))
+s=s[:pos]+'warp_event(proxy,closure);\n\t'+s[pos:]
+pos=s.index('{',s.index('wl_display_disconnect(struct wl_display *display)'))
+s=s[:pos+1]+'\n warp_end(display);'+s[pos+1:]
+Path('../client.c').write_text(s)
+PY
+cc -shared -fPIC -O2 -Wall -fvisibility=hidden -I./src -Wl,-soname,libwayland-client.so.0 -Wl,-z,defs -o ../lib/tmp.so ../client.c ../protocol.c src/wayland-os.c src/connection.c src/wayland-util.c -lffi -pthread
+mv ../lib/tmp.so ../lib/libwayland-client.so.0

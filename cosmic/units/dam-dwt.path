@@ -1,0 +1,7 @@
+[Unit]
+Description=Watch COSMIC touchpad settings
+[Path]
+PathChanged=%h/.config/cosmic/com.system76.CosmicComp/v1/input_touchpad
+PathChanged=/usr/share/cosmic/com.system76.CosmicComp/v1/input_touchpad
+[Install]
+WantedBy=default.target

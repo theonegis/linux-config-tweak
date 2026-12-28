@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Desktop Appearance Manager
+Name[zh_CN]=桌面外观管理器
+GenericName=Desktop Appearance Manager
+Comment=Inspect applications, fonts and desktop maintenance
+Comment[zh_CN]=检查应用适配、字体匹配和桌面维护任务
+Icon=preferences-desktop-theme
+Exec=@HOME@/.local/bin/dam tui
+Terminal=true
+Categories=Settings;DesktopSettings;
+Keywords=dam;COSMIC;Appearance;Theme;Font;外观;主题;字体;
+OnlyShowIn=COSMIC;

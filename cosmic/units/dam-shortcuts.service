@@ -1,0 +1,9 @@
+[Unit]
+Description=Desktop Appearance Manager - preserve COSMIC shortcuts
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/dam maintain-shortcuts
+Environment=LC_ALL=C.UTF-8
+UMask=0077
+NoNewPrivileges=yes
+RestrictAddressFamilies=AF_UNIX

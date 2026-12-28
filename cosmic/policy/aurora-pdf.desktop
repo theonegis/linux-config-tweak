@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=AuroraPDF
+GenericName=PDF, OFD & EPUB Reader
+Comment=AI-powered PDF, OFD & EPUB reader
+Exec=/usr/bin/env GPUI_X11_SCALE_FACTOR=2 XCURSOR_SIZE=48 XCURSOR_THEME=Bibata-Modern-Ice /usr/bin/aurora-pdf %F
+Icon=aurora-pdf
+Terminal=false
+StartupNotify=true
+StartupWMClass=aurora-pdf
+Categories=Office;Viewer;
+MimeType=application/pdf;application/epub+zip;
+Keywords=pdf;ofd;epub;reader;document;

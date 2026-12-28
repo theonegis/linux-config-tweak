@@ -1,0 +1,8 @@
+[Unit]
+Description=Check USB and Bluetooth keyboards after login and periodically
+[Timer]
+OnStartupSec=15s
+OnUnitInactiveSec=2min
+AccuracySec=5s
+[Install]
+WantedBy=default.target

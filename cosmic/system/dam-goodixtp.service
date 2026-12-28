@@ -1,0 +1,26 @@
+[Unit]
+Description=Desktop Appearance Manager - guard Goodix firmware probe exclusion
+Before=fwupd.service
+ConditionPathIsDirectory=/etc/fwupd
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I -B /usr/local/lib/desktop-appearance-manager/goodixtp.py
+StateDirectory=dam-goodixtp
+StateDirectoryMode=0700
+RuntimeDirectory=dam-goodixtp
+RuntimeDirectoryMode=0755
+RuntimeDirectoryPreserve=yes
+UMask=0077
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadWritePaths=/etc/fwupd
+ProtectHome=yes
+PrivateDevices=yes
+PrivateNetwork=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+CapabilityBoundingSet=CAP_CHOWN CAP_DAC_OVERRIDE CAP_FOWNER
+TimeoutStartSec=10
+[Install]
+WantedBy=fwupd.service

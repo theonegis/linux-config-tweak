@@ -1,0 +1,6 @@
+#!/bin/sh
+# Native Wayland and in-window menus for COSMIC Terminal with Fcitx.
+if [ -n "${WAYLAND_DISPLAY:-}" ] && [ -x "$HOME/.local/lib/cosmic-term-overlay/cosmic-term" ]; then
+    exec "$HOME/.local/lib/cosmic-term-overlay/cosmic-term" "$@"
+fi
+exec /usr/bin/cosmic-term "$@"

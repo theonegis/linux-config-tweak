@@ -1,0 +1,8 @@
+[Unit]
+Description=Catch up on new applications after login
+[Timer]
+OnStartupSec=45s
+OnUnitInactiveSec=30min
+AccuracySec=30s
+[Install]
+WantedBy=timers.target

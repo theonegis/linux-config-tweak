@@ -1,0 +1,11 @@
+[Unit]
+Description=Watch fcitx changes
+[Path]
+PathChanged=/var/lib/dpkg/status
+PathChanged=%h/.config/fcitx5/profile
+PathChanged=%h/.config/fcitx5/config
+PathChanged=%h/.config/autostart/org.fcitx.Fcitx5.desktop
+PathChanged=%h/.config/environment.d/85-wowtype.conf
+PathChanged=%h/.config/desktop-appearance-manager/profile.toml
+[Install]
+WantedBy=default.target

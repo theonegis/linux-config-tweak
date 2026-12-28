@@ -1,0 +1,10 @@
+[Unit]
+Description=Check WowType preferences after login and periodically
+
+[Timer]
+OnStartupSec=25s
+OnUnitActiveSec=6h
+AccuracySec=15s
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,10 @@
+[Unit]
+Description=Maintain WowType themes, candidate size and Fcitx tray label
+
+[Service]
+Type=oneshot
+ExecStartPre=/usr/bin/sleep 4
+ExecStart=%h/.local/lib/cosmic-wowtype-settings/maintain
+UMask=0077
+Nice=10
+NoNewPrivileges=yes

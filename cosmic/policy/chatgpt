@@ -1,0 +1,14 @@
+#!/bin/sh
+# Require a Wayland session for this launcher only.
+if [ -z "${WAYLAND_DISPLAY:-}" ]; then
+    if [ -n "${XDG_RUNTIME_DIR:-}" ] && [ -S "$XDG_RUNTIME_DIR/wayland-1" ]; then
+        export WAYLAND_DISPLAY=wayland-1
+    elif [ -n "${XDG_RUNTIME_DIR:-}" ] && [ -S "$XDG_RUNTIME_DIR/wayland-0" ]; then
+        export WAYLAND_DISPLAY=wayland-0
+    else
+        echo "ChatGPT requires a Wayland session." >&2
+        exit 1
+    fi
+fi
+unset DISPLAY
+exec /usr/bin/chatgpt --ozone-platform=wayland --enable-wayland-ime --wayland-text-input-version=3 "$@"

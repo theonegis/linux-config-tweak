@@ -1,0 +1,11 @@
+[Unit]
+Description=Check WowType after package and Status Hub updates
+
+[Path]
+PathChanged=/var/lib/dpkg/status
+PathChanged=%h/.local/share/flatpak/.changed
+PathChanged=/usr/share/fcitx5/addon/wowtype.conf
+PathChanged=/usr/share/fcitx5/themes/wowtype/theme.conf
+
+[Install]
+WantedBy=default.target

@@ -1,0 +1,11 @@
+[Unit]
+Description=Desktop Appearance Manager - external keyboard Caps and window switching
+After=dam-caps.service dam-shortcuts.service dam-policy@picker.service
+[Service]
+Type=oneshot
+ExecStartPre=/usr/bin/sleep 1
+ExecStart=%h/.local/bin/dam maintain-keyboards
+Environment=LC_ALL=C.UTF-8
+UMask=0077
+NoNewPrivileges=yes
+RestrictAddressFamilies=AF_UNIX

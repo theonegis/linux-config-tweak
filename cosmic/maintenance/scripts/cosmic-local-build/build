@@ -1,0 +1,68 @@
+#!/bin/bash
+set -euo pipefail
+umask 077
+export PATH=/usr/bin:/bin LC_ALL=C.UTF-8
+base=$(dirname "$(realpath "$0")")
+kind=$1
+key=$("$base/key" "$kind")
+out="$base/releases/$kind/$key"
+if [[ -s "$out/ready" ]] && (cd "$out" && sha256sum -c ready); then
+ echo "$kind: validated version already installed"
+ exit 0
+fi
+case "$kind" in
+wifi) pkg=cosmic-applets; deps=(rustc cargo patchelf);;
+drag) pkg=libinput10:amd64; deps=(meson ninja-build libwacom-dev libevdev-dev libmtdev-dev libudev-dev);;
+esac
+src=$(dpkg-query -W -f='${source:Package}=${source:Version}' "$pkg")
+echo "Building $kind for $src ($key)"
+mkdir -p "$base/releases/$kind" "$HOME/.cache"
+work=$(mktemp -d "$HOME/.cache/cosmic-$kind.XXXXXXXX")
+stage=$(mktemp -d "$base/releases/$kind/.next.XXXXXXXX")
+trap 'rm -rf -- "$work" "$stage"' EXIT
+cd "$work"
+apt-get -o Acquire::Retries=2 source --only-source "$src"
+apt-get -o Acquire::Retries=2 download "${deps[@]}"
+for file in *.deb; do dpkg-deb -x "$file" tools; done
+t="$work/tools/usr"
+lib="$t/lib/x86_64-linux-gnu"
+export PATH="$t/bin:$PATH" LD_LIBRARY_PATH="$t/lib/rustlib/x86_64-unknown-linux-gnu/lib:$lib:$t/lib"
+cd "${src%=*}"-*/
+[[ "$(dpkg-parsechangelog -S Version)" == "${src#*=}" ]]
+patch --batch --forward -F0 -p1 < "$base/$kind.patch"
+if [[ $kind == wifi ]]; then
+ while read -r dep; do
+   case "$dep" in /usr/lib/*/libLLVM*)
+    test -e "$t/lib/rustlib/x86_64-unknown-linux-gnu/lib/${dep##*/}"
+    patchelf --replace-needed "$dep" "${dep##*/}" "$t/bin/rustc";;
+   esac
+ done < <(patchelf --print-needed "$t/bin/rustc")
+ export CARGO_PROFILE_DEV_DEBUG_ASSERTIONS=false CARGO_HOME="$work/cargo" CARGO_PROFILE_DEV_DEBUG=0 CARGO_BUILD_JOBS=4 CARGO_INCREMENTAL=0
+ cp "$base"/{wifi_strength.rs,folder-wifi-symbolic.svg} cosmic-applet-network/src/
+ printf '\nmod wifi_strength;\n' >> cosmic-applet-network/src/lib.rs
+ rustc --edition 2024 --test cosmic-applet-network/src/wifi_strength.rs -o "$work/levels"
+ "$work/levels"
+ python3 "$base/validate.py"
+ test -d vendor || tar xf vendor.tar
+ grep -q '^    localize();$' cosmic-applet-network/src/lib.rs
+ sed -i '/^    localize();$/a\    if std::env::args().nth(1).as_deref() == Some("--check-resources") { return Ok(()); }' cosmic-applet-network/src/lib.rs
+ cargo build --quiet --frozen --offline -p cosmic-applet-network --bin cosmic-applet-network
+ strip -o "$stage/cosmic-applet-network" target/debug/cosmic-applet-network
+ chmod 700 "$stage/cosmic-applet-network"
+ mv cosmic-applet-network/i18n "$work/i18n-check"
+ (cd "$stage"; LC_ALL=zh_CN.UTF-8 timeout 10 ./cosmic-applet-network --check-resources)
+ echo "Verified embedded network applet translations"
+else
+ source "$base/drag-build"
+fi
+cd "$stage"
+for file in *; do
+ ldd -r "./$file" > "$work/ldd"
+ if grep -E 'not found|undefined symbol' "$work/ldd"; then exit 1; fi
+done
+sha256sum -- * > ready
+echo "$src" > source-version
+[[ "$key" == "$("$base/key" "$kind")" ]]
+if [[ -e "$out" ]]; then mv "$out" "$out.bad.$(date +%s)"; fi
+mv "$stage" "$out"
+echo "$kind: tested and installed $key"

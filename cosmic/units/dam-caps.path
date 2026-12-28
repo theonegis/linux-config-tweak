@@ -1,0 +1,10 @@
+[Unit]
+Description=Watch Caps-WowType and input-remapper updates
+[Path]
+PathChanged=%h/.config/input-remapper-2/config.json
+PathChanged=%h/.config/input-remapper-2/presets/AT Translated Set 2 keyboard/Caps-WowType.json
+PathChanged=%h/.config/fcitx5/config
+PathChanged=/usr/bin/input-remapper-control
+PathChanged=/usr/lib/systemd/system/input-remapper.service
+[Install]
+WantedBy=default.target

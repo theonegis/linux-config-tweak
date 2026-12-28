@@ -1,0 +1,15 @@
+[Unit]
+Description=Watch app-profiles changes
+[Path]
+PathChanged=/var/lib/dpkg/status
+PathChanged=%h/.local/share/applications/qq.desktop
+PathChanged=%h/.local/share/applications/wemeetapp.desktop
+PathChanged=%h/.local/share/applications/chatgpt.desktop
+PathChanged=%h/.local/share/applications/aurora-pdf.desktop
+PathChanged=%h/.config/wordcraft/config.toml
+PathChanged=%h/.local/bin/chatgpt
+PathChanged=%h/.config/qq-fonts/fonts.conf
+PathChanged=%h/.config/wemeet-fonts/fonts.conf
+PathChanged=%h/.config/desktop-appearance-manager/profile.toml
+[Install]
+WantedBy=default.target

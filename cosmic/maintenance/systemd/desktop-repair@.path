@@ -1,0 +1,6 @@
+[Unit]
+Description=Recheck desktop customization (%i) after package installation
+[Path]
+PathChanged=/var/lib/dpkg/status
+[Install]
+WantedBy=default.target

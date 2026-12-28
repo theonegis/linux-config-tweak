@@ -1,0 +1,6 @@
+#!/bin/sh
+app="@FILE@"
+if [ -x "$app" ] && [ "$(stat -Lc '%i:%s:%Y:%Z' /usr/bin/cosmic-notifications 2>/dev/null)" = '@STAMP@' ]; then
+    exec "$app" "$@"
+fi
+exec /usr/bin/cosmic-notifications "$@"

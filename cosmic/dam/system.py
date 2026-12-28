@@ -1,0 +1,160 @@
+"""Control the existing user units rather than starting duplicate daemons."""
+from pathlib import Path
+import os
+import re
+import subprocess
+import tarfile
+import time
+
+from . import touchpad, shortcuts, caps, keyboards, audit, policy
+
+ROOT_TASKS = ('goodixtp','greeter')
+TASKS = {
+    **{k:(v[0],'dam-policy@'+k,v[1]) for k,v in policy.USER.items()},
+    'greeter': ('登录外观与头像','dam-greeter','系统级 · 登录主题、账户头像、共享字体和光标资源'),
+    **{k:(v[0],'dam-audit@'+k,'只读 · '+v[1]) for k,v in policy.P2.items()},
+    'window': ('循环切换窗口','dam-window','Alt+Tab 循环所有窗口，Super+Tab 打开应用切换器'),
+    'keyboards': ('外接键盘映射', 'dam-keyboards', 'USB 和蓝牙键盘的 Caps 长短按、Alt+Tab 循环窗口和 Super+Tab 切换应用'),
+    'caps': ('Caps 输入法切换', 'dam-caps', '内置键盘短按切换输入法，长按 300 毫秒切换大小写，保护窗口切换组合键'),
+    'shortcuts': ('系统快捷键', 'dam-shortcuts', '更新后恢复托管组合键，保留其他按键。修改前可暂停'),
+    'dwt': ('打字防误触', 'dam-dwt', '自动保持打字时禁用触摸板，手动关闭前请暂停'),
+    'goodixtp': ('触控板固件探测', 'dam-goodixtp', '系统级 · 防止固件探测引发短暂失灵，操作需管理员认证'),
+    'scan': ('应用发现与适配', 'dam-scan', '检查本机应用与 Flatpak，保护已有规则'),
+    'icons': ('Colloid 图标', 'cosmic-colloid-icons', '面板、Dock、通知区及 Status Hub 图标'),
+    'wowtype': ('WowType 输入法', 'cosmic-wowtype-settings', 'SVG、字号、7 个候选词及「美」标识'),
+    'warp': ('Warp 动态圆角', 'desktop-repair@warp', '原生 Wayland，按最大化与全屏状态切换'),
+    'wechat': ('微信数字与表情', 'desktop-repair@wechat', '修复 ASCII 数字，保留 Emoji 和键帽符号'),
+    'notifications': ('通知弹窗', 'desktop-repair@notifications', 'OPPO Sans 中英文正文及主题圆角'),
+    'history': ('通知历史', 'desktop-repair@history', '通知中心的中英文富文本字体'),
+    'wifi': ('Wi-Fi 信号图标', 'cosmic-local-build@wifi', '按信号强度显示 Colloid 图标'),
+    'drag': ('触控板手势', 'cosmic-local-build@drag', '三指拖动，四指横滑正反向循环切换窗口'),
+    'memory': ('输入法状态记忆', 'cosmic-input-memory', '按程序保存当前会话的输入状态'),
+}
+
+
+def output(*args):
+    try:
+        p = subprocess.run(args, capture_output=True, text=True, timeout=10)
+        return p.stdout.strip() if p.returncode == 0 else ''
+    except (OSError, subprocess.TimeoutExpired):
+        return ''
+
+
+def triggers(k):
+    base = TASKS[k][1]
+    return [base+'.service'] if k in ('memory','window') else [base+'.timer',base+'.path']
+
+
+def status():
+    units = {unit for k,(_,base,_) in TASKS.items() for unit in [*triggers(k),base+'.service']}
+    props = ['show','-p','Id,ActiveState,LoadState,Result,UnitFileState']
+    root = {u for k in ROOT_TASKS for u in triggers(k)+[TASKS[k][1]+'.service']}
+    info = output('systemctl','--user',*props,*sorted(units-root))
+    root_info = output('systemctl','--system',*props,*sorted(root))
+    states = {}
+    for section in (info+'\n\n'+root_info).split('\n\n'):
+        values = dict(line.split('=',1) for line in section.splitlines() if '=' in line)
+        if 'Id' in values:
+            states[values['Id']] = values
+    result = {}
+    for key,(_,base,_) in TASKS.items():
+        service = states.get(base+'.service',{})
+        if not (root_info if key in ROOT_TASKS else info):
+            value = '无法连接'
+        elif service.get('LoadState')!='loaded':
+            value = '未安装'
+        elif service.get('ActiveState')=='activating':
+            value = '运行中'
+        elif service.get('Result') not in ('success',None,''):
+            value = '失败'
+        else:
+            flags = [states.get(x,{}).get('ActiveState')=='active' for x in triggers(key)]
+            if key=='goodixtp':
+                flags.append(service.get('UnitFileState')=='enabled')
+            value = '已启用' if all(flags) else ('部分启用' if any(flags) else '已暂停')
+        if key in policy.P2 and value=='已启用' and audit.inspect(key):
+            value='异常待确认'
+        result[key] = value
+    return result
+
+
+def control(action,k):
+    scope = '--system' if k in ROOT_TASKS else '--user'
+    if action=='logs':
+        return output('journalctl',scope,'-u',TASKS[k][1]+'.service','-n','45','--no-pager','-o','cat') or '暂无日志'
+    if action=='run':
+        args = ['start','--no-block',TASKS[k][1]+'.service']
+    else:
+        args = ['enable' if action=='enable' else 'disable','--now',*triggers(k)]
+        if k=='goodixtp':
+            args.append('dam-goodixtp.service')
+    command = ['systemctl',scope,*args]
+    if k in ROOT_TASKS:
+        command = ['/usr/bin/pkexec','--disable-internal-agent','/usr/bin/systemctl',scope,*args]
+    p = subprocess.run(command,capture_output=True,text=True,timeout=100)
+    if p.returncode:
+        raise ValueError(p.stderr.strip() or 'systemd 操作失败')
+    return '已提交任务，可查看日志' if action=='run' else '自动维护状态已更新'
+
+
+def check(m):
+    cfg=m.home/'.config/cosmic'
+    mode='Dark' if (cfg/'com.system76.CosmicTheme.Mode/v1/is_dark').is_file() and (cfg/'com.system76.CosmicTheme.Mode/v1/is_dark').read_text().strip()=='true' else 'Light'
+    theme=cfg/f'com.system76.CosmicTheme.{mode}/v2'
+    def field(key):
+        p=theme/key
+        return p.read_text().strip() if p.is_file() else ''
+    def match(q):
+        return output('fc-match','-f','%{family}',q).split(',')[0]
+    a=m.a
+    flat=m.home/'.local/share/flatpak/overrides/global'
+    ok=flat.is_file() and 'FONTCONFIG_FILE='+str(m.home/'.config/flatpak-fonts/flatpak.conf') in flat.read_text() and (m.home/'.config/flatpak-fonts/flatpak.conf').is_file()
+    radius=re.search(r'radius_s:\s*\(([\d.]+)',field('corner_radii'))
+    health = [(policy.P2[k][0], '异常待确认' if audit.inspect(k) else '正常','正常') for k in policy.P2]
+    pref=cfg/'com.system76.CosmicSettings/v1/system_locales'
+    zh=pref.is_file() and pref.read_text().find('zh_CN')>=0 and pref.read_text().find('zh_CN')<pref.read_text().find('en_US')
+    health.append(('桌面语言偏好','中文' if zh else '待检查','中文'))
+    return [
+        ('英文界面',match('sans-serif'),a['latin']),
+        ('中文界面',match('sans-serif:charset=4e2d'),a['han']),
+        ('等宽字体',match('monospace'),a['mono']),
+        ('COSMIC 图标',field('icon_theme').strip('"'),a['icons']),
+        ('光标主题',field('cursor_theme').removeprefix('Some(').rstrip(')').strip('"'),a['cursor']),
+        ('光标尺寸',os.environ.get('XCURSOR_SIZE','—'),str(a['cursor_size'])),
+        ('卡片圆角',f'{float(radius[1]):g} px' if radius else '—','8 px'),
+        ('Flatpak 字体','已接入' if ok else '待检查','已接入')] + touchpad.checks(m.home) + [shortcuts.check(m.home), caps.check(m.home), keyboards.check(m.home)] + health
+
+
+def backup(m):
+    folder=m.state/'backups'
+    folder.mkdir(parents=True,exist_ok=True,mode=0o700)
+    dest=folder/time.strftime('appearance-%Y%m%d-%H%M%S.tar.gz')
+    files=[m.cfg, m.db, m.state/'backup', m.home/'.config/cosmic'/touchpad.ENTRY]
+    files += [m.home/'.config/cosmic/com.system76.CosmicSettings/v1/system_locales',
+              m.home/'.config/fcitx5/profile',m.home/'.config/autostart/org.fcitx.Fcitx5.desktop',
+              m.home/'.config/environment.d/85-wowtype.conf',m.home/'.local/share/flatpak/overrides/global']
+    files += [m.home / rel for rel in (caps.CONFIG, caps.PRESET, caps.FCITX)]
+    files += list((m.home/keyboards.PRESETS).glob('*/DAM-SuperTab-*.json'))
+    files += [m.home/'.config/cosmic'/shortcuts.ENTRY, m.home/'.local/lib/cosmic-quickshot']
+    files += [m.target(k) for k in m.data['owned']]
+    files += [m.home/'.config'/k for k in ('qq-fonts','wechat-fonts','wemeet-fonts','flatpak-fonts','fontconfig/conf.d','environment.d/86-bibata.conf','fcitx5/conf/classicui.conf','fcitx5/conf/wowtype.conf')]
+    files += [m.apps/(k+'.desktop') for k in ('wechat','qq','wemeetapp','aurora-pdf','chatgpt','dev.warp.Warp')]
+    for d in ('cosmic-colloid-icons','cosmic-wowtype-settings','cosmic-local-build','cosmic-input-memory','desktop-repair','colloid-wifi'):
+        files.append(m.home/'.local/lib'/d)
+    files += list((m.home/'.local/bin').glob('cosmic-*'))
+    files += [m.home/'.local/bin'/x for x in ('chatgpt','warp-terminal','wemeet-wayland')]
+    for pat in ('cosmic-*','desktop-repair@*','dam-scan.*','dam-dwt.*','dam-shortcuts.*','dam-caps.*','dam-keyboards.*','dam-policy@*','dam-audit@*','dam-window.service','dam-picker.service'):
+        files += list((m.home/'.config/systemd/user').glob(pat))
+    def allow(member):
+        if set(Path(member.name).parts)&{'releases','backup.old','__pycache__','previous','fontTools'}:
+            return None
+        if member.size>16000000 or not (member.isfile() or member.isdir()):
+            return None
+        return member
+    with dest.open('xb') as f:
+        os.fchmod(f.fileno(),0o600)
+        with tarfile.open(fileobj=f,mode='w:gz') as tar:
+            for p in files:
+                if p.exists() and not p.is_symlink():
+                    tar.add(p,arcname=str(p.relative_to(m.home)),filter=allow)
+    return str(dest)

@@ -1,0 +1,7 @@
+[Unit]
+Description=Watch mirrors changes
+[Path]
+PathChanged=/var/lib/dpkg/status
+PathChanged=/etc/apt/sources.list.d/system.sources
+[Install]
+WantedBy=default.target

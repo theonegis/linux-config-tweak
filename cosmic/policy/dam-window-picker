@@ -1,0 +1,20 @@
+#!/bin/sh
+set -eu
+picker="$HOME/.local/lib/desktop-appearance-manager/window-picker"
+case "${1:-}" in
+    mapped-next) action='"MappedNext"' ;;
+    mapped-prev) action='"MappedPrev"' ;;
+    commit) action='"Commit"' ;;
+    reverse) action='"ShiftAltTab"' ;;
+    *) action='"AltTab"' ;;
+esac
+send_action() {
+    busctl --user --timeout=2 call local.dam.WindowPicker /local/dam/WindowPicker \
+        org.freedesktop.DbusActivation ActivateAction 'sasa{sv}' "$action" 0 0
+}
+if [ -x "$picker" ]; then
+    send_action 2>/dev/null && exit 0
+    if systemctl --user start dam-picker.service; then send_action && exit 0; fi
+fi
+[ "$action" != '"Commit"' ] || exit 0
+exec /usr/bin/cosmic-launcher input

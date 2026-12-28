@@ -1,0 +1,11 @@
+[Unit]
+Description=Desktop Appearance Manager - maintain %i
+[Service]
+Type=oneshot
+ExecStartPre=/usr/bin/sleep 4
+ExecStart=%h/.local/bin/dam maintain-policy %i
+Environment=LC_ALL=C.UTF-8
+UMask=0077
+Nice=10
+NoNewPrivileges=yes
+TimeoutStartSec=45min

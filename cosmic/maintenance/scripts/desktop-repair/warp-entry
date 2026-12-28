@@ -1,0 +1,10 @@
+#!/bin/sh
+if [ -n "${WAYLAND_DISPLAY:-}" ]; then
+    export WARP_ENABLE_WAYLAND=1
+    lib="@FILE@"
+    if [ -r "$lib" ] && [ "$(stat -Lc '%i:%s:%Y:%Z' /usr/bin/warp-terminal /usr/lib/x86_64-linux-gnu/libwayland-client.so.0 2>/dev/null)" = '@STAMP@' ]; then
+        export WARP_CORNERS_SAVED_PRELOAD="${LD_PRELOAD:-}"
+        export LD_PRELOAD="$lib${LD_PRELOAD:+:$LD_PRELOAD}"
+    fi
+fi
+exec /usr/bin/warp-terminal "$@"

@@ -1,0 +1,14 @@
+# 修改后执行 dam scan。不会覆盖 COSMIC 已有主题或专用补丁。
+[appearance]
+latin = "OPPO Sans"
+han = "OPPO Sans"
+mono = "Maple Mono NF CN"
+icons = "Colloid"
+cursor = "Bibata-Modern-Ice"
+cursor_size = 24
+x11_size = 48
+
+[automation]
+# 自动套用到新增的、能够识别且没有自定义参数的图形应用。
+frameworks = ["GTK", "Qt", "Electron", "GPUI"]
+exclude = []

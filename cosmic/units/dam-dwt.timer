@@ -1,0 +1,7 @@
+[Unit]
+Description=Recheck COSMIC disable while typing
+[Timer]
+OnStartupSec=30s
+OnUnitInactiveSec=30min
+[Install]
+WantedBy=timers.target

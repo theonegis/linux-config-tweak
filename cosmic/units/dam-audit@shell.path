@@ -1,0 +1,12 @@
+[Unit]
+Description=Watch shell changes
+[Path]
+PathChanged=/var/lib/dpkg/status
+PathChanged=/etc/passwd
+PathChanged=%h/.zimrc
+PathChanged=%h/.zim/init.zsh
+PathChanged=%h/.zim/zimfw.zsh
+PathChanged=%h/.zim/modules
+PathChanged=%h/.zshrc
+[Install]
+WantedBy=default.target

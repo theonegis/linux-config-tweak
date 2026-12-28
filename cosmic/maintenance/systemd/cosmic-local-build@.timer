@@ -1,0 +1,10 @@
+[Unit]
+Description=Catch up on COSMIC customization (%i) after login or offline updates
+
+[Timer]
+OnStartupSec=45s
+OnUnitActiveSec=6h
+RandomizedDelaySec=30s
+
+[Install]
+WantedBy=timers.target

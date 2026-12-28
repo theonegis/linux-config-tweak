@@ -1,0 +1,9 @@
+[Unit]
+Description=Retry desktop customization (%i) after login or offline updates
+[Timer]
+OnStartupSec=65s
+OnUnitInactiveSec=6h
+AccuracySec=1min
+RandomizedDelaySec=30s
+[Install]
+WantedBy=timers.target

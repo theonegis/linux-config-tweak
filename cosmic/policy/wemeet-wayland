@@ -1,0 +1,11 @@
+#!/bin/sh
+# Keep the vendor runtime and pass meeting URLs as separate arguments.
+if [ -z "${WAYLAND_DISPLAY:-}" ] || [ ! -r /opt/wemeet/plugins/platforms/libqwayland-generic.so ]; then
+    exec /opt/wemeet/wemeetapp.sh "$@"
+fi
+root=/opt/wemeet
+export LC_ALL=zh_CN.UTF-8 TZ=Asia/Shanghai
+export PATH="$root/bin:$PATH" LD_LIBRARY_PATH="$root/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+export QT_PLUGIN_PATH="$root/plugins" QT_QPA_PLATFORM=wayland QT_IM_MODULE=fcitx
+unset WEMEET_XWAYLAND
+exec "$root/bin/wemeetapp" "$@"

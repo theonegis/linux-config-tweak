@@ -1,0 +1,145 @@
+# Desktop Appearance Manager · COSMIC 桌面外观管理器
+
+在终端运行 `dam`，或在启动器搜索「桌面外观管理器」。关闭 TUI 后，用户级 systemd 仍会处理新应用。无需常驻窗口。
+
+## 日常操作
+
+| 页面 | 操作 |
+| --- | --- |
+| 总览 | 查看实际配置与目标值。S 扫描，B 备份，R 刷新 |
+| 应用 | / 搜索，Enter 看启动参数，A 适配，W 或 X 选择 Wayland 或 X11，U 撤销，I 忽略或恢复 |
+| 维护 | Enter 触发任务，L 看日志，T 切换自动维护 |
+| 记录 | 查看最近发现、适配和跳过的原因 |
+
+用 Tab 或数字 1–4 切页，方向键移动，Esc 返回，Q 退出。应用适配在从桌面启动器重新启动后生效。已有进程和直接从命令行运行的程序不受启动项参数影响。
+
+## 自动适配范围
+
+本机桌面和登录界面统一使用 OPPO Sans（Regular、Medium、Bold），英文、汉字和数字共用同一字体家族。等宽字体继续使用 Maple Mono NF CN。微信保留独立的表情字体规则。系统和 Status Hub 的字体配置沿用文件名 51-inter-display-oppo.conf，以兼容已有安装和监控路径。配置内容已统一使用 OPPO Sans。
+
+
+首次扫描只登记现有应用。之后监听 dpkg 状态、应用目录、Flatpak 导出和个人配置变化，登录后和每 30 分钟补扫。后台扫描仅在 COSMIC 会话运行。同一账户的其他桌面也可能读取已生成的用户启动项。
+
+扫描读取常用应用目录顶层可见的 .desktop 文件和本地程序特征，不启动应用。识别 GTK、Qt、Electron、GPUI 后，按配置加入 Fontconfig、光标参数，尝试匹配 Colloid 图标。GPUI 额外设置 X11 缩放倍率。默认保留原显示后端。只有识别出的 GTK、Qt、Electron 支持手动选择后端。
+
+Flatpak 沿用本机已有共享字体和主题配置。保留专用启动项、D-Bus 激活以及已有定制参数。未识别的新应用留在「待确认」，后续扫描会重试。自绘文字、内置字体、沙箱限制或应用特有的窗口装饰仍可能需要专用规则。总览检查配置，无法判断应用内部每个控件的最终效果。
+
+系统应用使用同名用户启动项覆盖，原本就在用户目录的新增启动项先备份再修改。检测到用户或安装器修改了托管文件时停止覆盖。撤销会移除管理器生成的覆盖或恢复原文件，并忽略该应用，直至手动适配或恢复后再扫描。忽略只控制通用适配。
+
+## 安装与维护
+
+在本机 COSMIC 普通用户会话执行，依赖 Python 3.11+、curses、systemd 用户服务、fontconfig、desktop-file-utils、rsync、C 编译器、pkg-config、wayland-scanner、Wayland 开发文件和 wayland-protocols。
+
+```sh
+cd ~/Developer/linux-config-tweak/cosmic
+./install.sh
+dam status
+dam tasks
+```
+
+重复安装会刷新程序副本并启用扫描，保留个人配置。运行中的 TUI 需重新打开。调整通用规则请编辑 `~/.config/desktop-appearance-manager/profile.toml`，再执行 `dam scan`。仓库中的 profile.toml 是初始模板。此配置不会安装字体或改写整个桌面主题。
+
+维护页直接管理本机已有的 Colloid、WowType、Warp、微信、通知弹窗和历史、Wi-Fi、三指拖动和输入法状态记忆服务。它们沿用各自的触发器和日志。启用状态不代表上次编译成功。可用 `dam run warp` 触发检查，用 `dam logs warp` 查看结果。
+
+`maintenance/scripts` 与 `maintenance/systemd` 保存本机维护源码和服务快照，部分路径以 `@HOME@` 表示。用户安装脚本会部署管理器、用户策略、巡检、快捷键与窗口切换，不覆盖这些独立构建任务。迁移到新机器还需另行准备原服务、补丁构建环境、字体、主题资源及依赖。
+
+## 回退与验证
+
+```sh
+dam backup
+dam apps
+dam undo BiliMusic
+dam resume BiliMusic
+dam scan
+dam disable scan
+dam enable scan
+```
+
+以上为独立操作示例。应用 ID 使用 dam apps 第一列。暂停扫描会保留已应用的设置。要移除管理器，先暂停扫描并逐个撤销已适配项，再移除管理器的命令链接、程序目录、菜单项和 dam-scan 单元。其他维护服务独立运行。
+
+状态与原始启动项在 `~/.local/state/desktop-appearance-manager/`。backups 下的压缩包只包含选定配置、启动项和脚本，路径相对于主目录。恢复前先解压到临时目录比对，按需还原文件。不要用它替代完整系统备份。
+
+在 cosmic 目录运行 `python3 -B -m unittest discover -s tests` 和 `bash tests/manual.sh`，可在临时目录验证扫描及回退。
+
+## MateBook 触摸板维护
+
+在维护页选择「打字防误触」或「触控板固件探测」。Enter 立即检查，L 查看日志，T 暂停或恢复。也可用 `dam run dwt`、`dam logs goodixtp`、`dam disable dwt` 和 `dam enable dwt`。暂停只停止后续维护，保留现有设置。系统任务需要管理员认证，自动运行不需要重复认证。
+
+- `dwt` 随普通用户的 `./install.sh` 安装。在登录、触摸板配置变化和每 30 分钟检查一次。只更新 COSMIC 的 disable_while_typing 字段，个人配置缺失时以当前发行版默认值为基础。上次修改前的文件保存在 ~/.local/state/desktop-appearance-manager/backup/input_touchpad.previous。要长期关闭防误触，先暂停该任务。
+- `goodixtp` 用于 GXTP7863 固件探测导致的 I²C 超时。单独运行 `sudo ./system/install.sh` 安装或更新系统部分。系统服务在 fwupd 启动前、配置文件变化后、开机后和每 6 小时检查 DisabledPlugins，保留其他选项。若需要改写，原文件保存在 /var/lib/dam-goodixtp/previous.conf，仅管理员可读。用户备份不含固件服务的私密配置。
+- 固件维护只保证磁盘配置，管理器总览检查上次成功验证的文件标记。不会强制重启正在运行的 fwupd，避免打断更新。该插件负责的 Goodix 触控板无法通过它更新固件，其他固件插件及 I²C 节能保持原样。若上游修复了探测问题，可先执行 `dam disable goodixtp`，再由管理员从 /etc/fwupd/fwupd.conf 的 DisabledPlugins 列表中移除 goodixtp，待 fwupd 下次启动生效。
+- 如要移除管理器，先暂停这两项任务，并分别清理 dam-dwt 用户单元和 dam-goodixtp 系统单元。系统脚本位于 /usr/local/lib/desktop-appearance-manager/goodixtp.py，不从用户目录加载代码。
+
+## 系统快捷键
+
+在维护页选择「系统快捷键」，或使用 `dam run shortcuts` 和 `dam logs shortcuts`。总览的 27/27（16 组常规快捷键及 11 个内部绑定）表示个人配置中的托管组合键全部匹配。检查不会模拟按键、截图或启动应用。
+
+| 快捷键 | 功能 |
+| --- | --- |
+| Super + Q / H / M | 关闭当前窗口 / 最小化 / 最大化或恢复 |
+| Super + E / A / B | 文件管理器 / 工作区概览 / Chrome |
+| Super + Enter / T | Warp（沿用 Wayland 与动态圆角脚本）/ COSMIC 终端 |
+| Super + I / Space / Tab | 系统设置 / 切换启动器开关 / 打开应用切换器 |
+| Alt + Tab | 按固定顺序循环切换所有窗口 |
+| Super + S | 交互式截图 |
+| Super + Ctrl + S / Super + Alt + S | 当前屏幕截图 / 当前窗口截图 |
+
+登录时、个人快捷键或系统默认文件变化后、以及每 30 分钟自动检查。维护仅合并清单中的组合键，保留其他绑定。无法识别的格式或重复组合键会停止写入，检查日志后再处理。上次合并前的配置保存在 ~/.local/state/desktop-appearance-manager/backup/shortcuts.previous。安装时会在本机保存已有的两个 cosmic-quickshot 文件，缺失时才恢复，不覆盖更新版本。其他程序仍需单独安装。
+
+仓库中的 shortcuts.ron 是初始清单，@HOME@ 在合并时替换为个人目录。要调整托管组合键，请编辑 ~/.config/desktop-appearance-manager/shortcuts.ron。也可先用 `dam disable shortcuts` 暂停，再修改 COSMIC 设置并同步清单，最后执行 `dam enable shortcuts` 和 `dam run shortcuts`。从清单移除某一项只停止维护它，不删除 COSMIC 中的现有绑定。Caps 长短按、输入法内部键位和触摸板手势不属于 COSMIC 的系统快捷键文件。
+
+## Caps 短按与长按
+
+维护页的「Caps 输入法切换」独立于 16 组 COSMIC 系统快捷键。沿用本机 input-remapper 2 的 Caps-WowType 预设，内置 AT Translated Set 2 keyboard 短按 Caps 发送 Ctrl+Space，长按达到 300 毫秒触发 Caps Lock。安装程序在已配置此预设的设备上启用维护。
+
+- 登录后、配置或相关程序变更时，以及每 5 分钟检查。只在本账户的活动 COSMIC 桌面执行修复。维护 Caps 和两组窗口切换映射、该键盘的自动加载条目和 Fcitx 的 Ctrl+Space 触发键，保留其他映射。遇到重复 Caps 条目或无法解析的配置会停止写入。
+- 通过 input-remapper 的 D-Bus 状态接口确认内置键盘映射运行。仅在预设或自动加载配置修复、映射未运行时，通过 D-Bus 调用 set_config_dir 和 start_injecting 加载这一个键盘的预设。加载失败会标记待重试。已运行的映射不会因定时检查而重启。接口只能报告键盘映射进程状态，不能读取当前注入的预设名称。
+- `dam run caps` 立即检查，`dam logs caps` 查看日志。想改动阈值或换预设，先运行 `dam disable caps`，否则维护会恢复原设定。`dam enable caps` 恢复自动维护。暂停管理器的维护不关闭 input-remapper 本身。
+- 备份在 ~/.local/state/desktop-appearance-manager/backup/caps 下。依赖已安装并可用的 input-remapper 和 Fcitx。维护不修改设备访问权限，也不重装守护进程。
+
+## 维护范围与修复权限
+
+在维护页选择任务，Enter 检查，L 查看日志，T 暂停或恢复。P0 和 P1 的指定字段会自动恢复，手动调整前可先用 `dam disable 任务名` 暂停。用户任务会监听系统软件包和关联文件，在登录后及每 30 分钟复查。监听 dpkg 状态的任务启动前等待 4 秒，合并批量安装中的连续变更，避免触发系统启动频率限制。补丁任务有独立的编译周期。触发维护时不会强行退出应用、重启合成器或注销。登录语言、部分环境变量和正在运行的程序需要重新登录或重新启动应用才能体现改变。
+
+| 任务 | 范围 |
+| --- | --- |
+| fonts、cursor、theme | COSMIC 和 GTK 字体、光标、Colloid 明暗主题、原有 8 px 卡片圆角、旧版 CosmicTk 字体链接、三指与 Wi-Fi 启动入口 |
+| flatpak | 全局 Fontconfig、已有 GTK 只读共享和 Status Hub 字体兼容 |
+| app-profiles | 保留桌面文件其他字段，修复 QQ、腾讯会议、ChatGPT、Aurora PDF 启动参数和 WordCraft 的 displayServer |
+| picker | 基于当前 cosmic-launcher 软件包源代码编译独立应用切换器，按需启动 dam-picker.service，保留上次可用版本。补丁冲突时可用 dam logs picker 查看。 |
+| terminal | Maple Mono NF CN、Wayland、菜单补丁和本机二进制缓存。包版本变化后通过 APT 取对应源码，使用 Rust stable 和源码包内的依赖编译。若上游接口改变，将保留原文件并记录失败 |
+| fcitx | 开机启动、Qt 与 XMODIFIERS、英文及 WowType 顺序、按应用共享输入状态。保留额外输入法 |
+| session | COSMIC 中文优先、个人账户语言、Zsh 英文消息和关机终端日志转发。不会自动修改默认 Shell 或插件 |
+| greeter | 本机登录主题、头像文件、系统 Fontconfig、缺失的字体与光标文件。开机和软件包变化后检查，每 6 小时复查 |
+
+用户资源快照位于 ~/.local/state/desktop-appearance-manager/resources，写入前的旧文件位于同目录上一级的 backup/policy 下。头像和系统资源单独保存在 /var/lib/dam-appearance。不要把私人备份或二进制缓存提交到仓库。安装系统外观和手动修复组件使用 `sudo ./system/install-appearance.sh`，仅针对这台机器的账户和目录。更换设备前需调整账户、设备及源的基线，重新核对主题资源。
+
+### P2 只巡检
+
+shell、boot、mirrors 在文件变化时、登录后及每 6 小时检查。异常会出现在总览与维护页，并发送桌面通知。同一异常 24 小时内最多提醒一次。Enter 只检查，F 进入该项修复确认，按 Y 才会执行。命令行可使用 `dam audit boot` 检查或 `dam fix boot` 进入确认，shell 和 mirrors 同理。非交互输入不能确认。系统级修复另需管理员认证。正常时不会写入被检查的项目。
+
+- shell 检查登录 Shell、Zimfw 加载代码与 zsh-autocomplete、zsh-autosuggestions 的配置和本地文件。
+- boot 检查 systemd-boot 的 EFI 默认项和超时变量，目标是 pop_os-current.conf 和隐藏菜单。不会删除其他启动项。
+- mirrors 只比对 Ubuntu 主源 system.sources，不接管第三方源。修复前检查 resolute 代号并备份原文件，跨发行版升级后应重新核对源配置。
+
+### 窗口切换
+
+Super+Tab 在屏幕中央显示应用图标。以 COSMIC 提供的应用名称分组，每组保留最近使用的窗口。按住 Super 后用 Tab 或 Shift+Tab 正向或反向循环选择，松开 Super 切换，Esc 取消。一次最多显示 7 个图标，更多应用会随选择滚动。切换器不使用延迟确认。
+
+Super+Space 仍用系统 Launcher 搜索。Ctrl+Tab 留给应用。Alt+Tab 由 dam-window.service 按 COSMIC Wayland 报告的窗口顺序循环直接激活，末尾回到开头。每个独立窗口占一个位置。仅在内存中跟踪窗口句柄，不模拟按键。四指左滑和 Alt+Tab 使用同一个前进操作，四指右滑按相同顺序后退。四指上下滑仍切换工作区。首次部署新手势后注销再登录，COSMIC 才会在新会话加载它。
+
+内置键盘的左 Alt+Tab 和左 Super+Tab 经 input-remapper 转为 F17、F18。本机 XKB 分别将这两个键解析为 XF86Launch8、XF86Launch9。左 Super 单独按下仍传递原键。使用过组合键后，input-remapper 会在实际松开左 Super 时发出 F16（XF86Launch7）确认，避免输入法焦点变更时提前确认。单按 Tab 和 Ctrl+Tab 不映射。F16、F17、F18 也被这些系统快捷键占用。移除时先暂停 caps 和 keyboards 维护，恢复 Caps-WowType.json 里原来的映射并重新加载预设，再移除快捷键清单和 COSMIC custom 中这十一个内部绑定。
+
+移除前请按需停用 dam-policy@、dam-audit@、dam-window 和 dam-greeter 对应服务与触发器，并从托管清单和个人快捷键中移除 Alt+Tab 覆盖。仅停止维护不会自动回滚外观。
+
+
+### 外接键盘映射
+
+维护页的「外接键盘映射」在登录、设备热插拔、快捷键或 input-remapper 更新时检查 USB 和蓝牙键盘，另每两分钟复查。左右 Super 键按实际设备能力启用，Tab 正向循环，Shift+Tab 反向循环，松开 Super 确认，Esc 取消。沿用内置键盘的 F18 和 F16 信号，按键盘和左右键分别保存状态。
+
+外接键盘与内置键盘共用以下规则。短按 Caps 发送 Ctrl+Space 切换输入法，按住达到 300 毫秒触发 Caps Lock。左 Alt+Tab 用 F17 直接循环所有窗口。右 Alt 保留原有用途，方便使用 AltGr。按实际支持的按键生成映射，没有 Super 键的键盘也可以使用 Caps 和左 Alt+Tab。
+
+- 通过 sysfs 识别键盘能力，调用 input-remapper 的系统服务。无需加入 input 组。桌面管理器不读取按键流。
+- 每台键盘使用单独的 DAM-SuperTab-*.json 预设。已有自动加载预设时，复制其无冲突的映射。若原来已设置单独的 Caps 或左 Alt+Tab，只在生成的副本中替换这两项。原预设与 config.json 保持原样。已有 Super、单独 Tab、单独左 Alt 或包含 Caps 的其他组合键映射或首次发现未知手动预设时保留原配置，请查看日志。
+- 用 `dam status` 查看已接入键盘的匹配数量。用 `dam run keyboards` 立即检查，`dam logs keyboards` 查看日志。状态基于生成文件、设备和服务状态，input-remapper 无法返回当前注入的预设名称。
+- `dam disable keyboards` 暂停维护。若需撤销当前映射，暂停后重新连接外接键盘，或在 input-remapper 里切回原预设。`dam enable keyboards` 恢复维护。

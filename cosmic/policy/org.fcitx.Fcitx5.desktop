@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Fcitx 5
+Icon=fcitx
+Exec=/usr/bin/fcitx5
+OnlyShowIn=COSMIC;
+NoDisplay=true

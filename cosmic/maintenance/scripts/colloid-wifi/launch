@@ -1,0 +1,6 @@
+#!/bin/sh
+base="$HOME/.local/lib/cosmic-local-build"
+if dir=$("$base/resolve" wifi 2>/dev/null) && [ -x "$dir/cosmic-applet-network" ]; then
+    exec "$dir/cosmic-applet-network" "$@"
+fi
+exec /usr/bin/cosmic-applet-network "$@"

@@ -1,0 +1,11 @@
+[Unit]
+Description=Watch system appearance updates
+[Path]
+PathChanged=/var/lib/dpkg/status
+PathChanged=/etc/fonts/conf.d/51-inter-display-oppo.conf
+PathChanged=/var/lib/AccountsService/icons/tanzhenyu
+PathChanged=/var/lib/AccountsService/users/tanzhenyu
+PathChanged=/var/lib/cosmic-greeter/.config/cosmic/com.system76.CosmicTheme.Light/v2
+PathChanged=/var/lib/cosmic-greeter/.config/cosmic/com.system76.CosmicTheme.Dark/v2
+[Install]
+WantedBy=multi-user.target

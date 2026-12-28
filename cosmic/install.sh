@@ -1,0 +1,65 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$(realpath "$0")")"
+[[ $EUID != 0 ]] || { echo '请用普通用户安装'; exit 1; }
+[[ $HOME =~ ^/[a-zA-Z0-9_./+-]+$ ]] || { echo '用户路径含特殊字符'; exit 1; }
+bin="$HOME/.local/bin"
+base="$HOME/.local/lib/desktop-appearance-manager"
+cfg="$HOME/.config/desktop-appearance-manager"
+units="$HOME/.config/systemd/user"
+apps="$HOME/.local/share/applications"
+mkdir -p "$base/dam" "$cfg" "$bin" "$units" "$apps"
+for cmd in dam desktop-appearance-manager; do
+ if [[ -e "$bin/$cmd" || -L "$bin/$cmd" ]]; then
+   [[ $(readlink -f "$bin/$cmd") == "$base/desktop-appearance-manager" ]] || { echo "$bin/$cmd 已被占用"; exit 1; }
+ fi
+done
+install -m755 desktop-appearance-manager "$base/"
+install -m644 dam/*.py "$base/dam/"
+install -m644 profile.toml "$base/"
+install -d -m755 "$base/policy"
+install -m644 policy/* "$base/policy/"
+chmod 755 "$base/policy/terminal-build" "$base/policy/picker-build"
+state="$HOME/.local/state/desktop-appearance-manager"
+mkdir -p "$state/alerts" "$state/resources"
+chmod 700 "$state/alerts" "$state/resources"
+for name in Colloid Colloid-Light Colloid-Dark; do
+ if [[ ! -e "$state/resources/$name" && -f "$HOME/.local/share/icons/$name/index.theme" ]]; then
+   rsync -rlt "$HOME/.local/share/icons/$name/" "$state/resources/$name/"
+ fi
+done
+if [[ -d "$HOME/.zim" && ! -e "$state/resources/zim" ]]; then
+ rsync -rlt --exclude=.git "$HOME/.zim/" "$state/resources/zim/"
+fi
+./switch/build "$base/previous-window.new"
+mv "$base/previous-window.new" "$base/previous-window"
+install -m644 units/dam-picker.service units/dam-window.service units/dam-policy@* units/dam-audit@* "$units/"
+if [[ ! -e "$cfg/profile.toml" ]]; then install -m600 profile.toml "$cfg/"; fi
+if [[ ! -e "$cfg/shortcuts.ron" ]]; then install -m600 shortcuts.ron "$cfg/"; fi
+# Save these two existing helpers locally, outside the repository.
+for rel in .local/bin/cosmic-quickshot .local/lib/cosmic-quickshot/cosmic-quickshot; do
+ if [[ -f "$HOME/$rel" && -x "$HOME/$rel" && ! -L "$HOME/$rel" && ! -e "$base/helpers/$rel" ]]; then
+   install -Dm700 "$HOME/$rel" "$base/helpers/$rel"
+ fi
+done
+for cmd in dam desktop-appearance-manager;do ln -sfn "$base/desktop-appearance-manager" "$bin/$cmd";done
+install -m644 units/dam-scan.* units/dam-dwt.* units/dam-shortcuts.* units/dam-caps.* units/dam-keyboards.* "$units/"
+sed "s|@HOME@|$HOME|g" local.cosmic.Appearance.desktop >"$apps/local.cosmic.Appearance.desktop"
+desktop-file-validate "$apps/local.cosmic.Appearance.desktop"
+systemctl --user daemon-reload
+systemctl --user enable --now dam-window.service
+"$bin/dam" scan
+systemctl --user enable --now dam-scan.path dam-scan.timer dam-dwt.path dam-dwt.timer dam-shortcuts.path dam-shortcuts.timer
+systemctl --user start dam-scan.service dam-dwt.service dam-shortcuts.service
+if [[ -f "$HOME/.config/input-remapper-2/presets/AT Translated Set 2 keyboard/Caps-WowType.json" ]] || systemctl --user is-enabled --quiet dam-caps.timer; then
+ systemctl --user enable --now dam-caps.path dam-caps.timer
+ systemctl --user start dam-caps.service
+fi
+jobs=(dam-policy@{fonts,cursor,theme,flatpak,app-profiles,terminal,picker,fcitx,session} dam-audit@{shell,boot,mirrors})
+for job in "${jobs[@]}";do
+ systemctl --user enable --now "$job.path" "$job.timer"
+done
+systemctl --user start "${jobs[@]/%/.service}"
+systemctl --user enable --now dam-keyboards.path dam-keyboards.timer
+systemctl --user start dam-keyboards.service
+"$bin/dam" tasks

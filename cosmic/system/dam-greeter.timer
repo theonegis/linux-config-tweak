@@ -1,0 +1,7 @@
+[Unit]
+Description=Check login appearance after boot
+[Timer]
+OnBootSec=50s
+OnUnitInactiveSec=6h
+[Install]
+WantedBy=timers.target

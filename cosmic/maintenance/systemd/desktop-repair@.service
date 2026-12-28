@@ -1,0 +1,12 @@
+[Unit]
+Description=Check and maintain local desktop customization (%i)
+[Service]
+Type=oneshot
+ExecStartPre=/usr/bin/sleep 4
+Environment=PATH=/usr/bin:/bin LC_ALL=C.UTF-8 PYTHONDONTWRITEBYTECODE=1
+ExecStart=%h/.local/lib/desktop-repair/maintain %i
+Nice=12
+IOSchedulingClass=idle
+TimeoutStartSec=75min
+UMask=0077
+NoNewPrivileges=yes

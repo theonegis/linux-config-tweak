@@ -1,0 +1,8 @@
+#!/bin/sh
+# Keep COSMIC diagnostics off the VT when the compositor releases the display.
+if [ "${XDG_CURRENT_DESKTOP:-}" = COSMIC ] && [ -n "${XDG_VTNR:-}" ] &&
+   [ -t 2 ] && [ -x /usr/bin/systemd-cat ] && [ -S /run/systemd/journal/stdout ] &&
+   [ -w /run/systemd/journal/stdout ]; then
+    exec /usr/bin/systemd-cat -t cosmic-session-vt -p info --stderr-priority=warning --level-prefix=false -- /usr/bin/cosmic-session "$@"
+fi
+exec /usr/bin/cosmic-session "$@"

@@ -1,0 +1,12 @@
+[Unit]
+Description=Desktop Appearance Manager - inspect %i and notify only
+[Service]
+Type=oneshot
+ExecStartPre=/usr/bin/sleep 4
+ExecStart=%h/.local/bin/dam audit %i
+Environment=LC_ALL=C.UTF-8
+UMask=0077
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadWritePaths=%h/.local/state/desktop-appearance-manager/alerts
+RestrictAddressFamilies=AF_UNIX

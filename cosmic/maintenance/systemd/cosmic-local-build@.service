@@ -1,0 +1,12 @@
+[Unit]
+Description=Rebuild local COSMIC customization (%i) for installed packages
+
+[Service]
+Type=oneshot
+ExecStartPre=/usr/bin/sleep 4
+ExecStart=%h/.local/lib/cosmic-local-build/build %i
+Nice=12
+IOSchedulingClass=idle
+TimeoutStartSec=45min
+NoNewPrivileges=yes
+UMask=0077

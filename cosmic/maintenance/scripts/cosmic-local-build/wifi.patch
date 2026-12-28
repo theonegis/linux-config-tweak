@@ -1,0 +1,46 @@
+--- a/cosmic-applet-network/src/app.rs
++++ b/cosmic-applet-network/src/app.rs
+@@ -890,12 +890,7 @@
+                     (
+                         "network-wired-disconnected-symbolic",
+                         ActiveConnectionInfo::WiFi { strength, .. },
+-                    ) => match self.nm_state.nm_state.connectivity {
+-                        ConnectivityState::Full => wifi_icon(*strength),
+-                        ConnectivityState::Limited => "network-wireless-acquiring-symbolic",
+-                        ConnectivityState::Portal => "network-wireless-acquiring-symbolic",
+-                        _ => wifi_icon(*strength),
+-                    },
++                    ) => wifi_icon(*strength),
+                     (_, ActiveConnectionInfo::Wired { .. }) => {
+                         match self.nm_state.nm_state.connectivity {
+                             ConnectivityState::Full => "network-wired-symbolic",
+@@ -1637,15 +1632,20 @@
+     }
+ 
+     fn view(&self) -> Element<'_, Message> {
+-        self.core
+-            .applet
+-            .autosize_window(
+-                self.core
+-                    .applet
+-                    .icon_button(&self.icon_name)
+-                    .on_press(Message::TogglePopup),
+-            )
+-            .into()
++        let panel = &self.core.applet;
++        let button = if let Some(level) = [0, 25, 50, 75].iter()
++            .position(|v| wifi_icon(*v) == self.icon_name.as_str())
++        {
++            static GLYPHS: LazyLock<[Vec<u8>; 4]> =
++                LazyLock::new(|| std::array::from_fn(crate::wifi_strength::glyph));
++            let mut handle = icon::from_svg_bytes(GLYPHS[level].as_slice());
++            handle.symbolic = true;
++            tracing::debug!(target: "colloid_wifi", level, "Wi-Fi signal icon");
++            panel.icon_button_from_handle(handle)
++        } else {
++            panel.icon_button(&self.icon_name)
++        };
++        panel.autosize_window(button.on_press(Message::TogglePopup)).into()
+     }
+ 
+     fn view_window(&self, _id: window::Id) -> Element<'_, Message> {

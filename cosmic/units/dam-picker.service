@@ -1,0 +1,11 @@
+[Unit]
+Description=Desktop Appearance Manager - COSMIC application switcher
+PartOf=graphical-session.target
+After=graphical-session-pre.target
+ConditionEnvironment=WAYLAND_DISPLAY
+[Service]
+Type=dbus
+BusName=local.dam.WindowPicker
+ExecStart=%h/.local/lib/desktop-appearance-manager/window-picker
+TimeoutStartSec=12
+NoNewPrivileges=yes

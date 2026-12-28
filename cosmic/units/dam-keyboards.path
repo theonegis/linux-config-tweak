@@ -1,0 +1,13 @@
+[Unit]
+Description=Watch keyboard hotplug and input-remapper changes
+[Path]
+PathChanged=%h/.config/fcitx5/config
+PathChanged=%h/.local/lib/desktop-appearance-manager/previous-window
+PathChanged=/dev/input
+PathChanged=%h/.config/input-remapper-2/config.json
+PathChanged=%h/.config/cosmic/com.system76.CosmicSettings.Shortcuts/v1/custom
+PathChanged=%h/.local/bin/dam-window-picker
+PathChanged=/usr/bin/input-remapper-control
+PathChanged=/usr/lib/systemd/system/input-remapper.service
+[Install]
+WantedBy=default.target

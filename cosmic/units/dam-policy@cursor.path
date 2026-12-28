@@ -1,0 +1,14 @@
+[Unit]
+Description=Watch cursor changes
+[Path]
+PathChanged=/var/lib/dpkg/status
+PathChanged=%h/.config/environment.d/86-bibata.conf
+PathChanged=%h/.icons/default/index.theme
+PathChanged=%h/.local/bin/cosmic-comp
+PathChanged=%h/.config/cosmic/com.system76.CosmicTheme.Light/v2/cursor_theme
+PathChanged=%h/.config/cosmic/com.system76.CosmicTheme.Dark/v2/cursor_theme
+PathChanged=%h/.config/cosmic/com.system76.CosmicTheme.Dark.Builder/v2/cursor_theme
+PathChanged=%h/.config/cosmic/com.system76.CosmicTheme.Light.Builder/v2/cursor_theme
+PathChanged=%h/.config/desktop-appearance-manager/profile.toml
+[Install]
+WantedBy=default.target

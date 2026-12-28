@@ -1,0 +1,6 @@
+[Unit]
+Description=Watch fwupd configuration replacements
+[Path]
+PathChanged=/etc/fwupd/fwupd.conf
+[Install]
+WantedBy=paths.target

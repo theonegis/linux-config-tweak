@@ -1,0 +1,15 @@
+[Unit]
+Description=Desktop Appearance Manager - cycle through COSMIC windows
+PartOf=graphical-session.target
+After=graphical-session-pre.target
+ConditionEnvironment=WAYLAND_DISPLAY
+[Service]
+ExecStart=%h/.local/lib/desktop-appearance-manager/previous-window
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=read-only
+RestrictAddressFamilies=AF_UNIX
+[Install]
+WantedBy=graphical-session.target

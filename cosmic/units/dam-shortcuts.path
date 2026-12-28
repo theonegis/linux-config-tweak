@@ -1,0 +1,11 @@
+[Unit]
+Description=Watch COSMIC and personal keyboard shortcut changes
+[Path]
+PathChanged=%h/.config/cosmic/com.system76.CosmicSettings.Shortcuts/v1/custom
+PathChanged=%h/.config/desktop-appearance-manager/shortcuts.ron
+PathChanged=/usr/share/cosmic/com.system76.CosmicSettings.Shortcuts/v1/defaults
+PathChanged=/usr/share/cosmic/com.system76.CosmicSettings.Shortcuts/v1/system_actions
+PathChanged=%h/.local/bin/cosmic-quickshot
+PathChanged=%h/.local/lib/cosmic-quickshot/cosmic-quickshot
+[Install]
+WantedBy=default.target

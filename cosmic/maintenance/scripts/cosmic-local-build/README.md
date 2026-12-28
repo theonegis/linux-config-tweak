@@ -1,0 +1,33 @@
+# COSMIC 用户级自动构建
+
+顶栏网络按钮按 cosmic-applets 的已安装版本匹配，三指拖动和四指横滑按 libinput10、cosmic-comp 的已安装版本及本地手势补丁内容匹配。四指左滑向 dam-window.service 发送 USR1，右滑发送 RTMIN+1，分别沿同一窗口列表前进和后退。四指竖向手势由 COSMIC 处理。系统包更新后、登录后和每六小时，用户级 systemd 服务会核验构建文件。版本及校验值都匹配时不会重新编译。首次构建需要网络、APT 源码索引和数 GB 临时空间。
+
+软件源提供对应版本的源码和工具。脚本在用户缓存内编译并测试，成功后才发布。源码结构改变、缺少依赖或测试失败时，下一次启动会选择系统原版。更新后新版本在小程序或桌面下次启动时加载。不会强制注销。
+
+## 查看状态
+
+```sh
+systemctl --user list-timers 'cosmic-local-build*'
+journalctl --user -u cosmic-local-build@wifi -u cosmic-local-build@drag -n 60
+~/.local/lib/cosmic-local-build/resolve wifi
+~/.local/lib/cosmic-local-build/resolve drag
+```
+
+## 立即检查和重试
+
+```sh
+systemctl --user start cosmic-local-build@wifi.service cosmic-local-build@drag.service
+```
+
+## 关闭自动检查
+
+```sh
+systemctl --user disable --now cosmic-local-build@{wifi,drag}.{path,timer}
+```
+
+关闭检查不会卸载已编译的版本。原有启动脚本保存在 previous 目录。可在注销前用以下命令恢复原来按固定版本匹配的启动方式。
+
+```sh
+install -m755 ~/.local/lib/cosmic-local-build/previous/cosmic-comp ~/.local/bin/cosmic-comp
+install -m755 ~/.local/lib/cosmic-local-build/previous/launch ~/.local/lib/colloid-wifi/launch
+```

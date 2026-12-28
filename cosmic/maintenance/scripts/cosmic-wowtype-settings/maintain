@@ -1,0 +1,92 @@
+#!/usr/bin/python3
+import json, os, re, sys, tempfile
+from pathlib import Path
+base=Path(__file__).resolve().parent
+home=Path.home()
+data=home/'.local/share/fcitx5'
+conf=home/'.config/fcitx5/conf'
+settings=json.loads((base/'settings.json').read_text())
+changes=[]
+def read(path):
+    return path.read_bytes() if path.is_file() else b''
+def save(path,content,old):
+    if content==old:return False
+    if not path.parent.resolve().is_relative_to(home.resolve()) or path.is_symlink():
+        raise RuntimeError('Refusing unexpected link: '+str(path))
+    path.parent.mkdir(parents=True,exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=path.parent) as tmp:
+        new=Path(tmp)/'config'
+        new.write_bytes(content)
+        new.chmod(path.stat().st_mode & 0o777 if path.exists() else 0o600)
+        if read(path)!=old:raise RuntimeError('File updated concurrently: '+path.name)
+        new.replace(path)
+    changes.append(path.name)
+    return True
+def edit(path,values,section='',fallback=''):
+    old=read(path)
+    text=old.decode() or fallback
+    if section and not re.search(r'(?m)^\['+re.escape(section)+r'\]\s*$',text):
+        text=text.rstrip()+'\n'+fallback
+    group=''
+    found=set()
+    output=[]
+    def append_missing():
+        for k,v in values.items():
+            if k not in found:
+                if output and not output[-1].endswith('\n'):output.append('\n')
+                output.append(f'{k}={v}\n')
+                found.add(k)
+    for line in text.splitlines(True):
+        header=re.fullmatch(r'\[([^\]]+)\]',line.strip())
+        if header:
+            if group==section:append_missing()
+            group=header[1]
+        key,sep,value=line.partition('=')
+        key=key.strip()
+        if group==section and sep and key in values:
+            found.add(key)
+            if value.strip().strip('"')!=values[key].strip('"'):
+                line=f'{key}={values[key]}\n'
+        output.append(line)
+    if group==section:append_missing()
+    return save(path,''.join(output).encode(),old)
+for theme in ('wowtype-svg','wowtype-svg-dark'):
+    for source in (base/'themes'/theme).iterdir():
+        dest=data/'themes'/theme/source.name
+        save(dest,source.read_bytes(),read(dest))
+theme_changed=bool(changes)
+changed=set()
+for name,opts in settings.items():
+    formatted={k:('"'+v+'"' if k.endswith('Font') else v) for k,v in opts.items()}
+    if edit(conf/(name+'.conf'),formatted):changed.add(name)
+keyboard=data/'inputmethod/keyboard-us.conf'
+edit(keyboard,{'Label':'美'},'InputMethod',(base/'keyboard-us.conf').read_text())
+pins=home/'.config/cosmic/io.github.marcelogomes90.cosmic-ext-applet-status-hub/v1/pinned'
+if pins.parent.is_dir():
+    old=read(pins)
+    text=old.decode().strip() or '[]'
+    if text.startswith('[') and text.endswith(']') and not re.search(r'\bid\s*:\s*"Fcitx"',text):
+        rest=text[1:-1].strip()
+        save(pins,('[(id: "Fcitx", dup: 0)'+(', '+rest if rest else '')+']\n').encode(),old)
+print('Updated:', ', '.join(changes) or 'none',flush=True)
+if '--offline' in sys.argv:sys.exit(0)
+import dbus
+bus=dbus.SessionBus()
+name='org.fcitx.Fcitx5'
+if not bus.name_has_owner(name):sys.exit(0)
+ctrl=dbus.Interface(bus.get_object(bus.get_name_owner(name),'/controller'),'org.fcitx.Fcitx.Controller1')
+def label():
+    return next((str(r[4]) for r in ctrl.AvailableInputMethods() if r[0]=='keyboard-us'),None)
+for addon,values in settings.items():
+    uri='fcitx://config/addon/'+addon
+    try:
+        def matches():
+            cfg=ctrl.GetConfig(uri)[0]
+            return all(str(cfg.get(k))==v for k,v in values.items())
+        if addon in changed or (addon=='classicui' and theme_changed) or not matches():
+            ctrl.ReloadAddonConfig(addon)
+        if not matches():print(addon,'settings pending next input method start')
+        else:print(addon,'verified')
+    except dbus.DBusException:
+        print(addon,'unavailable, saved for next start')
+print('Keyboard label:', '美' if label()=='美' else 'pending next input method start')

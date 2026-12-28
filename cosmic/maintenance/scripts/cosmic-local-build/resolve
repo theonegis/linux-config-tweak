@@ -1,0 +1,7 @@
+#!/bin/sh
+set -eu
+base="$HOME/.local/lib/cosmic-local-build"
+key=$("$base/key" "$1")
+dir="$base/releases/$1/$key"
+[ -s "$dir/ready" ] && (cd "$dir" && /usr/bin/sha256sum -c --status ready) || exit 1
+printf '%s\n' "$dir"

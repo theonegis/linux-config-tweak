@@ -1,0 +1,8 @@
+[Unit]
+Description=Check COSMIC customization (%i) after package changes
+
+[Path]
+PathChanged=/var/lib/dpkg/status
+
+[Install]
+WantedBy=default.target

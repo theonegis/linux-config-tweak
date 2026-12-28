@@ -1,0 +1,8 @@
+[Unit]
+Description=Desktop Appearance Manager - recheck %i
+[Timer]
+OnStartupSec=45s
+OnUnitInactiveSec=30min
+RandomizedDelaySec=20s
+[Install]
+WantedBy=timers.target

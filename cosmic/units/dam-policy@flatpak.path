@@ -1,0 +1,11 @@
+[Unit]
+Description=Watch flatpak changes
+[Path]
+PathChanged=/var/lib/dpkg/status
+PathChanged=%h/.local/share/flatpak/overrides/global
+PathChanged=%h/.config/flatpak-fonts/flatpak.conf
+PathChanged=%h/.local/share/flatpak/.changed
+PathChanged=/var/lib/flatpak/.changed
+PathChanged=%h/.config/desktop-appearance-manager/profile.toml
+[Install]
+WantedBy=default.target

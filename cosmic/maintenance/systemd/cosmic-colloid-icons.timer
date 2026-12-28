@@ -1,0 +1,10 @@
+[Unit]
+Description=Check Colloid panel and dock icons after login and periodically
+
+[Timer]
+OnStartupSec=20s
+OnUnitActiveSec=6h
+AccuracySec=15s
+
+[Install]
+WantedBy=timers.target

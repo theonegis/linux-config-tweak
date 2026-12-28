@@ -1,0 +1,9 @@
+[Unit]
+Description=Maintain Colloid panel and dock icons
+
+[Service]
+Type=oneshot
+ExecStartPre=/usr/bin/sleep 4
+ExecStart=%h/.local/lib/cosmic-colloid-icons/maintain
+NoNewPrivileges=yes
+Nice=10

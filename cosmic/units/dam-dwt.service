@@ -1,0 +1,9 @@
+[Unit]
+Description=Desktop Appearance Manager - maintain COSMIC disable while typing
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/dam maintain-dwt
+Environment=LC_ALL=C.UTF-8
+UMask=0077
+NoNewPrivileges=yes
+RestrictAddressFamilies=AF_UNIX

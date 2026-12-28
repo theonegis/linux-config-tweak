@@ -1,0 +1,19 @@
+[Unit]
+Description=Desktop Appearance Manager - login appearance and shared fonts
+After=accounts-daemon.service
+[Service]
+Type=oneshot
+ExecStartPre=/usr/bin/sleep 4
+ExecStart=/usr/bin/python3 -I -B /usr/local/lib/desktop-appearance-manager/greeter.py
+ProtectSystem=strict
+ReadWritePaths=/etc/fonts/conf.d /var/lib/AccountsService/icons /var/lib/cosmic-greeter /usr/share/fonts /usr/share/icons
+ProtectHome=yes
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+ProtectKernelModules=yes
+RestrictAddressFamilies=AF_UNIX
+CapabilityBoundingSet=CAP_SETUID CAP_SETGID CAP_DAC_OVERRIDE
+TimeoutStartSec=120
