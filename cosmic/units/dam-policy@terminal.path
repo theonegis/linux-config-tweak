@@ -1,7 +1,7 @@
 [Unit]
 Description=Watch terminal changes
 [Path]
-PathChanged=/var/lib/dpkg/status
+PathChanged=%h/.local/state/desktop-appearance-manager/packages/%i
 PathChanged=/usr/bin/cosmic-term
 PathChanged=%h/.local/bin/cosmic-term
 PathChanged=%h/.local/lib/cosmic-term-overlay/cosmic-term

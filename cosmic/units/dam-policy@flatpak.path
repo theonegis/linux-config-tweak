@@ -1,7 +1,7 @@
 [Unit]
 Description=Watch flatpak changes
 [Path]
-PathChanged=/var/lib/dpkg/status
+PathChanged=%h/.local/state/desktop-appearance-manager/packages/general
 PathChanged=%h/.local/share/flatpak/overrides/global
 PathChanged=%h/.config/flatpak-fonts/flatpak.conf
 PathChanged=%h/.local/share/flatpak/.changed

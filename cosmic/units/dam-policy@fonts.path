@@ -1,7 +1,7 @@
 [Unit]
 Description=Watch fonts changes
 [Path]
-PathChanged=/var/lib/dpkg/status
+PathChanged=%h/.local/state/desktop-appearance-manager/packages/general
 PathChanged=%h/.config/fontconfig/conf.d/50-maple-mono.conf
 PathChanged=%h/.config/cosmic/com.system76.CosmicTk/v1/interface_font
 PathChanged=%h/.config/cosmic/com.system76.CosmicTheme.Light/v2/font

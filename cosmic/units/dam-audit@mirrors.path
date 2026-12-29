@@ -1,7 +1,7 @@
 [Unit]
 Description=Watch mirrors changes
 [Path]
-PathChanged=/var/lib/dpkg/status
+PathChanged=%h/.local/state/desktop-appearance-manager/packages/general
 PathChanged=/etc/apt/sources.list.d/system.sources
 [Install]
 WantedBy=default.target

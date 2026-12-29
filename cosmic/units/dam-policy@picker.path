@@ -1,7 +1,7 @@
 [Unit]
 Description=Watch COSMIC window picker changes
 [Path]
-PathChanged=/var/lib/dpkg/status
+PathChanged=%h/.local/state/desktop-appearance-manager/packages/%i
 PathChanged=/usr/bin/cosmic-launcher
 PathChanged=%h/.local/lib/desktop-appearance-manager/window-picker
 PathChanged=%h/.local/bin/dam-window-picker

@@ -2,7 +2,7 @@
 Description=Check COSMIC customization (%i) after package changes
 
 [Path]
-PathChanged=/var/lib/dpkg/status
+PathChanged=%h/.local/state/desktop-appearance-manager/packages/%i
 
 [Install]
 WantedBy=default.target

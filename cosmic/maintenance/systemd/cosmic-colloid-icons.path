@@ -2,7 +2,7 @@
 Description=Watch desktop packages, Flatpak and Colloid theme updates
 
 [Path]
-PathChanged=/var/lib/dpkg/status
+PathChanged=%h/.local/state/desktop-appearance-manager/packages/general
 PathChanged=%h/.local/share/flatpak/.changed
 PathChanged=%h/.local/share/icons/Colloid/index.theme
 PathChanged=%h/.local/share/icons/Colloid-Dark/index.theme

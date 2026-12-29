@@ -65,8 +65,22 @@ for cmd in dam desktop-appearance-manager;do ln -sfn "$base/desktop-appearance-m
 install -m644 units/dam-scan.* units/dam-dwt.* units/dam-shortcuts.* units/dam-caps.* units/dam-keyboards.* "$units/"
 sed "s|@HOME@|$HOME|g" local.cosmic.Appearance.desktop >"$apps/local.cosmic.Appearance.desktop"
 desktop-file-validate "$apps/local.cosmic.Appearance.desktop"
-install -m644 units/dam-performance.* units/dam-batch@.service "$units/"
+install -m644 units/dam-performance.* units/dam-batch@.service units/dam-packages.* "$units/"
+# Only upgrade the four stock external watcher templates, never replace custom paths.
+for f in maintenance/systemd/*.path; do
+  dst="$units/${f##*/}"
+  if [[ -f "$dst" && ! -L "$dst" ]] &&
+      sed 's|^PathChanged=%h/.local/state/desktop-appearance-manager/packages/.*|PathChanged=/var/lib/dpkg/status|' "$f" | cmp -s - "$dst"; then
+    install -m644 "$f" "$dst"
+  fi
+done
 systemctl --user daemon-reload
+systemctl --user enable --now dam-packages.path
+systemctl --user try-restart 'cosmic-local-build@*.path' 'desktop-repair@*.path' \
+    'dam-policy@*.path' 'dam-audit@*.path' dam-performance.path dam-scan.path
+for unit in cosmic-colloid-icons cosmic-wowtype-settings; do
+  if [[ -e "$units/$unit.path" ]]; then systemctl --user try-restart "$unit.path"; fi
+done
 "$bin/dam" maintain-performance
 systemctl --user enable --now dam-performance.path dam-performance.timer
 if "$new_memory"; then

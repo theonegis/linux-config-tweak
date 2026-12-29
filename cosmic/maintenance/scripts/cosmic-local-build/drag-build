@@ -14,13 +14,8 @@ meson setup build . --prefix=/usr -Ddebug-gui=false -Dtests=false -Ddocumentatio
 target=$(ninja -C build -t targets all | awk -F: '/^libinput\.so\.10\.[0-9.]+: c_LINKER/{print $1}')
 test -n "$target"
 ninja -j4 -C build "$target"
-cc -fPIC -shared -Wl,-z,defs -O2 -Isrc "$base/drag.c" "build/$target" -pthread -ldl -o "$stage/drag.so"
-cc -O2 "$base/test.c" -lm -o "$work/swipes"
-"$work/swipes"
-cp "build/$target" "$stage/libinput.so.10"
-readelf -d "$stage/libinput.so.10" | grep 'SONAME.*\[libinput.so.10\]'
 cp "$base/testdrag.c" build/
-(
+compile_probe() (
  cd build
  python3 - "$target" <<'PY'
 import json,subprocess,shlex,sys,pathlib
@@ -30,8 +25,26 @@ objects=[str(x) for x in pathlib.Path(sys.argv[1]+'.p').glob('*.o') if 'touchpad
 subprocess.run(flags+['-I../src','-w','-o','testdrag','testdrag.c']+objects+
  '-Wl,--start-group liblibinput-util.a libquirks.a -Wl,--end-group -lmtdev -ludev -levdev -lm -lrt -lwacom'.split(),check=True)
 PY
- ./testdrag
 )
+# Prove that the stock gesture recognizer still needs the local change.
+# A failed compile, signal or unexpected exit must never count as a mismatch.
+compile_probe
+if build/testdrag; then
+ echo 'Stock libinput passes all six gestures, skipping drag.patch'
+ cp -L /usr/lib/x86_64-linux-gnu/libinput.so.10 "$stage/libinput.so.10"
+else
+ probe_status=$?
+ [[ $probe_status == 1 ]] || exit "$probe_status"
+ patch --batch --forward -F0 -p1 < "$base/drag.patch"
+ ninja -j4 -C build "$target"
+ compile_probe
+ build/testdrag
+ cp "build/$target" "$stage/libinput.so.10"
+fi
+cc -fPIC -shared -Wl,-z,defs -O2 -Isrc "$base/drag.c" "build/$target" -pthread -ldl -o "$stage/drag.so"
+cc -O2 "$base/test.c" -lm -o "$work/swipes"
+"$work/swipes"
+readelf -d "$stage/libinput.so.10" | grep 'SONAME.*\[libinput.so.10\]'
 env -u COSMIC_SESSION_SOCK LD_PRELOAD="$stage/drag.so:$stage/libinput.so.10" LD_DEBUG=bindings LD_BIND_NOW=1 /usr/bin/cosmic-comp --help > "$work/help" 2>"$work/bindings"
 grep -E 'binding file /usr/bin/cosmic-comp .*drag.so .*libinput_get_event' "$work/bindings"
 grep -E 'binding file .*drag.so .*libinput.so.10 .*libinput_get_event' "$work/bindings"

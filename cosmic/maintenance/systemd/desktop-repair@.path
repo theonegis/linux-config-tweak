@@ -1,6 +1,6 @@
 [Unit]
 Description=Recheck desktop customization (%i) after package installation
 [Path]
-PathChanged=/var/lib/dpkg/status
+PathChanged=%h/.local/state/desktop-appearance-manager/packages/%i
 [Install]
 WantedBy=default.target

@@ -1,7 +1,7 @@
 [Unit]
 Description=Watch session changes
 [Path]
-PathChanged=/var/lib/dpkg/status
+PathChanged=%h/.local/state/desktop-appearance-manager/packages/general
 PathChanged=%h/.pam_environment
 PathChanged=%h/.local/bin/cosmic-session
 PathChanged=%h/.zshrc

@@ -1,0 +1,6 @@
+[Unit]
+Description=Collect package changes for desktop maintenance
+[Path]
+PathChanged=/var/lib/dpkg/status
+[Install]
+WantedBy=default.target

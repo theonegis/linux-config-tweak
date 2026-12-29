@@ -1,7 +1,7 @@
 [Unit]
 Description=Watch cursor changes
 [Path]
-PathChanged=/var/lib/dpkg/status
+PathChanged=%h/.local/state/desktop-appearance-manager/packages/general
 PathChanged=%h/.config/environment.d/86-bibata.conf
 PathChanged=%h/.icons/default/index.theme
 PathChanged=%h/.local/bin/cosmic-comp

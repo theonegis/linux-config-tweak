@@ -1,7 +1,7 @@
 [Unit]
 Description=Watch application installations for Desktop Appearance Manager
 [Path]
-PathChanged=/var/lib/dpkg/status
+PathChanged=%h/.local/state/desktop-appearance-manager/packages/general
 PathChanged=/usr/share/applications
 PathChanged=/usr/local/share/applications
 PathChanged=%h/.local/share/applications

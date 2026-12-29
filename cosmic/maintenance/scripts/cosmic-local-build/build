@@ -29,8 +29,8 @@ lib="$t/lib/x86_64-linux-gnu"
 export PATH="$t/bin:$PATH" LD_LIBRARY_PATH="$t/lib/rustlib/x86_64-unknown-linux-gnu/lib:$lib:$t/lib"
 cd "${src%=*}"-*/
 [[ "$(dpkg-parsechangelog -S Version)" == "${src#*=}" ]]
-patch --batch --forward -F0 -p1 < "$base/$kind.patch"
 if [[ $kind == wifi ]]; then
+ patch --batch --forward -F0 -p1 < "$base/$kind.patch"
  while read -r dep; do
    case "$dep" in /usr/lib/*/libLLVM*)
     test -e "$t/lib/rustlib/x86_64-unknown-linux-gnu/lib/${dep##*/}"

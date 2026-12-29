@@ -12,6 +12,8 @@ def main():
     sub=p.add_subparsers(dest='action')
     for action in ('status','apps','tasks','scan','watch','maintain-dwt','maintain-shortcuts','maintain-caps','maintain-keyboards','backup','events','tui'):
         sub.add_parser(action)
+    sub.add_parser('schedule-packages')
+    sub.add_parser('patches')
     sub.add_parser('maintain-performance')
     sub.add_parser('inspect-performance')
     sub.add_parser('batch').add_argument('group')
@@ -26,6 +28,16 @@ def main():
         sub.add_parser(action).add_argument('key',choices=list(policy.P2))
     args=p.parse_args()
     a=args.action or ('tui' if sys.stdin.isatty() and sys.stdout.isatty() else 'status')
+    if a=='schedule-packages':
+        from . import packages
+        packages.schedule()
+        return
+    if a=='patches':
+        script=Path.home()/'.local/lib/cosmic-auto-build/maintain.py'
+        if not script.is_file():
+            raise ValueError('请先安装 COSMIC 自动维护')
+        subprocess.run(['/usr/bin/python3','-B',script,'--status'],check=True)
+        return
     if a in ('maintain-performance','inspect-performance','batch'):
         from . import performance
         if a=='batch':performance.run_batch(args.group)

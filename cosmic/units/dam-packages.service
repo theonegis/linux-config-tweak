@@ -1,0 +1,11 @@
+[Unit]
+Description=Coalesce package events and notify affected desktop builders
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/dam schedule-packages
+UMask=0077
+Nice=12
+NoNewPrivileges=yes
+TimeoutStartSec=10min
+Restart=on-failure
+RestartSec=30s
