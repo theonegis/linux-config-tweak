@@ -14,6 +14,15 @@ def main():
         sub.add_parser(action)
     sub.add_parser('schedule-packages')
     sub.add_parser('patches')
+    for action in ('inventory','snapshot','snapshots','report','archive'):
+        sub.add_parser(action)
+    sub.add_parser('visual').add_argument('--baseline',action='store_true')
+    restore=sub.add_parser('restore')
+    restore.add_argument('id')
+    scope=restore.add_mutually_exclusive_group()
+    scope.add_argument('--config-only',action='store_true')
+    scope.add_argument('--triggers',action='store_true')
+    restore.add_argument('--apply',action='store_true')
     sub.add_parser('maintain-performance')
     sub.add_parser('inspect-performance')
     sub.add_parser('batch').add_argument('group')
@@ -28,6 +37,24 @@ def main():
         sub.add_parser(action).add_argument('key',choices=list(policy.P2))
     args=p.parse_args()
     a=args.action or ('tui' if sys.stdin.isatty() and sys.stdout.isatty() else 'status')
+    if a in ('inventory','snapshot','snapshots','restore'):
+        from . import recovery
+        recovery.run(a,args)
+        return
+    if a in ('report','archive','visual'):
+        from . import health
+        if a=='visual':
+            script=health.AUTO/'visual.py'
+            if not script.is_file():
+                raise ValueError('未安装视觉测试套件')
+            try:
+                subprocess.run(['/usr/bin/python3','-B',script]+(['--baseline'] if args.baseline else []),
+                               check=True)
+            finally:
+                print(health.report())
+            return
+        print(health.report(periodic=a=='archive'))
+        return
     if a=='schedule-packages':
         from . import packages
         packages.schedule()

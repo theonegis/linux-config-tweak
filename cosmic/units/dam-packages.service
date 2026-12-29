@@ -1,4 +1,6 @@
 [Unit]
+OnSuccess=dam-report.service
+OnFailure=dam-report.service
 Description=Coalesce package events and notify affected desktop builders
 [Service]
 Type=oneshot

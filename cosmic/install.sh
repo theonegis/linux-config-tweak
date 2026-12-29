@@ -65,7 +65,8 @@ for cmd in dam desktop-appearance-manager;do ln -sfn "$base/desktop-appearance-m
 install -m644 units/dam-scan.* units/dam-dwt.* units/dam-shortcuts.* units/dam-caps.* units/dam-keyboards.* "$units/"
 sed "s|@HOME@|$HOME|g" local.cosmic.Appearance.desktop >"$apps/local.cosmic.Appearance.desktop"
 desktop-file-validate "$apps/local.cosmic.Appearance.desktop"
-install -m644 units/dam-performance.* units/dam-batch@.service units/dam-packages.* "$units/"
+install -m644 units/dam-performance.* units/dam-batch@.service units/dam-packages.* units/dam-report.service "$units/"
+install -Dm644 units/cosmic-local-build@.service.d/dam-report.conf "$units/cosmic-local-build@.service.d/dam-report.conf"
 # Only upgrade the four stock external watcher templates, never replace custom paths.
 for f in maintenance/systemd/*.path; do
   dst="$units/${f##*/}"

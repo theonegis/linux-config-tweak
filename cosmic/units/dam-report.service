@@ -1,0 +1,12 @@
+[Unit]
+Description=Record COSMIC compatibility after package changes and local builds
+
+[Service]
+Type=oneshot
+ExecStartPre=/usr/bin/sleep 4
+ExecStart=%h/.local/bin/dam report
+UMask=0077
+NoNewPrivileges=yes
+Nice=15
+CPUWeight=15
+IOSchedulingClass=idle
