@@ -64,9 +64,44 @@ DIALOGS = {
 NO_ICON = ('gcr-viewer', 'user-dirs-update-gtk', 'flclash-url-handler', 'texdoctk')
 
 
+def autostart_icons(folder, directory, put):
+    # COSMIC Settings reads the autostart entry, not the application launcher.
+    # "fcitx" also names a monochrome tray icon at common settings sizes.
+    for filename, source, icon in (
+        ('org.fcitx.Fcitx5.desktop', 'fcitx', 'colloid-fcitx-app'),
+        ('FlClash.desktop', 'clash', 'clash'),
+    ):
+        entry = directory / filename
+        image = folder / (source + '.svg')
+        if entry.is_symlink() or not entry.is_file() or not image.is_file():
+            continue
+        data = entry.read_bytes()
+        section = re.search(rb'(?ms)^\[Desktop Entry\]\r?\n.*?(?=^\[|\Z)', data)
+        if not section:
+            continue
+        body = section.group()
+        current = re.search(rb'(?m)^Icon[ \t]*=([^\r\n]*)', body)
+        if current and current[1].strip() not in (b'', source.encode(), icon.encode()):
+            continue
+        alias = folder / (icon + '.svg')
+        if not os.path.lexists(alias):
+            put(alias, link=image.name)
+        if alias.resolve() != image.resolve():
+            continue
+        field = b'Icon=' + icon.encode()
+        if current:
+            updated = body[:current.start()] + field + body[current.end():]
+        else:
+            header, rest = body.split(b'\n', 1)
+            updated = header + b'\n' + field + (b'\r\n' if header.endswith(b'\r') else b'\n') + rest
+        if updated != body:
+            put(entry, data[:section.start()] + updated + data[section.end():])
+
+
 def install(icons, apps, put):
     folder = icons/'Colloid-Light/apps/scalable'
     system = Path('/usr/share/applications')
+    autostart_icons(folder, Path(os.getenv('XDG_CONFIG_HOME') or Path.home()/'.config')/'autostart', put)
 
     def alias(name, target):
         dest = folder/(name+'.svg')
