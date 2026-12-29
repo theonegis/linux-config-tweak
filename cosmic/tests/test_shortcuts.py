@@ -19,10 +19,10 @@ class ShortcutTests(unittest.TestCase):
 
     def test_restore_deleted_file_and_idempotence(self):
         maintain(self.home)
-        self.assertEqual(check(self.home)[1:], ('27/27', '27/27'))
+        self.assertEqual(check(self.home)[1:], ('24/24', '24/24'))
         data = self.dest.read_text()
         self.assertIn(str(self.home / '.local/bin/warp-terminal'), data)
-        self.assertIn('System(Terminal)', data)
+        self.assertNotIn('System(Terminal)', data)
         self.assertEqual(data.count('cosmic-quickshot'), 2)
         before = self.dest.stat().st_mtime_ns
         maintain(self.home)
@@ -39,16 +39,16 @@ class ShortcutTests(unittest.TestCase):
         self.assertIn(unrelated, updated)
         self.assertIn('// keep this', updated)
         self.assertIn('cosmic-quickshot screen', updated)
-        self.assertEqual(len(parse(updated)), 28)
+        self.assertEqual(len(parse(updated)), 25)
         self.assertEqual(merge(updated, POLICY)[2], 0)
 
     def test_update_with_backup(self):
         maintain(self.home)
-        wrong = self.dest.read_text().replace('Maximize,', 'Close,')
+        wrong = self.dest.read_text().replace('Minimize,', 'Close,')
         self.dest.write_text(wrong)
-        self.assertEqual(check(self.home)[1], '26/27')
+        self.assertEqual(check(self.home)[1], '23/24')
         maintain(self.home)
-        self.assertEqual(check(self.home)[1], '27/27')
+        self.assertEqual(check(self.home)[1], '24/24')
         backup = self.home / '.local/state/desktop-appearance-manager/backup/shortcuts.previous'
         self.assertEqual(backup.read_text(), wrong)
 

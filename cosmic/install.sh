@@ -18,7 +18,17 @@ install -m755 desktop-appearance-manager "$base/"
 install -m644 dam/*.py "$base/dam/"
 install -m644 profile.toml "$base/"
 install -d -m755 "$base/policy"
-install -m644 policy/* "$base/policy/"
+picker=true
+if grep -Fqs 'local.cosmic.Switcher' "$bin/dam-window-picker"; then
+ picker=false
+fi
+for asset in policy/*; do
+ if ! "$picker" && [[ $asset == policy/dam-window-picker ]]; then
+   install -m755 "$bin/dam-window-picker" "$base/policy/"
+ else
+   install -m644 "$asset" "$base/policy/"
+ fi
+done
 chmod 755 "$base/policy/terminal-build" "$base/policy/picker-build"
 state="$HOME/.local/state/desktop-appearance-manager"
 mkdir -p "$state/alerts" "$state/resources"
@@ -66,13 +76,19 @@ else
 fi
 systemctl --user enable --now dam-window.service
 "$bin/dam" scan
-systemctl --user enable --now dam-scan.path dam-scan.timer dam-dwt.path dam-dwt.timer dam-shortcuts.path dam-shortcuts.timer
-systemctl --user start dam-scan.service dam-dwt.service dam-shortcuts.service
+# COSMIC persists touchpad and shortcut settings. Leave automatic repair opt-in.
+systemctl --user enable --now dam-scan.path dam-scan.timer
+systemctl --user start dam-scan.service
 if [[ -f "$HOME/.config/input-remapper-2/presets/AT Translated Set 2 keyboard/Caps-WowType.json" ]] || systemctl --user is-enabled --quiet dam-caps.timer; then
  systemctl --user enable --now dam-caps.path dam-caps.timer
  systemctl --user start dam-caps.service
 fi
-jobs=(dam-policy@{fonts,cursor,theme,flatpak,app-profiles,terminal,picker,fcitx,session} dam-audit@{shell,boot,mirrors})
+jobs=(dam-policy@{fonts,cursor,theme,flatpak,app-profiles,terminal,fcitx,session} dam-audit@{shell,boot,mirrors})
+if "$picker"; then
+ jobs+=(dam-policy@picker)
+else
+ systemctl --user disable --now dam-policy@picker.path dam-policy@picker.timer
+fi
 for job in "${jobs[@]}";do
  systemctl --user enable --now "$job.path" "$job.timer"
 done

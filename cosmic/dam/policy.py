@@ -20,7 +20,7 @@ USER = {
     'theme': ('COSMIC 主题','明暗图标、原有圆角和 Colloid 资源'),
     'flatpak': ('Flatpak 外观','字体、图标及 Status Hub 兼容配置'),
     'app-profiles': ('应用专项配置','QQ、腾讯会议、ChatGPT、Aurora PDF 和 WordCraft'),
-    'picker': ('应用切换器','Super+Tab 按应用分组显示图标，松开 Super 确认'),
+    'picker': ('旧版应用切换器','仅用于尚未安装 COSMIC Switcher 的桌面'),
     'terminal': ('COSMIC Terminal','Wayland 菜单补丁和版本适配'),
     'fcitx': ('Fcitx 基础环境','开机启动、输入法顺序、按应用记忆和输入环境'),
     'session': ('桌面与终端语言','中文界面、终端英文和关机日志重定向'),
@@ -166,15 +166,23 @@ class Policy:
         block = re.search(r'(?ms)^# BEGIN blur-app-shell\n.*?^# END blur-app-shell\n', self.text(launcher))
         if block:
             fallback = 'exec /usr/bin/cosmic-comp "$@"'
-            script = script.replace(fallback, block[0] + fallback, 1)
+            script = script.removesuffix(fallback + '\n') + block[0] + fallback + '\n'
         self.write(launcher, script, 0o755)
 
     def theme(self):
+        icon = self.a['icons']
+        if icon != 'Colloid':
+            if not re.fullmatch(r'[a-zA-Z0-9][a-zA-Z0-9._ -]*', icon) or not any(
+                (d/icon/'index.theme').is_file() for d in (self.h/'.local/share/icons',Path('/usr/share/icons'))):
+                raise ValueError('找不到图标主题 '+icon)
         for name,root in self.variants():
-            self.write(root/'icon_theme','"Colloid-Dark"' if 'Dark' in name else '"Colloid"')
+            selected = 'Colloid-Dark' if icon == 'Colloid' and 'Dark' in name else icon
+            self.write(root/'icon_theme','"'+selected+'"')
             self.write(root/'corner_radii',template('corner_radii',self.h))
-        self.gtk('icon-theme','Colloid')
-        self.write(self.lib/'colloid-wifi/launch',template('launch',self.h),0o755)
+        self.gtk('icon-theme',icon)
+        wings = self.text(self.cosmic/'com.system76.CosmicPanel.Panel/v1/plugins_wings')
+        if '"local.Tabler.TopbarNetwork"' not in wings:
+            self.write(self.lib/'colloid-wifi/launch',template('launch',self.h),0o755)
         for name in ('Colloid','Colloid-Light','Colloid-Dark'):
             saved=self.assets/name
             if not (saved/'index.theme').is_file():
@@ -231,14 +239,25 @@ class Policy:
                     raise ValueError('WordCraft 配置格式不兼容')
                 self.write(path,text)
 
-    def fcitx(self):
-        self.write(self.cfg/'environment.d/85-wowtype.conf','XMODIFIERS=@im=fcitx\nQT_IM_MODULE=fcitx\n')
+    def fcitx_autostart(self):
         auto=self.cfg/'autostart/org.fcitx.Fcitx5.desktop'
         content=self.text(auto,template(auto.name,self.h))
-        content=field(content,'Desktop Entry','Exec','/usr/bin/fcitx5')
+        # WPS owns the optional D-Bus override. Never copy arbitrary commands.
+        wrapper=self.lib/'wps-fcitx5/fcitx5-wps'
+        service=self.text(self.h/'.local/share/dbus-1/services/org.fcitx.Fcitx5.service')
+        stock='/usr/bin/fcitx5'
+        if all(field(content,'Desktop Entry','Exec',cmd)!=content for cmd in (stock,str(wrapper))):
+            return
+        use_wps=(wrapper.is_file() and os.access(wrapper,os.X_OK)
+                 and 'Exec='+str(wrapper) in service.splitlines())
+        content=field(content,'Desktop Entry','Exec',str(wrapper) if use_wps else stock)
         if 'Hidden=' in content:
             content=field(content,'Desktop Entry','Hidden','false')
         self.write(auto,content)
+
+    def fcitx(self):
+        self.write(self.cfg/'environment.d/85-wowtype.conf','XMODIFIERS=@im=fcitx\nQT_IM_MODULE=fcitx\n')
+        self.fcitx_autostart()
         profile=self.cfg/'fcitx5/profile'
         current=self.text(profile,template('profile',self.h))
         self.write(profile,fcitx_order(current))
@@ -335,6 +354,9 @@ def picker_key(version):
 
 
 def picker(p):
+    if 'local.cosmic.Switcher' in p.text(p.bin/'dam-window-picker'):
+        print('COSMIC Switcher 已接管快捷键，跳过旧版构建')
+        return
     binary=p.lib/'desktop-appearance-manager/window-picker'
     stamp=p.store/'picker-version'
     saved=p.assets/'window-picker'

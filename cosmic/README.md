@@ -65,14 +65,14 @@ dam enable scan
 
 在维护页选择「打字防误触」或「触控板固件探测」。Enter 立即检查，L 查看日志，T 暂停或恢复。也可用 `dam run dwt`、`dam logs goodixtp`、`dam disable dwt` 和 `dam enable dwt`。暂停只停止后续维护，保留现有设置。系统任务需要管理员认证，自动运行不需要重复认证。
 
-- `dwt` 随普通用户的 `./install.sh` 安装。在登录、触摸板配置变化和每 30 分钟检查一次。只更新 COSMIC 的 disable_while_typing 字段，个人配置缺失时以当前发行版默认值为基础。上次修改前的文件保存在 ~/.local/state/desktop-appearance-manager/backup/input_touchpad.previous。要长期关闭防误触，先暂停该任务。
+- `dwt` 随普通用户的 `./install.sh` 安装。默认由 COSMIC 保存防误触设置。安装脚本保留已有开关，只有主动启用维护后才在登录、配置变化时和每 30 分钟检查。只更新 COSMIC 的 disable_while_typing 字段，个人配置缺失时以当前发行版默认值为基础。上次修改前的文件保存在 ~/.local/state/desktop-appearance-manager/backup/input_touchpad.previous。要长期关闭防误触，先暂停该任务。
 - `goodixtp` 用于 GXTP7863 固件探测导致的 I²C 超时。单独运行 `sudo ./system/install.sh` 安装或更新系统部分。系统服务在 fwupd 启动前、配置文件变化后、开机后和每 6 小时检查 DisabledPlugins，保留其他选项。若需要改写，原文件保存在 /var/lib/dam-goodixtp/previous.conf，仅管理员可读。用户备份不含固件服务的私密配置。
 - 固件维护只保证磁盘配置，管理器总览检查上次成功验证的文件标记。不会强制重启正在运行的 fwupd，避免打断更新。该插件负责的 Goodix 触控板无法通过它更新固件，其他固件插件及 I²C 节能保持原样。若上游修复了探测问题，可先执行 `dam disable goodixtp`，再由管理员从 /etc/fwupd/fwupd.conf 的 DisabledPlugins 列表中移除 goodixtp，待 fwupd 下次启动生效。
 - 如要移除管理器，先暂停这两项任务，并分别清理 dam-dwt 用户单元和 dam-goodixtp 系统单元。系统脚本位于 /usr/local/lib/desktop-appearance-manager/goodixtp.py，不从用户目录加载代码。
 
 ## 系统快捷键
 
-在维护页选择「系统快捷键」，或使用 `dam run shortcuts` 和 `dam logs shortcuts`。总览的 27/27（16 组常规快捷键及 11 个内部绑定）表示个人配置中的托管组合键全部匹配。检查不会模拟按键、截图或启动应用。
+在维护页选择「系统快捷键」，或使用 `dam run shortcuts` 和 `dam logs shortcuts`。总览按个人清单显示匹配数量。Super+Q、Super+M 和 Super+T 沿用系统默认值。检查不会模拟按键、截图或启动应用。
 
 | 快捷键 | 功能 |
 | --- | --- |
@@ -80,13 +80,13 @@ dam enable scan
 | Super + E / A / B | 文件管理器 / 工作区概览 / Chrome |
 | Super + Enter / T | Warp（沿用 Wayland 与动态圆角脚本）/ COSMIC 终端 |
 | Super + I / Space / Tab | 系统设置 / 切换启动器开关 / 打开应用切换器 |
-| Alt + Tab | 按固定顺序循环切换所有窗口 |
+| Alt + Tab | 安装 Switcher 后显示窗口预览，否则按固定顺序切换 |
 | Super + S | 交互式截图 |
 | Super + Ctrl + S / Super + Alt + S | 当前屏幕截图 / 当前窗口截图 |
 
-登录时、个人快捷键或系统默认文件变化后、以及每 30 分钟自动检查。维护仅合并清单中的组合键，保留其他绑定。无法识别的格式或重复组合键会停止写入，检查日志后再处理。上次合并前的配置保存在 ~/.local/state/desktop-appearance-manager/backup/shortcuts.previous。安装时会在本机保存已有的两个 cosmic-quickshot 文件，缺失时才恢复，不覆盖更新版本。其他程序仍需单独安装。
+默认在 COSMIC 设置中管理快捷键。安装脚本保留现有的维护开关，不再自动启用或执行恢复。手动运行 `dam run shortcuts` 会把个人清单应用到桌面。维护仅合并清单中的组合键，保留其他绑定。无法识别的格式或重复组合键会停止写入，检查日志后再处理。上次合并前的配置保存在 ~/.local/state/desktop-appearance-manager/backup/shortcuts.previous。安装时会在本机保存已有的两个 cosmic-quickshot 文件，缺失时才恢复，不覆盖更新版本。其他程序仍需单独安装。
 
-仓库中的 shortcuts.ron 是初始清单，@HOME@ 在合并时替换为个人目录。要调整托管组合键，请编辑 ~/.config/desktop-appearance-manager/shortcuts.ron。也可先用 `dam disable shortcuts` 暂停，再修改 COSMIC 设置并同步清单，最后执行 `dam enable shortcuts` 和 `dam run shortcuts`。从清单移除某一项只停止维护它，不删除 COSMIC 中的现有绑定。Caps 长短按、输入法内部键位和触摸板手势不属于 COSMIC 的系统快捷键文件。
+仓库中的 shortcuts.ron 是初始清单，@HOME@ 在合并时替换为个人目录。要调整托管组合键，请编辑 ~/.config/desktop-appearance-manager/shortcuts.ron。若曾开启维护，先用 `dam disable shortcuts` 暂停，再修改 COSMIC 设置。需要长期自动恢复时，再同步清单并执行 `dam enable shortcuts`。从清单移除某一项只停止维护它，不删除 COSMIC 中的现有绑定。Caps 长短按、输入法内部键位和触摸板手势不属于 COSMIC 的系统快捷键文件。
 
 ## Caps 短按与长按
 
@@ -103,12 +103,12 @@ dam enable scan
 
 | 任务 | 范围 |
 | --- | --- |
-| fonts、cursor、theme | COSMIC 和 GTK 字体、光标、Colloid 明暗主题、12 px 卡片圆角（普通窗口为 16 px）、旧版 CosmicTk 字体链接、三指与 Wi-Fi 启动入口 |
+| fonts、cursor、theme | COSMIC 和 GTK 字体、光标、Colloid 明暗主题、12 px 卡片圆角（普通窗口为 16 px）、旧版 CosmicTk 字体链接、三指与旧版 Wi-Fi 启动入口（使用 Tabler 网络时跳过 Wi-Fi） |
 | flatpak | 全局 Fontconfig、已有 GTK 只读共享和 Status Hub 字体兼容 |
 | app-profiles | 保留桌面文件其他字段，修复 QQ、腾讯会议、ChatGPT、Aurora PDF 启动参数和 WordCraft 的 displayServer。腾讯会议优先使用原生 Wayland，保留会议链接参数，缺少 Wayland 环境或插件时回退到厂商脚本 |
-| picker | 基于当前 cosmic-launcher 软件包源代码编译独立应用切换器，按需启动 dam-picker.service，保留上次可用版本。补丁冲突时可用 dam logs picker 查看。 |
+| picker | 旧版应用切换器。检测到 dam-window-picker 已接入 local.cosmic.Switcher 后，安装脚本会停用旧构建的触发器，手动维护也会跳过构建。 |
 | terminal | Maple Mono NF CN、Wayland、菜单补丁和本机二进制缓存。包版本变化后通过 APT 取对应源码，使用 Rust stable 和源码包内的依赖编译。若上游接口改变，将保留原文件并记录失败 |
-| fcitx | 开机启动、Qt 与 XMODIFIERS、英文及 WowType 顺序、按应用共享输入状态。保留额外输入法 |
+| fcitx | 开机启动、Qt 与 XMODIFIERS、英文及 WowType 顺序、按应用共享输入状态。保留额外输入法。若 WPS 已将 D-Bus 指向可执行的 fcitx5-wps，登录也使用相同入口。其他自定义登录命令保持原样 |
 | memory | 新应用默认英文，同一应用的多个窗口共享状态。匿名 Wayland 输入框按 COSMIC 应用标识记忆，输入框稍晚获得焦点也会重试。关闭应用最后一个窗口或重启服务会清空相应记忆。可用 `dam logs memory` 查看应用标识和输入法变化 |
 | session | COSMIC 中文优先、个人账户语言、Zsh 英文消息和关机终端日志转发。不会自动修改默认 Shell 或插件 |
 | greeter | 本机登录主题、头像文件、系统 Fontconfig、缺失的字体与光标文件。开机和软件包变化后检查，每 6 小时复查 |
@@ -124,13 +124,19 @@ shell、boot、mirrors 在文件变化时、登录后及每 6 小时检查。异
 - boot 检查 systemd-boot 的 EFI 默认项和超时变量，目标是 pop_os-current.conf 和隐藏菜单。不会删除其他启动项。
 - mirrors 只比对 Ubuntu 主源 system.sources，不接管第三方源。修复前检查 resolute 代号并备份原文件，跨发行版升级后应重新核对源配置。
 
+### 精简重复维护
+
+使用 Tabler 的网络和通知中心时，可用 `dam disable wifi` 和 `dam disable history` 暂停旧构建。保留 `tabler`、通知弹窗 `notifications` 和手势 `drag`。切回旧顶栏前可用对应的 `dam enable` 恢复。系统快捷键和防误触也可以分别用 `dam disable shortcuts`、`dam disable dwt` 停止自动恢复，已写入的个人设置继续生效。
+
+新版 DAM 与 cosmic-auto-build 同时部署后，创建 `~/.config/cosmic-stock-core` 再登录可诊断原版核心程序。合成器在加载触摸板库前直接进入系统版，面板、文件管理器和桌面图标使用发行版程序。移除标记并重新登录即可恢复。这个开关保留个人配置、独立扩展和输入法。
+
 ### 窗口切换
 
 Super+Tab 在屏幕中央显示应用图标。以 COSMIC 提供的应用名称分组，每组保留最近使用的窗口。按住 Super 后用 Tab 或 Shift+Tab 正向或反向循环选择，松开 Super 切换，Esc 取消。一次最多显示 7 个图标，更多应用会随选择滚动。切换器不使用延迟确认。
 
-单按 Super 使用系统 Launcher。Super+Space 默认也使用 Launcher，安装 cosmic-search-light 后由该扩展更新 DAM 个人清单与 COSMIC 自定义映射，改为打开独立搜索浮层。Ctrl+Tab 留给应用。Alt+Tab 由 dam-window.service 按 COSMIC Wayland 报告的窗口顺序循环直接激活，末尾回到开头。每个独立窗口占一个位置。仅在内存中跟踪窗口句柄，不模拟按键。四指左滑和 Alt+Tab 使用同一个前进操作，四指右滑按相同顺序后退。四指上下滑仍切换工作区。首次部署新手势后注销再登录，COSMIC 才会在新会话加载它。
+单按 Super 使用系统 Launcher。Super+Space 默认也使用 Launcher，安装 cosmic-search-light 后由该扩展更新 DAM 个人清单与 COSMIC 自定义映射，改为打开独立搜索浮层。Ctrl+Tab 留给应用。已接入 cosmic-switcher 时，Alt+Tab 使用窗口预览，Super+Tab 按应用分组。旧版 dam-window.service 仍负责四指左右滑动切换窗口。四指上下滑仍切换工作区。首次部署新手势后注销再登录，COSMIC 才会在新会话加载它。
 
-内置键盘的左 Alt+Tab 和左 Super+Tab 经 input-remapper 转为 F17、F18。本机 XKB 分别将这两个键解析为 XF86Launch8、XF86Launch9。左 Super 单独按下仍传递原键。使用过组合键后，input-remapper 会在实际松开左 Super 时发出 F16（XF86Launch7）确认，避免输入法焦点变更时提前确认。单按 Tab 和 Ctrl+Tab 不映射。F16、F17、F18 也被这些系统快捷键占用。移除时先暂停 caps 和 keyboards 维护，恢复 Caps-WowType.json 里原来的映射并重新加载预设，再移除快捷键清单和 COSMIC custom 中这十一个内部绑定。
+内置键盘的左 Alt+Tab 和左 Super+Tab 经 input-remapper 转为 F17、F18。本机 XKB 分别将这两个键解析为 XF86Launch8、XF86Launch9。左 Super 单独按下仍传递原键。使用过组合键后，input-remapper 会在实际松开左 Super 时发出 F16（XF86Launch7）确认，避免输入法焦点变更时提前确认。单按 Tab 和 Ctrl+Tab 不映射。安装新版 Switcher 后，左 Alt 松开时使用 F15（XF86Launch6）提交窗口选择。移除时先暂停 caps 和 keyboards 维护，恢复 Caps-WowType.json 里原来的映射并重新加载预设，再移除快捷键清单和 COSMIC custom 中相应的 XF86Launch 内部绑定。
 
 移除前请按需停用 dam-policy@、dam-audit@、dam-window 和 dam-greeter 对应服务与触发器，并从托管清单和个人快捷键中移除 Alt+Tab 覆盖。仅停止维护不会自动回滚外观。
 

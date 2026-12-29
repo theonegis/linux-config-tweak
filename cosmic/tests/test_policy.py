@@ -50,6 +50,45 @@ class TestPolicy(unittest.TestCase):
             self.p.cursor()
         self.assertEqual(launcher.read_text().count(block), 1)
         self.assertIn(block + fallback, launcher.read_text())
+        self.assertLess(launcher.read_text().index('cosmic-stock-core'), launcher.read_text().index('export LD_PRELOAD'))
+
+    def test_fcitx_launch_owner(self):
+        auto=self.p.cfg/'autostart/org.fcitx.Fcitx5.desktop'
+        service=self.home/'.local/share/dbus-1/services/org.fcitx.Fcitx5.service'
+        wrapper=self.p.lib/'wps-fcitx5/fcitx5-wps'
+        wrapper.parent.mkdir(parents=True)
+        wrapper.touch(mode=0o755)
+        service.parent.mkdir(parents=True)
+        self.p.fcitx_autostart()
+        stock=auto.read_text()
+        self.assertIn('Exec=/usr/bin/fcitx5\n',stock)
+        service.write_text(f'[D-BUS Service]\nName=org.fcitx.Fcitx5\nExec={wrapper}\n')
+        self.p.fcitx_autostart()
+        self.assertIn(f'Exec={wrapper}\n',auto.read_text())
+        self.p.edits.clear()
+        self.p.fcitx_autostart()
+        self.assertEqual(self.p.edits,[])
+        wrapper.chmod(0o644)
+        self.p.fcitx_autostart()
+        self.assertEqual(auto.read_text(),stock)
+        wrapper.chmod(0o755)
+        service.write_text('Exec=/tmp/unrelated\n')
+        self.p.fcitx_autostart()
+        self.assertEqual(auto.read_text(),stock)
+        own=stock.replace('/usr/bin/fcitx5','my-custom-command')+'[Desktop Action extra]\nExec=/usr/bin/fcitx5\n'
+        auto.write_text(own)
+        self.p.fcitx_autostart()
+        self.assertEqual(auto.read_text(),own)
+
+    def test_picker_respects_switcher(self):
+        from dam import policy
+        wrapper=self.p.bin/'dam-window-picker'
+        wrapper.parent.mkdir(parents=True)
+        wrapper.write_text('busctl --user call local.cosmic.Switcher\n')
+        with patch.object(policy,'out') as query:
+            policy.picker(self.p)
+            query.assert_not_called()
+        self.assertEqual(self.p.edits,[])
 
     def test_profile(self):
         more='\n[Groups/0/Items/2]\nName=Extra\nLayout=\n'

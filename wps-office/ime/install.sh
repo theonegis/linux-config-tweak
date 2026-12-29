@@ -5,11 +5,11 @@ dir="$HOME/.local/lib/wps-fcitx5"
 desktop="$HOME/.config/autostart/org.fcitx.Fcitx5.desktop"
 service="$HOME/.local/share/dbus-1/services/org.fcitx.Fcitx5.service"
 if [[ $1 == --remove ]]; then
-    if grep -Fxq "Exec=$dir/fcitx5-wps" "$desktop"; then
-        sed -i "s|^Exec=.*|Exec=/usr/bin/fcitx5|" "$desktop"
-    fi
     if grep -Fxq "Exec=$dir/fcitx5-wps" "$service"; then
         rm "$service"
+    fi
+    if grep -Fxq "Exec=$dir/fcitx5-wps" "$desktop"; then
+        sed -i "s|^Exec=$dir/fcitx5-wps$|Exec=/usr/bin/fcitx5|" "$desktop"
     fi
     rm -f "$dir/fcitx5-wps" "$dir/libclassicui.so"
     exit

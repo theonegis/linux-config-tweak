@@ -1,4 +1,8 @@
 #!/bin/sh
+if [ -e "$HOME/.config/cosmic-stock-core" ]; then
+    unset LD_PRELOAD
+    exec /usr/bin/cosmic-comp "$@"
+fi
 export XCURSOR_THEME=Bibata-Modern-Ice XCURSOR_SIZE=24
 base="$HOME/.local/lib/cosmic-local-build"
 if [ -n "${COSMIC_SESSION_SOCK:-}" ] && [ -z "${LD_PRELOAD:-}" ] && [ ! -e "$HOME/.config/disable-cosmic-native-drag" ]; then
