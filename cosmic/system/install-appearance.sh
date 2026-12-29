@@ -6,6 +6,8 @@ base=/usr/local/lib/desktop-appearance-manager
 store=/var/lib/dam-appearance
 install -d -o root -g root -m755 "$base" "$store"
 install -o root -g root -m644 manual.py greeter.py ../policy/{51-inter-display-oppo.conf,system.sources} "$base/"
+install -d -o root -g root -m755 "$base/greeter-icons"
+install -o root -g root -m644 greeter-icons/{LICENSE,*-symbolic.svg} "$base/greeter-icons/"
 install -o root -g root -m644 dam-greeter.* /etc/systemd/system/
 if [[ ! -f "$store/avatar.png" ]]; then
  install -o root -g root -m600 /var/lib/AccountsService/icons/tanzhenyu "$store/avatar.png"

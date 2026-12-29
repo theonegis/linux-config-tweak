@@ -6,7 +6,6 @@ tmp=$(mktemp -d)
 trap 'rm -rf -- "$tmp"' EXIT
 sh -n launch
 sh -n theme/build.sh
-sh -n theme/build-font.sh
 sh -n cursor/build.sh
 export HOME="$tmp/home" XDG_CONFIG_HOME="$tmp/home/.config" XDG_DATA_HOME="$tmp/home/.local/share"
 mkdir -p "$HOME/Desktop" "$XDG_CONFIG_HOME"
@@ -26,7 +25,6 @@ for app in wps et wpp wpspdf; do
 done
 nm -D "$base/cursor.so" | grep ' T xcb_create_cursor$'
 nm -DC "$base/options.so" | grep ' T kso_qt::QDialog::exec()'
-nm -DC "$base/font.so" | grep ' T KFontHelper::uiFontFamily()'
 ./install.py
 backups=("$HOME"/.local/state/wps-xwayland/install-*)
 test "${#backups[@]}" = 1
@@ -35,6 +33,5 @@ cmp "/usr/share/applications/$entry" "$HOME/Desktop/$entry"
 test ! -L "$HOME/.local/bin/wps"
 test ! -e "$base/cursor.so"
 test ! -e "$base/options.so"
-test ! -e "$base/font.so"
 test ! -e "$XDG_DATA_HOME/applications/wps-office-wps.desktop"
 echo 'PASS'

@@ -109,6 +109,7 @@ dam enable scan
 | picker | 基于当前 cosmic-launcher 软件包源代码编译独立应用切换器，按需启动 dam-picker.service，保留上次可用版本。补丁冲突时可用 dam logs picker 查看。 |
 | terminal | Maple Mono NF CN、Wayland、菜单补丁和本机二进制缓存。包版本变化后通过 APT 取对应源码，使用 Rust stable 和源码包内的依赖编译。若上游接口改变，将保留原文件并记录失败 |
 | fcitx | 开机启动、Qt 与 XMODIFIERS、英文及 WowType 顺序、按应用共享输入状态。保留额外输入法 |
+| memory | 新应用默认英文，同一应用的多个窗口共享状态。匿名 Wayland 输入框按 COSMIC 应用标识记忆，输入框稍晚获得焦点也会重试。关闭应用最后一个窗口或重启服务会清空相应记忆。可用 `dam logs memory` 查看应用标识和输入法变化 |
 | session | COSMIC 中文优先、个人账户语言、Zsh 英文消息和关机终端日志转发。不会自动修改默认 Shell 或插件 |
 | greeter | 本机登录主题、头像文件、系统 Fontconfig、缺失的字体与光标文件。开机和软件包变化后检查，每 6 小时复查 |
 | greeter-us | [登录及锁屏 US 标签](system/greeter-us/README.md)。单独安装系统组件后，在软件包更新、开机和每 6 小时检查，校验不匹配时自动使用发行版程序 |
@@ -156,6 +157,6 @@ Super+Tab 在屏幕中央显示应用图标。以 COSMIC 提供的应用名称�
 
 ### 主窗口圆角和描边
 
-`cosmic-local-build@comp` 由 DAM 维护。新应用启动时，合成器按窗口类型、父子关系、模态标记、尺寸限制和内容边界识别普通浮动主窗口，无需添加应用 ID 或重新编译。保留微信和 WPS 的特殊判断。缺少弹窗标记的独立辅助窗或固定尺寸主窗口可能误判。
+`cosmic-local-build@comp` 由 DAM 维护。合成器按窗口类型、父子关系、模态标记、尺寸限制和内容边界识别普通主窗口，无需添加应用 ID 或重新编译。标题栏遵循 Wayland 装饰协商和 XWayland 的 Motif 提示，自绘窗口不重复添加标题栏，传统应用仍可使用系统控件。浮动和平铺窗口会核对几何范围、输入和不透明区域，边界不可靠时跳过额外描边、裁剪和阴影。保留微信和 WPS 的特殊判断。缺少弹窗标记的独立辅助窗或固定尺寸主窗口可能误判。
 
 规则位于 `cosmic-extensions/blur-app-shell/client-frames.patch`，安装副本在 `~/.local/lib/cosmic-auto-build/`。包变更监听和定时任务核对合成器版本、补丁和构建结果。重建成功后重新登录加载。失败时启动器回退到系统版，后续维护会重试。可用 `dam run comp` 触发检查，或用 `dam logs comp` 查看日志。

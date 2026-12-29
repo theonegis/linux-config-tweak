@@ -33,6 +33,39 @@ def sync(src,dest):
     sp.run(['/usr/bin/rsync','-rl','--ignore-existing','--safe-links',str(src)+'/',str(dest)+'/'],check=True)
 
 
+def login_icons(theme):
+    """Prepend a login-only symbolic layer. Run only after dropping privileges."""
+    resources = BASE/'greeter-icons'
+    symbols = sorted(resources.glob('*-symbolic.svg'))
+    if not symbols:
+        return
+    index = theme/'index.theme'
+    content = index.read_text()
+    for asset in symbols:
+        save(theme/'dam-login'/asset.name, asset.read_bytes())
+    if '[dam-login]' in content:
+        return
+    if '\nDirectories=' not in content or '\n[actions/16]' not in content:
+        raise ValueError('无法识别 Colloid 登录图标目录 '+str(index))
+    # libcosmic searches scalable directories first for symbolic icons.
+    # The first section wins when multiple directories match at a given size.
+    updated = content.replace('\nDirectories=', '\nDirectories=dam-login,', 1)
+    updated = updated.replace('\n[actions/16]', '''
+[dam-login]
+Size=16
+MinSize=1
+MaxSize=16
+Type=Scalable
+Context=Actions
+
+[actions/16]''', 1)
+    # DAM's --safe-links snapshots omit links into sibling theme directories.
+    if theme.name != 'Colloid-Light' and 'Inherits=Colloid-Light,' not in updated:
+        updated = updated.replace('\nInherits=', '\nInherits=Colloid-Light,', 1)
+    save(theme/'index.theme.before-dam-login', content)
+    save(index, updated)
+
+
 def as_greeter():
     # Never write as root inside the login user's home.
     account=pwd.getpwnam('cosmic-greeter')
@@ -51,7 +84,9 @@ def as_greeter():
         save(legacy,'(family: "OPPO Sans", weight: Normal, stretch: Normal, style: Normal,)\n')
     save(GREETER/'.icons/default/index.theme','[Icon Theme]\nInherits=Bibata-Modern-Ice\n')
     for name in ICONS:
-        sync(STATE/name,GREETER/'.local/share/icons'/name)
+        theme = GREETER/'.local/share/icons'/name
+        sync(STATE/name,theme)
+        login_icons(theme)
 
 
 def main():

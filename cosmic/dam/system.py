@@ -33,7 +33,7 @@ TASKS = {
     'files': ('COSMIC 文件管理器', 'cosmic-local-build@files', '升级后重建 Magnetar Peek 空格预览，失败时使用原版'),
     'wifi': ('Wi-Fi 信号图标', 'cosmic-local-build@wifi', '按信号强度显示 Colloid 图标'),
     'drag': ('触控板手势', 'cosmic-local-build@drag', '三指拖动，四指横滑正反向循环切换窗口'),
-    'memory': ('输入法状态记忆', 'cosmic-input-memory', '按程序保存当前会话的输入状态'),
+    'memory': ('输入法状态记忆', 'cosmic-input-memory', '新应用默认英文，切回时恢复上次输入法，同一应用的窗口共享状态'),
 }
 
 

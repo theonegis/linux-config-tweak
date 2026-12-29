@@ -24,6 +24,8 @@ MACRO = 'if_tap(modify(KEY_LEFTCTRL,key(KEY_SPACE)),key(KEY_CAPSLOCK),300)'
 SUPER_HOLD = 'set(dampicker,0).hold(KEY_LEFTMETA).if_eq($dampicker,1,key(KEY_F16))'
 SUPER_TAB = 'set(dampicker,1).hold(KEY_F18)'
 ALT_TAB = 'KEY_F17'
+ALT_MAPPED = 'set(damalt,1).hold(KEY_F17)'
+ALT_HOLD = 'set(damalt,0).hold(KEY_LEFTALT).if_eq($damalt,1,key(KEY_F15))'
 ORIGIN = '0c64c979fda14716c05663b585a0cbd9'
 
 
@@ -69,26 +71,35 @@ def window_keys(home, preset, origin):
     if not profile.is_file() or not desktop.is_file():
         return
     policy, live = (shortcuts.parse(p.read_text().replace("@HOME@", str(home))) for p in (profile, desktop))
+    def picker_bound(mods, symbol, arg):
+        combo = (frozenset(mods), symbol)
+        cmd = f'"{home}/.local/bin/dam-window-picker {arg}"'
+        return (combo in policy and combo in live and
+                live[combo][0] == policy[combo][0] == ('Spawn', '(', cmd, ')'))
+
     for mod, code, key, sym in [('Alt', 56, ALT_TAB, 'XF86Launch8'),
                                 ('Super', 125, SUPER_TAB, 'XF86Launch9')]:
         primary = (frozenset([mod]), 'Tab')
         if primary not in policy or primary not in live or policy[primary][0] != live[primary][0]:
             continue
+        variants = ([], [mod], ['Shift'], [mod, 'Shift'])
+        hold_macro = None
         if mod == 'Super':
-            # Check all routes before consuming the laptop's Super or Tab.
-            def picker_bound(mods, symbol, arg):
-                combo = (frozenset(mods), symbol)
-                cmd = f'"{home}/.local/bin/dam-window-picker {arg}"'
-                return (combo in policy and combo in live and
-                        live[combo][0] == policy[combo][0] == ('Spawn', '(', cmd, ')'))
             if not all(picker_bound(m, sym, 'mapped-prev' if 'Shift' in m else 'mapped-next')
-                       and picker_bound(m, 'XF86Launch7', 'commit')
-                       for m in ([], ['Super'], ['Shift'], ['Super','Shift'])):
+                       and picker_bound(m, 'XF86Launch7', 'commit') for m in variants):
                 continue
+            hold_macro = SUPER_HOLD
+        elif all(picker_bound(m, sym, 'mapped-windows-prev' if 'Shift' in m else 'mapped-windows')
+                 and picker_bound(m, 'XF86Launch6', 'windows-commit') for m in variants):
+            key, hold_macro = ALT_MAPPED, ALT_HOLD
         elif not all(k in policy and k in live and
                      live[k][0] == policy[k][0] == policy[primary][0]
                      for k in [(frozenset(m), sym) for m in ([], [mod])]):
             continue
+        else:
+            # Only remove our own single-key macro when restoring legacy Alt+Tab.
+            preset[:] = [r for r in preset if not (r.get('output_symbol') == ALT_HOLD and
+                         [k.get('code') for k in r['input_combination']] == [56])]
         combo = [{'type': 1, 'code': c, 'origin_hash': origin} for c in (code, 15)]
         expected = dict(input_combination=combo, mapping_type='key_macro',
                         target_uinput='keyboard', output_symbol=key,
@@ -102,13 +113,13 @@ def window_keys(home, preset, origin):
             found[0].update(expected)
         else:
             preset.append(expected)
-        if mod == 'Super':
+        if hold_macro:
             single = [p for p in preset if len(p['input_combination']) == 1 and
                       p['input_combination'][0].get('type') == 1 and
                       p['input_combination'][0].get('code') == code]
-            if len(single) > 1 or (single and single[0].get('output_symbol') != SUPER_HOLD):
-                raise ValueError('左 Super 已有其他映射，保留现有预设')
-            hold = dict(expected, input_combination=combo[:1], output_symbol=SUPER_HOLD)
+            if len(single) > 1 or (single and single[0].get('output_symbol') != hold_macro):
+                raise ValueError(f'左 {mod} 已有其他映射，保留现有预设')
+            hold = dict(expected, input_combination=combo[:1], output_symbol=hold_macro)
             if single:
                 single[0].update(hold)
             else:

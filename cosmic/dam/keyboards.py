@@ -100,7 +100,7 @@ def component(name):
     return ''.join('_' if c in '/\\?%*:|"<>' else c for c in name)
 
 
-def rules(board, original):
+def rules(board, original, *, explicit_alt=False):
     if not isinstance(original, list):
         raise ValueError('无法识别原预设')
     result = []
@@ -132,7 +132,12 @@ def rules(board, original):
     if CAPS_LOCK in board.extras:
         add((CAPS_LOCK,), caps.MACRO)
     if LEFT_ALT in board.extras:
-        add((LEFT_ALT, 15), caps.ALT_TAB)
+        if explicit_alt:
+            var = 'damalt' + ident(board)
+            add((LEFT_ALT, 15), caps.ALT_MAPPED.replace('damalt', var))
+            add((LEFT_ALT,), caps.ALT_HOLD.replace('damalt', var))
+        else:
+            add((LEFT_ALT, 15), caps.ALT_TAB)
     for code in board.supers:
         # The macro variable store is shared with other keyboards.
         var = 'dam' + ident(board) + '_' + str(code)
@@ -165,7 +170,11 @@ def plan(home, board, config):
         if raw is None:
             raise ValueError('原自动加载预设缺失')
         original = json.loads(raw)
-    data = json.dumps(rules(board, original), ensure_ascii=False, indent=4).encode()
+    routes = []
+    caps.window_keys(home, routes, board.origin)
+    explicit_alt = any(r['output_symbol'] == caps.ALT_HOLD for r in routes)
+    data = json.dumps(rules(board, original, explicit_alt=explicit_alt),
+                      ensure_ascii=False, indent=4).encode()
     return preset, path, data
 
 
@@ -240,7 +249,7 @@ def maintain(home):
         fcitx = caps.read(home / caps.FCITX)
         if caps.trigger(fcitx) != fcitx:
             raise ValueError('等待 Fcitx 的 Ctrl+Space 触发键就绪')
-    if 'Alt+Tab' in wanted and caps.ALT_TAB not in outputs:
+    if 'Alt+Tab' in wanted and not outputs.intersection({caps.ALT_TAB, caps.ALT_MAPPED}):
         raise ValueError('等待 Alt+Tab 窗口切换快捷键就绪')
     if 'Super+Tab' in wanted and caps.SUPER_HOLD not in outputs:
         raise ValueError('等待 Super+Tab 确认快捷键就绪')

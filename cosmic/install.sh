@@ -33,6 +33,15 @@ if [[ -d "$HOME/.zim" && ! -e "$state/resources/zim" ]]; then
 fi
 ./switch/build "$base/previous-window.new"
 mv "$base/previous-window.new" "$base/previous-window"
+memory="$HOME/.local/lib/cosmic-input-memory"
+new_memory=false
+if [[ ! -e "$units/cosmic-input-memory.service" && ! -L "$units/cosmic-input-memory.service" ]]; then
+ new_memory=true
+fi
+./switch/build "$memory/focus.new" "$PWD/maintenance/scripts/cosmic-input-memory/focus.c"
+mv "$memory/focus.new" "$memory/focus"
+install -m755 maintenance/scripts/cosmic-input-memory/remember.py "$memory/"
+install -m644 maintenance/systemd/cosmic-input-memory.service "$units/"
 install -m644 units/dam-picker.service units/dam-window.service units/dam-policy@* units/dam-audit@* "$units/"
 if [[ ! -e "$cfg/profile.toml" ]]; then install -m600 profile.toml "$cfg/"; fi
 if [[ ! -e "$cfg/shortcuts.ron" ]]; then install -m600 shortcuts.ron "$cfg/"; fi
@@ -50,6 +59,11 @@ install -m644 units/dam-performance.* units/dam-batch@.service "$units/"
 systemctl --user daemon-reload
 "$bin/dam" maintain-performance
 systemctl --user enable --now dam-performance.path dam-performance.timer
+if "$new_memory"; then
+ systemctl --user enable --now cosmic-input-memory.service
+else
+ systemctl --user try-restart cosmic-input-memory.service
+fi
 systemctl --user enable --now dam-window.service
 "$bin/dam" scan
 systemctl --user enable --now dam-scan.path dam-scan.timer dam-dwt.path dam-dwt.timer dam-shortcuts.path dam-shortcuts.timer

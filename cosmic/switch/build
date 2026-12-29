@@ -8,5 +8,5 @@ for xml in ./*.xml /usr/share/wayland-protocols/staging/{ext-foreign-toplevel-li
  wayland-scanner client-header "$xml" "$tmp/$f.h"
  wayland-scanner private-code "$xml" "$tmp/$f.c"
 done
-cc -std=gnu11 -Wall -Wextra -Wno-unused-parameter -O2 -I"$tmp" switch.c "$tmp"/*.c -o "$tmp/switch" $(pkg-config --cflags --libs wayland-client)
+cc -std=gnu11 -Wall -Wextra -Wno-unused-parameter -O2 -I"$tmp" "${2:-switch.c}" "$tmp"/*.c -o "$tmp/switch" $(pkg-config --cflags --libs wayland-client)
 install -Dm755 "$tmp/switch" "$1"

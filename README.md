@@ -26,7 +26,6 @@ Umbriel 中的文件管理器使用 Luciole，终端使用 Kitty，编辑器常�
 [安装、效果截图与回退说明](wps-office/README.md)适用于 Linux x86-64 和 200% 缩放屏幕。当前验证的 WPS 版本为 `12.1.2.30327.AK.preread.sw`。
 
 - 用户级启动器为文字、表格、演示和 PDF 设置 XWayland 缩放与 Fcitx5 中文输入，让自绘光标尽量跟随系统主题，并统一文字、表格和演示的“选项”窗口样式。
-- [界面字体](wps-office/README.md#界面字体)随 COSMIC 的系统设置变化，完整重启 WPS 后生效。文档字体仍由文档和模板决定。
 - [WowType 候选窗补丁](wps-office/README.md#wowtype-候选窗缩放)在 X11 报告的 DPI 不超过 96 时，将 WPS 的候选窗放大两倍，同时调整鼠标选词区域。
 - [COSMIC 外框补丁](wps-office/README.md#cosmic-外框补丁)为 WPS 主窗口保留系统描边，避免弹窗和启动闪屏出现多余外框。其他应用明确声明为模态的浮动窗口也跳过系统描边。
 

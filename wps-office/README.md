@@ -26,19 +26,6 @@ cd wps-office
 
 [launch](launch) 为四个入口选用 X11 的 xcb 后端，在 COSMIC 下走 XWayland。屏幕缩放为 200% 时实测 XWayland 只提供 96 DPI，因此给 WPS 设置 `QT_FONT_DPI=192` 和 `XCURSOR_SIZE=48`。沿用桌面的指针主题。数字针对这台机器固定，换缩放比例后应调整。Qt、GTK 和 XIM 均指向 Fcitx，输入引擎仍在 Fcitx5 中选择。验证时用 WowType 输入 nihao，按空格确认“你好”上屏。
 
-### 界面字体
-
-启动器读取 `$XDG_CONFIG_HOME/cosmic/com.system76.CosmicTk/v1/interface_font` 的
-`family` 字段，配置根目录默认是 `~/.config`。读取不到时采用 Fontconfig
-的 `sans-serif` 匹配结果。[字体适配](theme/font.cpp)只替换当前支持版本中
-`KFontHelper::uiFontFamily()` 返回的界面字体族，保留字号、字重和文档字体。
-单独指定字体的控件、图标字体和内嵌网页可能仍使用各自的字体。
-
-更换系统字体后，保存文档并完全退出 WPS（包括托盘进程），再从用户级入口启动。
-用 `WPS_NATIVE_FONT=1 wps` 可单次恢复原字体。创建
-`~/.local/lib/wps-xwayland/font.so.disabled` 可持续关闭此功能，移除后重启恢复。
-隔离环境实测 WPS 文字的应用和选项窗口字体均从 Noto Sans CJK SC 切换到 OPPO Sans。
-
 ### 让自绘光标跟随系统主题
 
 [光标补丁](cursor/cursor.c) 与选项样式独立。启动器使用与主题相同的版本检查，通过 LD_PRELOAD 加载 cursor.so。仅处理已知 WPS 进程通过 XCB 创建的单色光标。普通箭头和原生文本光标继续走原来的路径。
