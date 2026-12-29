@@ -57,6 +57,10 @@ install -m644 maintenance/systemd/cosmic-input-memory.service "$units/"
 install -m644 units/dam-picker.service units/dam-window.service units/dam-policy@* units/dam-audit@* "$units/"
 if [[ ! -e "$cfg/profile.toml" ]]; then install -m600 profile.toml "$cfg/"; fi
 if [[ ! -e "$cfg/shortcuts.ron" ]]; then install -m600 shortcuts.ron "$cfg/"; fi
+# Leave any existing monitor launcher (including a user symlink) intact.
+if [[ -x /usr/bin/cosmic-monitor && ! -e "$bin/cosmic-monitor" && ! -L "$bin/cosmic-monitor" ]]; then
+ install -m755 maintenance/scripts/cosmic-monitor "$bin/cosmic-monitor"
+fi
 # Upgrade only the original save-only wrapper, including its recovery copy.
 for wrapper in "$bin/cosmic-quickshot" "$base/helpers/.local/bin/cosmic-quickshot"; do
  if [[ -f "$wrapper" && ! -L "$wrapper" && $(sha256sum < "$wrapper" | cut -d' ' -f1) == 121eb8cceb51f7cf283bf42a14568081685fc032cdc69e02cad1122b06634648 ]]; then
