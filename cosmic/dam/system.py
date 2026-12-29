@@ -31,6 +31,7 @@ TASKS = {
     'tabler': ('Tabler 顶栏图标', 'cosmic-local-build@tabler', 'cosmic-applets 升级后重建顶栏，失败时使用系统原版'),
     'comp': ('COSMIC 合成器', 'cosmic-local-build@comp', '按窗口属性识别主窗口，升级后重建圆角描边、模糊和标题栏补丁，下次登录生效，失败时使用原版'),
     'panel': ('COSMIC 面板', 'cosmic-local-build@panel', '升级后重建顶栏弹窗首帧和 Wayland 中文输入补丁，下次登录生效，失败时使用原版'),
+    'bennu': ('Bennu 隐藏名单', 'cosmic-local-build@bennu', '按安装版本重建 .hidden 支持，通过测试后下次启动生效，失败时使用系统版'),
     'files': ('COSMIC 文件管理器', 'cosmic-local-build@files', '升级后重建 Magnetar Peek 空格预览，失败时使用原版'),
     'wifi': ('旧版 Wi-Fi 图标', 'cosmic-local-build@wifi', 'Tabler 网络小程序无需此构建'),
     'drag': ('触控板手势', 'cosmic-local-build@drag', '三指拖动，四指横滑正反向循环切换窗口'),

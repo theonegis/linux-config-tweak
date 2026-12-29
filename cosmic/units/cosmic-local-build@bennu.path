@@ -1,0 +1,11 @@
+[Unit]
+Description=Recheck Bennu after package or .hidden patch updates
+
+[Path]
+PathChanged=%h/.local/state/desktop-appearance-manager/packages/%i
+PathChanged=%h/.local/lib/desktop-appearance-manager/bennu/dot-hidden.patch
+PathChanged=%h/.local/lib/desktop-appearance-manager/bennu/launcher
+PathChanged=%h/.local/lib/bennu-hidden/disabled
+
+[Install]
+WantedBy=default.target

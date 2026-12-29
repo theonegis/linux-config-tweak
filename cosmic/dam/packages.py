@@ -12,6 +12,7 @@ STATE = Path.home()/'.local/state/desktop-appearance-manager/packages'
 # Keep these aligned with the inputs of each builder, including shared inputs.
 INPUTS = {
     'comp': ('cosmic-comp',),
+    'bennu': ('bennu',),
     'panel': ('cosmic-panel',),
     'files': ('cosmic-files',),
     'tabler': ('cosmic-applets',),

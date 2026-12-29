@@ -16,6 +16,8 @@ for cmd in dam desktop-appearance-manager; do
 done
 install -m755 desktop-appearance-manager "$base/"
 install -m644 dam/*.py "$base/dam/"
+install -d -m755 "$base/bennu"
+install -m644 bennu/{dot-hidden.patch,launcher,README.md} "$base/bennu/"
 install -m644 profile.toml "$base/"
 install -d -m755 "$base/policy"
 picker=true
@@ -73,6 +75,13 @@ sed "s|@HOME@|$HOME|g" local.cosmic.Appearance.desktop >"$apps/local.cosmic.Appe
 desktop-file-validate "$apps/local.cosmic.Appearance.desktop"
 install -m644 units/dam-performance.* units/dam-batch@.service units/dam-packages.* units/dam-report.service "$units/"
 install -Dm644 units/cosmic-local-build@.service.d/dam-report.conf "$units/cosmic-local-build@.service.d/dam-report.conf"
+# Leave an explicitly paused Bennu task paused on reinstall.
+new_bennu=false
+if [[ ! -e "$units/cosmic-local-build@bennu.service" ]]; then new_bennu=true; fi
+install -m644 units/cosmic-local-build@bennu.{path,service} "$units/"
+if [[ ! -e "$units/cosmic-local-build@.timer" ]]; then
+ install -m644 maintenance/systemd/cosmic-local-build@.timer "$units/"
+fi
 # Only upgrade the four stock external watcher templates, never replace custom paths.
 for f in maintenance/systemd/*.path; do
   dst="$units/${f##*/}"
@@ -89,6 +98,10 @@ for unit in cosmic-colloid-icons cosmic-wowtype-settings; do
   if [[ -e "$units/$unit.path" ]]; then systemctl --user try-restart "$unit.path"; fi
 done
 "$bin/dam" maintain-performance
+if "$new_bennu" && [[ -x /usr/bin/bennu ]]; then
+ systemctl --user enable --now cosmic-local-build@bennu.{path,timer}
+ systemctl --user start --no-block cosmic-local-build@bennu.service
+fi
 systemctl --user enable --now dam-performance.path dam-performance.timer
 if "$new_memory"; then
  systemctl --user enable --now cosmic-input-memory.service

@@ -78,6 +78,10 @@ def core():
             category, purpose = module.RULES['panel-blur']
             row['patches']['panel-blur.patch'] = dict(category=category,purpose=purpose,decision='off')
         components[key] = row
+    from . import bennu
+    info = bennu.Task(HOME).component()
+    if info:
+        components['bennu'] = info
     return components
 
 

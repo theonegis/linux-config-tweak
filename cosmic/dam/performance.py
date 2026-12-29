@@ -21,6 +21,7 @@ BUILD = {
     **{'cosmic-local-build@'+k: '/usr/bin/python3 -B %h/.local/lib/cosmic-auto-build/maintain.py '+k for k in ('comp','files')},
     **{'desktop-repair@'+k: '%h/.local/lib/desktop-repair/maintain '+k for k in ('warp','wechat','history','notifications')},
     'cosmic-local-build@panel': '/usr/bin/python3 -B %h/.local/lib/cosmic-auto-build/maintain.py panel',
+    'cosmic-local-build@bennu': '/usr/bin/python3 -B -m dam.bennu',
 }
 # One process per periodic batch. Each policy retains its own path and manual service.
 BATCH = {
