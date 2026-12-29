@@ -28,12 +28,22 @@ class TestBennu(TestCase):
         # Supply only external dependencies. File publication and launch decisions are real.
         self.version = '0.6.2-1'
         self.calls = []
+        self.stock = self.home/'stock'
+        self.stock.write_text('packaged build')
+        self.stock.chmod(0o755)
+        self.probe_result = 'fail'
+        self.probes = []
         self.helper = self.home/'helpers'
         self.helper.mkdir()
         for name in ['bennu-confine','bennu-decoder','bennu-searchd']:
             path = self.helper/name
             path.touch(mode=0o755)
+        def probe(binary):
+            self.probes.append(binary)
+            return self.probe_result
         for override in [
+            mock.patch.object(bennu, 'STOCK', self.stock),
+            mock.patch.object(bennu, 'probe', probe, create=True),
             mock.patch.object(bennu, 'HELPERS', self.helper),
             mock.patch.object(bennu, 'installed', lambda: self.version),
             mock.patch.object(bennu, 'build', self.compile),
@@ -56,12 +66,12 @@ class TestBennu(TestCase):
         self.assertEqual(self.calls, ['0.6.2-1'])
         self.assertEqual(task.resolve().read_text(), '0.6.2-1')
         self.version = '0.7.0-2'
-        self.assertEqual(task.resolve(), Path('/usr/bin/bennu'))
+        self.assertEqual(task.resolve(), self.stock)
         task.maintain()
         self.assertEqual(task.resolve().read_text(), '0.7.0-2')
         self.assertEqual(self.calls, ['0.6.2-1','0.7.0-2'])
         (task.root/'disabled').touch()
-        self.assertEqual(task.resolve(), Path('/usr/bin/bennu'))
+        self.assertEqual(task.resolve(), self.stock)
         self.version = '0.7.1-1'
         task.maintain()
         self.assertEqual(len(self.calls), 2)
@@ -75,7 +85,7 @@ class TestBennu(TestCase):
         with mock.patch('dam.bennu.build', side_effect=CalledProcessError(1, 'cargo')):
             with self.assertRaises(CalledProcessError):
                 task.maintain()
-        self.assertEqual(task.resolve(), Path('/usr/bin/bennu'))
+        self.assertEqual(task.resolve(), self.stock)
         with mock.patch('dam.bennu.installed', side_effect=['0.6.3-1','0.6.4-1']):
             with self.assertRaises(ValueError):
                 task.maintain()
@@ -87,11 +97,11 @@ class TestBennu(TestCase):
         task.maintain()
         binary = task.resolve()
         binary.write_text('invalid')
-        self.assertEqual(task.resolve(), Path('/usr/bin/bennu'))
+        self.assertEqual(task.resolve(), self.stock)
         task.maintain()
         self.assertEqual(task.resolve().read_text(), self.version)
         task.ready.write_text('[]')
-        self.assertEqual(task.resolve(), Path('/usr/bin/bennu'))
+        self.assertEqual(task.resolve(), self.stock)
 
     def test_missing_package_and_foreign_launcher(self):
         task = self.task()
@@ -180,7 +190,7 @@ class TestBennu(TestCase):
         self.assertTrue(task.component()['valid'])
         self.version = '0.6.3-1'
         self.assertFalse(task.component()['valid'])
-        self.assertEqual(task.resolve(), Path('/usr/bin/bennu'))
+        self.assertEqual(task.resolve(), self.stock)
 
     def test_patch_change_invalidates_receipt_until_rebuilt(self):
         task = self.task()
@@ -188,7 +198,74 @@ class TestBennu(TestCase):
         patch = self.home/'dot-hidden.patch'
         patch.write_text('new recipe')
         with mock.patch('dam.bennu.PATCH', patch):
-            self.assertEqual(task.resolve(), Path('/usr/bin/bennu'))
+            self.assertEqual(task.resolve(), self.stock)
             task.maintain()
             self.assertTrue(task.valid(self.version, full=True))
             self.assertEqual(len(self.calls), 2)
+
+    def test_native_skips_build_and_rechecks_on_regression(self):
+        task = self.task()
+        task.maintain()
+        previous = task.exe.read_bytes()
+        self.version = '0.7.0-1'
+        self.probe_result = 'pass'
+        task.maintain()
+        task.maintain()
+        self.assertEqual(self.calls, ['0.6.2-1'])
+        self.assertEqual(task.resolve(), self.stock)
+        self.assertEqual(task.exe.read_bytes(), previous)
+        self.assertEqual(self.probes, [self.stock, self.stock])
+        self.assertTrue(task.component()['native'])
+        self.assertEqual(task.component()['patches']['dot-hidden.patch']['decision'], 'tested')
+        self.version = '0.7.1-1'
+        self.probe_result = 'fail'
+        task.maintain()
+        self.assertFalse(task.component()['native'])
+        self.assertEqual(task.resolve().read_text(), '0.7.1-1')
+
+    def test_native_does_not_depend_on_old_helpers_or_local_binary(self):
+        task = self.task()
+        self.probe_result = 'pass'
+        (self.helper/'bennu-confine').unlink()
+        task.maintain()
+        self.assertFalse(self.calls)
+        self.assertTrue(task.component()['native'])
+        self.assertTrue(task.component()['valid'])
+        self.assertEqual(task.resolve(), self.stock)
+        self.assertFalse(task.exe.exists())
+
+    def test_unknown_does_not_disable_or_rebuild_a_working_patch(self):
+        task = self.task()
+        self.probe_result = 'unknown'
+        task.maintain()
+        task.maintain()
+        self.assertEqual(self.calls, ['0.6.2-1'])
+        self.assertEqual(task.resolve(), task.exe)
+        self.assertFalse(task.component()['native'])
+        self.probe_result = 'pass'
+        task.maintain()
+        self.assertEqual(task.resolve(), self.stock)
+        self.assertTrue(task.component()['native'])
+
+    def test_replaced_system_binary_invalidates_same_version_result(self):
+        task = self.task()
+        self.probe_result = 'pass'
+        task.maintain()
+        self.stock.write_text('replacement package')
+        self.assertFalse(task.component()['native'])
+        self.probe_result = 'fail'
+        task.maintain()
+        self.assertEqual(task.resolve(), task.exe)
+        self.assertEqual(self.probes, [self.stock, self.stock])
+
+    def test_failed_probe_is_cached_and_package_change_during_probe_is_rejected(self):
+        task = self.task()
+        task.maintain()
+        task.maintain()
+        self.assertEqual(self.probes, [self.stock])
+        record = task.ready.read_bytes()
+        self.probe_result = 'pass'
+        with mock.patch('dam.bennu.installed', side_effect=['0.7.0-1','0.7.1-1']):
+            with self.assertRaises(ValueError):
+                task.maintain()
+        self.assertEqual(task.ready.read_bytes(), record)

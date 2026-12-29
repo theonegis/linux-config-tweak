@@ -28,7 +28,7 @@ Flatpak 沿用本机已有共享字体和主题配置。保留专用启动项、
 
 ## Bennu 文件管理器
 
-[Bennu 的 .hidden 补丁](bennu/README.md)随 DAM 一起安装。本机已有 Bennu 时，首次安装此任务会启用软件包监听和定时补查。更新后从匹配的上游正式版标签重新构建，通过测试后在下一次启动时生效。输入不匹配或编译失败时使用系统版。可用 `dam run bennu` 手动检查、`dam logs bennu` 查看日志、`dam disable bennu` 暂停自动检查。
+[Bennu 的 .hidden 补丁](bennu/README.md)随 DAM 一起安装。本机已有 Bennu 时，首次安装此任务会启用软件包监听和定时补查。更新后先在隔离桌面实测官方版。原生支持时自动暂停补丁并使用系统版，后续版本失去支持时恢复构建。输入不匹配或编译失败时使用系统版。可用 `dam run bennu` 手动检查、`dam logs bennu` 查看日志、`dam disable bennu` 暂停自动检查。
 
 ## 安装与维护
 

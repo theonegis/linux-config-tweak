@@ -10,6 +10,7 @@ import tempfile
 import tomllib
 
 from .engine import put
+from .bennu_probe import probe
 
 ASSETS = Path(__file__).resolve().parents[1]/'bennu'
 PATCH = ASSETS/'dot-hidden.patch'
@@ -147,12 +148,19 @@ class Task:
 
     def valid(self, version, full=False):
         record = self.record()
-        return bool(version and record.get('version') == version and record.get('sha256') and
+        return bool(version and record.get('version') == version and not record.get('native') and
+                    record.get('sha256') and
                     record.get('patch') == digest(PATCH) and
                     not self.exe.is_symlink() and os.access(self.exe, os.X_OK) and
                     record.get('stamp') == stamp(self.exe) and
                     (not full or record.get('sha256') == digest(self.exe)) and
                     self.helpers_available())
+
+    def native(self, version):
+        record = self.record()
+        return bool(version and record.get('version') == version and record.get('native') is True
+                    and record.get('probe') == 'pass' and record.get('stock') == stamp(STOCK)
+                    and record.get('sha256') == digest(STOCK))
 
     def resolve(self):
         if not self.disabled.exists() and self.valid(installed()):
@@ -163,13 +171,16 @@ class Task:
         version = installed()
         if not version:
             return None
-        valid = (self.valid(version, full=True) and os.access(self.launcher, os.X_OK)
+        native = self.native(version)
+        valid = native or (self.valid(version, full=True) and os.access(self.launcher, os.X_OK)
                  and self.launcher.read_bytes() == (ASSETS/'launcher').read_bytes()
                  and self.service.is_file() and self.service.read_bytes() == self.service_data())
         flags = ['disabled'] if self.disabled.exists() else []
-        decision = 'off' if flags else ('apply' if valid else 'unknown')
+        decision = 'tested' if native else ('apply' if valid else 'unknown')
+        if flags:
+            decision = 'off'
         return dict(target='Bennu', package='bennu', version=version, valid=valid,
-                    native=False, flags=flags, binary=self.record().get('sha256') if valid else None,
+                    native=native, flags=flags, binary=self.record().get('sha256') if valid else None,
                     patches={'dot-hidden.patch': dict(category='功能定制', purpose='按目录读取 .hidden 名单',
                              decision=decision, sha256=digest(PATCH))})
 
@@ -200,6 +211,26 @@ class Task:
             print('Bennu 未安装、更新未完成或已停用')
             return
         self.check_paths()
+        # Test the installed binary before requiring old helpers, a release tag or Cargo.
+        # Only definitive results survive the next maintenance run.
+        record = self.record()
+        stock = stamp(STOCK)
+        if self.native(version):
+            print('Bennu 官方版已通过 .hidden 对照测试，保持使用系统版', version)
+            return
+        result = record.get('probe')
+        if not (result == 'fail' and record.get('version') == version and record.get('stock') == stock):
+            result = probe(STOCK)
+            label = {'fail':'未遵循隐藏名单，继续维护补丁', 'pass':'通过'}
+            print('Bennu 官方版 .hidden 行为检测', label.get(result, '无法确认，下次巡检重试'), flush=True)
+            if installed() != version or stamp(STOCK) != stock or self.disabled.exists():
+                raise ValueError('检测期间 Bennu 已变化，跳过发布')
+            if result == 'pass':
+                receipt = dict(version=version, native=True, probe=result, stock=stock,
+                               sha256=digest(STOCK), launcher=record.get('launcher'))
+                put(self.ready, json.dumps(receipt, sort_keys=True).encode())
+                print('Bennu 官方版原生支持 .hidden，已暂停补丁，下次启动使用系统版', version)
+                return
         if not self.helpers.is_symlink():
             self.helpers.parent.mkdir(parents=True,exist_ok=True)
             self.helpers.symlink_to(HELPERS)
@@ -217,16 +248,17 @@ class Task:
                     new.chmod(0o755)
                     sha = digest(new)
                     self.check_paths()
-                    if (installed() != version or digest(PATCH) != patch or
+                    if (installed() != version or stamp(STOCK) != stock or digest(PATCH) != patch or
                             self.disabled.exists() or not self.helpers_available()):
                         raise ValueError('构建期间 Bennu 或补丁已变化，跳过发布')
                     new.replace(self.exe)
             record = dict(version=version, patch=patch, commit=commit, sha256=sha,
                           stamp=stamp(self.exe), launcher=digest(ASSETS/'launcher'))
-            put(self.ready,json.dumps(record,sort_keys=True).encode())
             print('已重建 Bennu，完全退出后再打开生效',version)
         else:
             print('Bennu 补丁已匹配，无需重新编译',version)
+        record.update(native=False, probe=result, stock=stock)
+        put(self.ready, json.dumps(record, sort_keys=True).encode())
         put(self.launcher,(ASSETS/'launcher').read_bytes(),0o755)
         if not os.access(self.launcher, os.X_OK):
             self.launcher.chmod(0o755)
