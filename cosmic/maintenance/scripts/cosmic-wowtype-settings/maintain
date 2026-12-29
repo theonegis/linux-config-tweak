@@ -50,10 +50,25 @@ def edit(path,values,section='',fallback=''):
         output.append(line)
     if group==section:append_missing()
     return save(path,''.join(output).encode(),old)
+def install_theme(theme):
+    # WeChat's Qt input panel can read PNGs but omits our SVG highlight.
+    # Keep the rounded SVG panel for Classic UI. Publish images before the
+    # config, and retain SVG references when the vendor PNGs are unavailable.
+    dest=data/'themes'/theme
+    source=base/'themes'/theme
+    vendor=Path('/usr/share/fcitx5/themes')/theme.replace('-svg','')
+    text=(source/'theme.conf').read_text()
+    for path in source.iterdir():
+        if path.name!='theme.conf':
+            save(dest/path.name,path.read_bytes(),read(dest/path.name))
+    for name in ('highlight','prev','next'):
+        image=vendor/(name+'.png')
+        if image.is_file():
+            save(dest/image.name,image.read_bytes(),read(dest/image.name))
+            text=text.replace('Image='+name+'.svg','Image='+image.name)
+    save(dest/'theme.conf',text.encode(),read(dest/'theme.conf'))
 for theme in ('wowtype-svg','wowtype-svg-dark'):
-    for source in (base/'themes'/theme).iterdir():
-        dest=data/'themes'/theme/source.name
-        save(dest,source.read_bytes(),read(dest))
+    install_theme(theme)
 theme_changed=bool(changes)
 changed=set()
 for name,opts in settings.items():

@@ -105,6 +105,10 @@ WPS 启动器按 192 DPI 运行，Fcitx 5 的 X11 候选窗独立读取 DPI。
 `wps`、`et`、`wpp`、`wpspdf`、`wpsoffice` 使用 2 倍绘制，并换算悬停和点击坐标。
 这是针对当前 200% 桌面的固定倍率。切换应用后按输入上下文重新判断，原生 Wayland 绘制路径保持原样。
 
+[Fcitx 5.1.19 的默认配置](https://github.com/fcitx/fcitx5/blob/5.1.19/CMakeLists.txt#L45)对 WPS 关闭了行内预编辑。强制打开时，文字正文和表格单元格收到了拼音却没有绘制，候选窗也不再显示拼音。因此保留正文的默认行为。在[查找和替换的输入框](docs/wowtype-find.png)中切到 WowType，按一次 `Ctrl+Alt+P` 可切换为行内拼音，再按一次恢复。实测关闭查找框后，正文仍按原设置显示拼音。
+
+检查候选窗圆角时，请截取 [COSMIC 合成后的画面](docs/wowtype-cosmic.png)。直接在没有合成器的 Xvfb 中截图，透明的四角可能显示为黑色。测试时可在白色文档上输入 `wo`，检查候选窗四角是否自然透出底色和阴影，再分别验证退格、Esc 取消和空格上屏。
+
 本项独立安装。使用安装了构建依赖的 Debian/Ubuntu amd64 环境和解包的
 fcitx5 5.1.19-1 源码，在 wps-office 下执行以下命令（SRC 指向干净源码目录）。
 

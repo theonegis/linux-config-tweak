@@ -1,7 +1,7 @@
 [Desktop Entry]
 Name=WeChat
 Name[zh_CN]=WeChat
-Exec=/usr/bin/env -u QT_IM_MODULES -u GTK_IM_MODULE QT_QPA_PLATFORM=wayland QT_IM_MODULE=text-input-unstable-v3 FONTCONFIG_FILE=@HOME@/.config/wechat-fonts/fonts.conf /usr/bin/wechat %U
+Exec=/usr/bin/env -u QT_IM_MODULES -u GTK_IM_MODULE QT_QPA_PLATFORM=wayland QT_IM_MODULE=fcitx FONTCONFIG_FILE=@HOME@/.config/wechat-fonts/fonts.conf /usr/bin/wechat %U
 StartupNotify=true
 Terminal=false
 Icon=com.tencent.WeChat
