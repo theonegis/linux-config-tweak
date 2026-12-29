@@ -4,7 +4,7 @@
 
 ![WPS 文字的浅色选项窗口](docs/preview.png)
 
-[表格选项](docs/spreadsheets.png) · [演示选项](docs/presentation.png) · [自定义功能区效果](docs/controls.png) · [WowType 输入验证](docs/wowtype-test.png)
+[下拉菜单](docs/dropdown.png) · [表格选项](docs/spreadsheets.png) · [演示选项](docs/presentation.png) · [自定义功能区效果](docs/controls.png) · [WowType 输入验证](docs/wowtype-test.png)
 
 ## 一次安装
 
@@ -56,18 +56,22 @@ WPS 自带 Qt 5.12.12，使用 `kso_qt` 命名空间。安装目录下的 `skins
 
 两套样式都运行在 Qt 上。不同模块可以分别选择皮肤、控件和布局。保留旧编辑组件以降低迁移成本是可能的工程原因，厂商的实际决策尚未确认。WPS 主界面不是每一部分都用 KPromeStyle。
 
-只改皮肤配置或只给对话框设置 KPromeStyle，测试截图没有变化。强制对子控件逐个替换样式会使部分下拉文字被截断，复选框也变成黑白。测试的系统 Kvantum 插件由 Qt 5.15 构建，WPS 自带的 Qt 加载器报告不兼容。本项目借鉴 KvArc 的配色与层次，使用自行绘制的 SVG，无需安装 Kvantum。
+只改皮肤配置或只给对话框设置 KPromeStyle，测试截图没有变化。强制对子控件逐个替换样式会使部分下拉文字被截断，复选框也变成黑白。测试的系统 Kvantum 插件由 Qt 5.15 构建，WPS 自带的 Qt 加载器报告不兼容。本项目保留 WPS 原控件，以主工具栏的字号菜单为下拉框样式参考。文字、表格、演示分别使用蓝、绿、橙三种强调色，无需安装 Kvantum。
 
 ## 主题如何生效
 
 1. 启动器核对 dpkg 中的 WPS 版本。匹配时通过 `LD_PRELOAD` 加载用户目录的 options.so。环境变量会被子进程继承，库加载范围大于实际应用样式的范围。WPS 升级后会跳过此库，请重新验证兼容性后再支持新版本。
-2. [style.cpp](theme/style.cpp) 拦截 WPS 自带 Qt 的 `QDialog::exec()`，检查可执行文件是否为 `/opt/kingsoft/wps-office/office6/` 中的 `wps`、`et` 或 `wpp`，实际类名是否为 `KxOptionsDlg`，以及窗口背景和文字是否满足浅色条件。使用 Qt 私有版本的符号存在兼容风险。
-3. 仅在匹配时对该窗口调用 `QWidget::setStyleSheet()`，随后调用原有的 exec。原来的页面结构、信号和选项行为保留。未设置全应用样式。
-4. [options.inc](theme/options.inc) 是嵌入 C++ 的 Qt 样式表。按选择器设置导航、分组、按钮、输入框、下拉列表、复选框、单选框及滚动条。[arc-art](arc-art) 提供勾、半选、圆点和箭头。要改颜色、间距或状态，编辑后重新运行安装器。
+2. [entry.cpp](theme/entry.cpp) 拦截 WPS 自带 Qt 的 `QDialog::exec()`。仅在 `/opt/kingsoft/wps-office/office6/` 下的 `wps`、`et`、`wpp` 打开 `KxOptionsDlg` 时，入口才会从同目录载入 `options-theme.so`。这份库使用编辑器自带的 Qt，未能载入时保留原对话框。
+3. [style.cpp](theme/style.cpp) 检查浅色调色板，根据窗口字体行高计算标题栏、分组和按钮的间距。分组按有无标题和内部布局区分，扣除 Qt 已预留的空间后再设置内容边距。无标题分组省略标题栏和分隔线。
+4. [options.inc](theme/options.inc) 是嵌入 C++ 的 Qt 样式表。按选择器设置导航、分组、按钮、输入框、下拉列表、复选框、单选框及滚动条。[arc-art](arc-art) 提供分隔线、勾、半选、圆点和箭头。要改颜色、间距或状态，编辑后重新运行安装器。
 
 文字、表格和演示共用选项窗口类，分别使用 KxWpsOptionsListWidget、KxEtOptionsListWidget 和 KxWppOptionsListWidget 导航。三个组件的所有选项页共享这套浅色样式。只有该对话框及其子控件树内匹配规则的部分会跟随主题。控件自己的样式表和自绘代码可能覆盖部分效果，例如修订页的颜色选择器。字体、段落等其他对话框、PDF、深色面板和系统其他 Qt 应用未应用该主题。
 
-手工验证时分别打开 WPS 文字、表格、演示的“文件 → 选项”，在视图、编辑、常规与保存、自定义功能区之间切换，展开下拉框，检查滚动条、禁用态和 Tab 焦点。取消后再次打开，确认输入法和文档编辑仍正常。
+手工验证时分别打开文字、表格、演示的“文件 → 选项”。
+
+- 在“视图”检查标题上下留白、第一行与分隔线的距离、最后一行与底边的距离。切换页面时，底部按钮应与页面边框分开。
+- 检查表格“常规与保存”里的无标题分组，再展开“编辑”里的方向下拉框。短选项应完整可读，箭头应随菜单开合翻转。
+- 在“自定义功能区”检查滚动条、禁用态和 Tab 焦点。取消并再次打开，确认分组间距没有累加。
 
 ## 禁用和回退
 

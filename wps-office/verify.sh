@@ -16,6 +16,9 @@ chmod +x "$HOME/Desktop/$entry"
 ./install.py
 base=$HOME/.local/lib/wps-xwayland
 cmp launch "$base/launch"
+cmp theme/entry.cpp "$base/options-src/entry.cpp"
+cmp theme/style.cpp "$base/options-src/style.cpp"
+cmp theme/options.inc "$base/options-src/options.inc"
 diff -r arc-art "$base/arc-art"
 test -x "$HOME/Desktop/$entry"
 grep -qF "Exec=$HOME/.local/bin/wps %F" "$HOME/Desktop/$entry"
@@ -25,6 +28,10 @@ for app in wps et wpp wpspdf; do
 done
 nm -D "$base/cursor.so" | grep ' T xcb_create_cursor$'
 nm -DC "$base/options.so" | grep ' T kso_qt::QDialog::exec()'
+nm -D "$base/options-theme.so" | grep ' T applyOptionsTheme$'
+# Helpers inheriting LD_PRELOAD must not need WPS's private Qt.
+if readelf -d "$base/options.so" | grep -q 'NEEDED.*libQt'; then exit 1; fi
+LD_PRELOAD="$base/options.so" LD_BIND_NOW=1 /usr/bin/true
 ./install.py
 backups=("$HOME"/.local/state/wps-xwayland/install-*)
 test "${#backups[@]}" = 1
@@ -33,5 +40,6 @@ cmp "/usr/share/applications/$entry" "$HOME/Desktop/$entry"
 test ! -L "$HOME/.local/bin/wps"
 test ! -e "$base/cursor.so"
 test ! -e "$base/options.so"
+test ! -e "$base/options-theme.so"
 test ! -e "$XDG_DATA_HOME/applications/wps-office-wps.desktop"
 echo 'PASS'

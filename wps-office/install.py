@@ -81,8 +81,9 @@ def plan(tmp):
     subprocess.run(["sh", ROOT / "theme/build.sh", output], check=True)
     for src in sorted((ROOT / "arc-art").glob("*.svg")):
         files[LIB / "arc-art" / src.name] = (src.read_bytes(), 0o644)
-    for name in ("style.cpp", "options.inc", "build.sh", "README.md"):
+    for name in ("entry.cpp", "style.cpp", "options.inc", "build.sh", "README.md"):
         files[LIB / "options-src" / name] = ((ROOT / "theme" / name).read_bytes(), 0o644)
+    files[LIB / "options-theme.so"] = ((tmp / "options-theme.so").read_bytes(), 0o755)
     files[LIB / "options.so"] = (output.read_bytes(), 0o755)
     cursor = tmp / "cursor.so"
     subprocess.run(["sh", ROOT / "cursor/build.sh", cursor], check=True)
