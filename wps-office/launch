@@ -1,0 +1,27 @@
+#!/bin/sh
+set -eu
+case "${0##*/}" in
+    wps|et|wpp|wpspdf) app=/usr/bin/${0##*/} ;;
+    *) exit 2 ;;
+esac
+if [ -z "${DISPLAY:-}" ] && [ -n "${WAYLAND_DISPLAY:-}" ]; then
+    DISPLAY=$(systemctl --user show-environment | sed -n 's/^DISPLAY=//p')
+    export DISPLAY
+fi
+unset WAYLAND_DISPLAY WAYLAND_SOCKET QT_QPA_PLATFORMTHEME QT_IM_MODULES QT_SCALE_FACTOR QT_SCREEN_SCALE_FACTORS
+export QT_QPA_PLATFORM=xcb GDK_BACKEND=x11
+# XWayland uses physical pixels at 200% (24 logical pixels).
+export XCURSOR_SIZE=48
+export QT_FONT_DPI=192 QT_AUTO_SCREEN_SCALE_FACTOR=1 QT_ENABLE_HIGHDPI_SCALING=1
+export XMODIFIERS=@im=fcitx QT_IM_MODULE=fcitx GTK_IM_MODULE=fcitx
+# Version-specific X11 cursor and Qt Options fixes can be disabled independently.
+lib="$HOME/.local/lib/wps-xwayland"
+if [ "$(dpkg-query -W -f='${Version}' wps-office 2>/dev/null || true)" = "12.1.2.30327.AK.preread.sw" ]; then
+    if [ -r "$lib/options.so" ] && [ ! -e "$lib/options.so.disabled" ] && [ "${WPS_NATIVE_OPTIONS:-0}" != 1 ]; then
+        export LD_PRELOAD="$lib/options.so${LD_PRELOAD:+:$LD_PRELOAD}"
+    fi
+    if [ -r "$lib/cursor.so" ] && [ ! -e "$lib/cursor.so.disabled" ] && [ "${WPS_NATIVE_CURSOR:-0}" != 1 ]; then
+        export LD_PRELOAD="$lib/cursor.so${LD_PRELOAD:+:$LD_PRELOAD}"
+    fi
+fi
+exec "$app" "$@"

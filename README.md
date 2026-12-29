@@ -9,7 +9,7 @@
 ## 常用配置
 Umbriel 中的文件管理器使用 Luciole，终端使用 Kitty，编辑器常用 Vim 和 VS Code
 
-Office软件使用GenOffice，IDE有了AI之后使用的也不是很多了
+办公软件用过 GenOffice，也在 COSMIC 下使用 WPS Office。
 
 输入法在 GNOME 使用 IBus + Rime，在 Umbriel 使用 Fcitx5 + WowType，系统字体喜欢苹方和 OPPO Sans
 
@@ -20,6 +20,16 @@ Office软件使用GenOffice，IDE有了AI之后使用的也不是很多了
 - 系统字体配置文件
 - Umbriel下对Fcitx5 SVG主题支持在某些APP下有问题，修改启动环境可以修复
 `Exec=env -u QT_IM_MODULES -u GTK_IM_MODULE QT_QPA_PLATFORM=wayland QT_IM_MODULE=text-input-unstable-v3 /usr/bin/wechat %U`
+
+## WPS Office 在 COSMIC 下的适配
+
+[安装、效果截图与回退说明](wps-office/README.md)适用于 Linux x86-64 和 200% 缩放屏幕。当前验证的 WPS 版本为 `12.1.2.30327.AK.preread.sw`。
+
+- 用户级启动器为文字、表格、演示和 PDF 设置 XWayland 缩放与 Fcitx5 中文输入，让自绘光标尽量跟随系统主题，并统一文字、表格和演示的“选项”窗口样式。
+- [WowType 候选窗补丁](wps-office/README.md#wowtype-候选窗缩放)在 X11 报告的 DPI 不超过 96 时，将 WPS 的候选窗放大两倍，同时调整鼠标选词区域。
+- [COSMIC 外框补丁](wps-office/README.md#cosmic-外框补丁)为 WPS 主窗口保留系统描边，避免弹窗和启动闪屏出现多余外框。其他应用明确声明为模态的浮动窗口也跳过系统描边。
+
+运行 `wps-office/verify.sh` 可在临时用户目录中验证安装和回退。基础适配由 `wps-office/install.py` 安装，候选窗和外框补丁需分别构建。
 
 ## 键盘映射
 

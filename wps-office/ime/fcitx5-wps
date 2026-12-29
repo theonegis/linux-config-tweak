@@ -1,0 +1,8 @@
+#!/bin/sh
+# Only use the local module with the distro build it was compiled against.
+dir=$(dirname "$0")
+if [ "$(dpkg-query -W -f='${Version}' fcitx5-modules 2>/dev/null)" = 5.1.19-1 ] &&
+   [ -r "$dir/libclassicui.so" ]; then
+    export FCITX_ADDON_DIRS="$dir:${FCITX_ADDON_DIRS:-/usr/lib/x86_64-linux-gnu/fcitx5}"
+fi
+exec /usr/bin/fcitx5 "$@"

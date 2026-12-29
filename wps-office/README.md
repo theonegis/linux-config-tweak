@@ -1,0 +1,121 @@
+# WPS Office 在 COSMIC 下的适配
+
+适用于本机 Linux x86-64、WPS Office `12.1.2.30327.AK.preread.sw` 和 200% 缩放屏幕。启动器、光标、选项样式和 COSMIC 外框补丁可以分别维护。安装脚本不改系统 Qt、WPS 安装目录、默认文件关联、桌面全局缩放或输入法配置。
+
+![WPS 文字的浅色选项窗口](docs/preview.png)
+
+[表格选项](docs/spreadsheets.png) · [演示选项](docs/presentation.png) · [自定义功能区效果](docs/controls.png) · [WowType 输入验证](docs/wowtype-test.png)
+
+## 一次安装
+
+请用普通用户执行。需要已有的 WPS Office、XWayland、Fcitx5 和中文输入引擎。构建需要 Python 3.10+、g++ 和 Qt 5 开发头文件，本机用 Qt 5.15 的头文件验证。Debian 系软件包为 `qtbase5-dev`，光标补丁还需要 `libxcursor-dev libxcb1-dev libxcb-render0-dev`。使用非标准目录时，把 `QT5_INCLUDE` 设为包含 QtCore、QtGui、QtWidgets 的绝对路径。
+
+```sh
+cd wps-office
+./verify.sh
+./install.py
+```
+
+- 验证脚本用临时 HOME 测试编译、入口生成、重复执行及回退。它不启动图形界面。
+- 安装器生成 `~/.local/lib/wps-xwayland/` 中的启动脚本、样式库和图标，将 `~/.local/bin/` 下的 wps、et、wpp、wpspdf 指向启动脚本。命令行使用时需将该目录放在 /usr/bin 前。
+- 明确使用系统 WPS 命令的五个桌面入口会生成用户级覆盖。保留 %F、%U 和图标等原字段；已有桌面快捷方式也会检查。遇到不认识的自定义启动命令时停止。显式运行 `/usr/bin/wps` 会绕过该启动器。
+- 已有配置发生改变时会打印备份目录。完整退出 WPS 和托盘进程后重新启动。普通样式更新无需注销。
+- 用户名和安装位置会影响 SVG 路径，请在目标用户下重新编译。仓库不保存编译产物、开发包或厂商程序。
+
+## 缩放、指针与输入法
+
+[launch](launch) 为四个入口选用 X11 的 xcb 后端，在 COSMIC 下走 XWayland。屏幕缩放为 200% 时实测 XWayland 只提供 96 DPI，因此给 WPS 设置 `QT_FONT_DPI=192` 和 `XCURSOR_SIZE=48`。沿用桌面的指针主题。数字针对这台机器固定，换缩放比例后应调整。Qt、GTK 和 XIM 均指向 Fcitx，输入引擎仍在 Fcitx5 中选择。验证时用 WowType 输入 nihao，按空格确认“你好”上屏。
+
+### 让自绘光标跟随系统主题
+
+[光标补丁](cursor/cursor.c) 与选项样式独立。启动器使用与主题相同的版本检查，通过 LD_PRELOAD 加载 cursor.so。仅处理已知 WPS 进程通过 XCB 创建的单色光标。普通箭头和原生文本光标继续走原来的路径。
+
+当前版本在本机缩放下使用 64×64 单色位图。补丁按热点和掩码轮廓识别用途，从当前 Xcursor 主题读取最接近的指针，通过 XRender 创建支持透明度的光标，同时采用主题自带的热点。只在创建指针时处理，无需持续监听鼠标移动。替换图像不改变点击和选行行为。
+
+| WPS 场景 | 优先选择 | 相近指针 |
+| --- | --- | --- |
+| 文字左侧选行、表格公式栏选区 | right_ptr | left_ptr、default |
+| 带对齐标记的文字插入 | text | xterm、ibeam |
+| 表格单元格选择 | cell | plus、crosshair |
+| 列、行选择 | down-arrow、right-arrow | center_ptr、right_ptr 或 left_ptr |
+| 调列宽、调行高 | col-resize、row-resize | ew-resize、ns-resize 等 |
+
+没有可用的主题资源、未识别的特殊工具光标或版本不匹配时保留原行为。隐藏的排版提示小图案不会随替换后的文本指针显示。规则在 XWayland、200% 缩放、Bibata-Modern-Ice 48 像素下验证。更换 WPS 版本或缩放后可能需要重新采样。
+
+完全退出 WPS 后用 `WPS_NATIVE_CURSOR=1 wps` 可暂时关闭光标替换。创建 `~/.local/lib/wps-xwayland/cursor.so.disabled` 可以持续禁用，移除标记后重新启动即可恢复。该开关不影响缩放、Fcitx 和选项主题。验证时在工具栏、左侧灰色区域、纸张和空白段落间移动指针，再检查表格的单元格、行号、列号和分隔线。
+
+## 为什么窗口看起来不同
+
+WPS 自带 Qt 5.12.12，使用 `kso_qt` 命名空间。安装目录下的 `skins/2019white/skin.ini` 分别为 [common] 和 [wpsoffice] 指定样式和不同的 RCC 资源。隔离环境里读取到的运行时状态如下。
+
+| 进程 | 窗口类 | 原始样式 |
+| --- | --- | --- |
+| wpsoffice | QSplashScreen 等外壳控件 | KPromeStyle |
+| wps | KxWpsMainWindow | KWPSStyle_2018 |
+| wps、et、wpp | KxOptionsDlg | KWPSStyle_2018 |
+
+两套样式都运行在 Qt 上。不同模块可以分别选择皮肤、控件和布局。保留旧编辑组件以降低迁移成本是可能的工程原因，厂商的实际决策尚未确认。WPS 主界面不是每一部分都用 KPromeStyle。
+
+只改皮肤配置或只给对话框设置 KPromeStyle，测试截图没有变化。强制对子控件逐个替换样式会使部分下拉文字被截断，复选框也变成黑白。测试的系统 Kvantum 插件由 Qt 5.15 构建，WPS 自带的 Qt 加载器报告不兼容。本项目借鉴 KvArc 的配色与层次，使用自行绘制的 SVG，无需安装 Kvantum。
+
+## 主题如何生效
+
+1. 启动器核对 dpkg 中的 WPS 版本。匹配时通过 `LD_PRELOAD` 加载用户目录的 options.so。环境变量会被子进程继承，库加载范围大于实际应用样式的范围。WPS 升级后会跳过此库，请重新验证兼容性后再支持新版本。
+2. [style.cpp](theme/style.cpp) 拦截 WPS 自带 Qt 的 `QDialog::exec()`，检查可执行文件是否为 `/opt/kingsoft/wps-office/office6/` 中的 `wps`、`et` 或 `wpp`，实际类名是否为 `KxOptionsDlg`，以及窗口背景和文字是否满足浅色条件。使用 Qt 私有版本的符号存在兼容风险。
+3. 仅在匹配时对该窗口调用 `QWidget::setStyleSheet()`，随后调用原有的 exec。原来的页面结构、信号和选项行为保留。未设置全应用样式。
+4. [options.inc](theme/options.inc) 是嵌入 C++ 的 Qt 样式表。按选择器设置导航、分组、按钮、输入框、下拉列表、复选框、单选框及滚动条。[arc-art](arc-art) 提供勾、半选、圆点和箭头。要改颜色、间距或状态，编辑后重新运行安装器。
+
+文字、表格和演示共用选项窗口类，分别使用 KxWpsOptionsListWidget、KxEtOptionsListWidget 和 KxWppOptionsListWidget 导航。三个组件的所有选项页共享这套浅色样式。只有该对话框及其子控件树内匹配规则的部分会跟随主题。控件自己的样式表和自绘代码可能覆盖部分效果，例如修订页的颜色选择器。字体、段落等其他对话框、PDF、深色面板和系统其他 Qt 应用未应用该主题。
+
+手工验证时分别打开 WPS 文字、表格、演示的“文件 → 选项”，在视图、编辑、常规与保存、自定义功能区之间切换，展开下拉框，检查滚动条、禁用态和 Tab 焦点。取消后再次打开，确认输入法和文档编辑仍正常。
+
+## 禁用和回退
+
+完全退出 WPS 后使用 `WPS_NATIVE_OPTIONS=1 wps` 可临时跳过样式。长期禁用可执行下面第一行，恢复时执行第二行。两者均保留启动器中的缩放、指针和输入法设置。
+
+```sh
+touch ~/.local/lib/wps-xwayland/options.so.disabled
+rm -f ~/.local/lib/wps-xwayland/options.so.disabled
+```
+
+要撤销一次安装，运行 `./install.py --restore <安装时打印的备份目录>`。回退只处理该次写入的文件，检测到后续修改会停止。多次安装请从最近一次开始依次回退。既有手动安装的备份没有 manifest.json，不能用该命令恢复。
+
+## COSMIC 外框补丁
+
+[cosmic/wps-dialogs.patch](cosmic/wps-dialogs.patch) 是针对 **cosmic-extensions 仓库** 的增量补丁，包含 blur-app-shell 现有补丁的修改和对应 XWayland 回归测试。基准版本见 [base-commit](cosmic/base-commit)。对已识别的 WPS XWayland 窗口，先排除闪屏、模态对话框、临时子窗口和固定尺寸弹窗，再按中英文标题识别 WPS Office 首页及文档主窗体。只有主窗体保留 COSMIC 外框。输出为 PDF、无对话框标记的辅助窗口和独立异常窗口 transerr 跳过系统描边。其他语言或特殊标题的主窗体可能无法识别。
+
+该补丁还覆盖所有应用明确声明模态的浮动窗口。Wayland 依据 xdg-dialog-v1，XWayland 依据 _NET_WM_STATE_MODAL。其他应用只声明父子关系时仍按原策略处理。
+
+此部分由合成器绘制，不由选项样式库控制。当前机器已经包含该改动，安装器不会重复应用、编译或重启合成器。在需要移植的机器上，先在本目录执行检查。
+
+```sh
+git -C ../../cosmic-extensions apply --check "$PWD/cosmic/wps-dialogs.patch"
+```
+
+仅在检查通过且目标仓库未包含该修改时，去掉 `--check` 应用补丁。按目标仓库的 cosmic-auto-build 说明同步并重建合成器。使用新编译的合成器运行 blur-app-shell/tests/client-frames.sh，确认主窗体保留边框，欢迎页、弹窗、临时窗口和异常窗口均无额外边框。合成器更新后重新登录生效。
+
+## WowType 候选窗缩放
+
+WPS 启动器按 192 DPI 运行，Fcitx 5 的 X11 候选窗独立读取 DPI。
+[Classic UI 补丁](ime/classicui.patch) 在 X11 报告不超过 96 DPI 时，对
+`wps`、`et`、`wpp`、`wpspdf`、`wpsoffice` 使用 2 倍绘制，并换算悬停和点击坐标。
+这是针对当前 200% 桌面的固定倍率。切换应用后按输入上下文重新判断，原生 Wayland 绘制路径保持原样。
+
+本项独立安装。使用安装了构建依赖的 Debian/Ubuntu amd64 环境和解包的
+fcitx5 5.1.19-1 源码，在 wps-office 下执行以下命令（SRC 指向干净源码目录）。
+
+```bash
+patch -d "$SRC" -p1 < ime/classicui.patch
+tmp=$(mktemp -d)
+cmake -S "$SRC" -B "$tmp/build" -G Ninja -DCMAKE_INSTALL_PREFIX=/usr \
+  -DCMAKE_INSTALL_LIBDIR=lib/x86_64-linux-gnu -DCMAKE_BUILD_TYPE=Release \
+  -DENABLE_TEST=OFF -DENABLE_TESTING_ADDONS=OFF -DENABLE_ENCHANT=OFF
+ninja -C "$tmp/build" classicui src/ui/classic/classicui.conf
+DESTDIR="$tmp/stage" cmake -DCMAKE_INSTALL_LOCAL_ONLY=1 -P "$tmp/build/src/ui/classic/cmake_install.cmake"
+./ime/install.sh "$tmp/stage/usr/lib/x86_64-linux-gnu/fcitx5/libclassicui.so"
+```
+
+安装脚本适用于已有 org.fcitx.Fcitx5.desktop 用户自启动项的 COSMIC 环境。
+它备份该启动项，调整用户自启动和 D-Bus 激活入口，仅为 Fcitx 进程设置插件搜索路径。
+fcitx5-modules 版本变化后，下次启动自动使用系统组件。回退运行
+`./ime/install.sh --remove`。安装或回退后重新登录生效。
