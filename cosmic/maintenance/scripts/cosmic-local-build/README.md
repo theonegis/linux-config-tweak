@@ -31,3 +31,11 @@ systemctl --user disable --now cosmic-local-build@{wifi,drag}.{path,timer}
 install -m755 ~/.local/lib/cosmic-local-build/previous/cosmic-comp ~/.local/bin/cosmic-comp
 install -m755 ~/.local/lib/cosmic-local-build/previous/launch ~/.local/lib/colloid-wifi/launch
 ```
+
+## Tabler 顶栏
+
+相邻 cosmic-extensions/cosmic-tabler-icons 项目的 install.py 部署 cosmic-local-build@tabler.service.d/tabler.conf，复用此处的 path 和 timer。该实例单独运行已安装的 maintenance/maintain.py，不调用通用 build 或 resolve。使用 `dam run tabler` 检查，`dam logs tabler` 查看构建和回退记录。原版回退直接调用 /usr/bin，避免套用独立的 Wi-Fi 或通知入口。
+
+## 合成器与文件管理器
+
+相邻 cosmic-extensions/cosmic-auto-build 项目的 install.py 为 comp 和 files 部署独立的 service 覆盖配置，复用同一套 path 和 timer。用 `dam run comp`、`dam run files` 手动检查，或用 `dam logs comp`、`dam logs files` 查看记录。构建失败或版本不匹配时，启动器直接使用系统原版。任务不会退出正在运行的桌面或文件管理器。

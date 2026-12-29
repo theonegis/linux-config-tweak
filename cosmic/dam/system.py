@@ -8,10 +8,12 @@ import time
 
 from . import touchpad, shortcuts, caps, keyboards, audit, policy
 
-ROOT_TASKS = ('goodixtp','greeter')
+ROOT_TASKS = ('goodixtp','greeter','greeter-us')
 TASKS = {
+    'performance': ('后台效率与性能巡检','dam-performance','编译排队、维护错峰和键盘热插拔。同步目录、ACPI、启动、图形与电源只读检查'),
     **{k:(v[0],'dam-policy@'+k,v[1]) for k,v in policy.USER.items()},
     'greeter': ('登录外观与头像','dam-greeter','系统级 · 登录主题、账户头像、共享字体和光标资源'),
+    'greeter-us': ('登录和锁屏 US 标签','dam-greeter-us','系统级 · COSMIC 更新后重建 US 标签，版本不匹配时使用系统原版'),
     **{k:(v[0],'dam-audit@'+k,'只读 · '+v[1]) for k,v in policy.P2.items()},
     'window': ('循环切换窗口','dam-window','Alt+Tab 循环所有窗口，Super+Tab 打开应用切换器'),
     'keyboards': ('外接键盘映射', 'dam-keyboards', 'USB 和蓝牙键盘的 Caps 长短按、Alt+Tab 循环窗口和 Super+Tab 切换应用'),
@@ -26,6 +28,9 @@ TASKS = {
     'wechat': ('微信数字与表情', 'desktop-repair@wechat', '修复 ASCII 数字，保留 Emoji 和键帽符号'),
     'notifications': ('通知弹窗', 'desktop-repair@notifications', 'OPPO Sans 中英文正文及主题圆角'),
     'history': ('通知历史', 'desktop-repair@history', '通知中心的中英文富文本字体'),
+    'tabler': ('Tabler 顶栏图标', 'cosmic-local-build@tabler', 'cosmic-applets 升级后重建顶栏，失败时使用系统原版'),
+    'comp': ('COSMIC 合成器', 'cosmic-local-build@comp', '按窗口属性识别主窗口，升级后重建圆角描边、模糊和标题栏补丁，下次登录生效，失败时使用原版'),
+    'files': ('COSMIC 文件管理器', 'cosmic-local-build@files', '升级后重建 Magnetar Peek 空格预览，失败时使用原版'),
     'wifi': ('Wi-Fi 信号图标', 'cosmic-local-build@wifi', '按信号强度显示 Colloid 图标'),
     'drag': ('触控板手势', 'cosmic-local-build@drag', '三指拖动，四指横滑正反向循环切换窗口'),
     'memory': ('输入法状态记忆', 'cosmic-input-memory', '按程序保存当前会话的输入状态'),
@@ -65,7 +70,10 @@ def status():
             value = '未安装'
         elif service.get('ActiveState')=='activating':
             value = '运行中'
-        elif service.get('Result') not in ('success',None,''):
+        elif service.get('Result') not in ('success',None,'') and not (
+                key=='greeter-us' and service.get('Result')=='exec-condition'
+                and service.get('ActiveState')=='inactive'):
+            # The greeter's needs-build exits 1 when its package and recipe already match.
             value = '失败'
         else:
             flags = [states.get(x,{}).get('ActiveState')=='active' for x in triggers(key)]
@@ -121,7 +129,7 @@ def check(m):
         ('COSMIC 图标',field('icon_theme').strip('"'),a['icons']),
         ('光标主题',field('cursor_theme').removeprefix('Some(').rstrip(')').strip('"'),a['cursor']),
         ('光标尺寸',os.environ.get('XCURSOR_SIZE','—'),str(a['cursor_size'])),
-        ('卡片圆角',f'{float(radius[1]):g} px' if radius else '—','8 px'),
+        ('卡片圆角',f'{float(radius[1]):g} px' if radius else '—','12 px'),
         ('Flatpak 字体','已接入' if ok else '待检查','已接入')] + touchpad.checks(m.home) + [shortcuts.check(m.home), caps.check(m.home), keyboards.check(m.home)] + health
 
 
@@ -139,7 +147,7 @@ def backup(m):
     files += [m.target(k) for k in m.data['owned']]
     files += [m.home/'.config'/k for k in ('qq-fonts','wechat-fonts','wemeet-fonts','flatpak-fonts','fontconfig/conf.d','environment.d/86-bibata.conf','fcitx5/conf/classicui.conf','fcitx5/conf/wowtype.conf')]
     files += [m.apps/(k+'.desktop') for k in ('wechat','qq','wemeetapp','aurora-pdf','chatgpt','dev.warp.Warp')]
-    for d in ('cosmic-colloid-icons','cosmic-wowtype-settings','cosmic-local-build','cosmic-input-memory','desktop-repair','colloid-wifi'):
+    for d in ('cosmic-colloid-icons','cosmic-wowtype-settings','cosmic-local-build','cosmic-tabler-icons','cosmic-auto-build','cosmic-input-memory','desktop-repair','colloid-wifi'):
         files.append(m.home/'.local/lib'/d)
     files += list((m.home/'.local/bin').glob('cosmic-*'))
     files += [m.home/'.local/bin'/x for x in ('chatgpt','warp-terminal','wemeet-wayland')]

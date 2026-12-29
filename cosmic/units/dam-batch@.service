@@ -1,0 +1,11 @@
+[Unit]
+Description=DAM periodic policy group %i
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/dam batch %i
+Environment=LC_ALL=C.UTF-8
+NoNewPrivileges=yes
+Nice=10
+CPUWeight=30
+IOSchedulingClass=idle
+UMask=0077

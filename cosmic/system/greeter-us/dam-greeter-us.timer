@@ -1,0 +1,9 @@
+[Unit]
+Description=Recheck the COSMIC layout patch after boot and retry failed builds
+
+[Timer]
+OnBootSec=2min
+OnUnitInactiveSec=6h
+
+[Install]
+WantedBy=timers.target

@@ -46,7 +46,10 @@ for cmd in dam desktop-appearance-manager;do ln -sfn "$base/desktop-appearance-m
 install -m644 units/dam-scan.* units/dam-dwt.* units/dam-shortcuts.* units/dam-caps.* units/dam-keyboards.* "$units/"
 sed "s|@HOME@|$HOME|g" local.cosmic.Appearance.desktop >"$apps/local.cosmic.Appearance.desktop"
 desktop-file-validate "$apps/local.cosmic.Appearance.desktop"
+install -m644 units/dam-performance.* units/dam-batch@.service "$units/"
 systemctl --user daemon-reload
+"$bin/dam" maintain-performance
+systemctl --user enable --now dam-performance.path dam-performance.timer
 systemctl --user enable --now dam-window.service
 "$bin/dam" scan
 systemctl --user enable --now dam-scan.path dam-scan.timer dam-dwt.path dam-dwt.timer dam-shortcuts.path dam-shortcuts.timer

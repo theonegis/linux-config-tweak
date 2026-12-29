@@ -20,7 +20,7 @@ BASE = Path(__file__).resolve().parents[1]
 SPECIAL = {
     "wechat": "微信 · 数字及 Emoji，原生 Wayland",
     "qq": "QQ · 独立字体，原生 Wayland",
-    "wemeetapp": "腾讯会议 · XWayland 兼容模式",
+    "wemeetapp": "腾讯会议 · 优先使用原生 Wayland",
     "aurora-pdf": "Aurora PDF · GPUI 缩放",
     "chatgpt": "ChatGPT · 原生 Wayland",
     "dev.warp.Warp": "Warp · 动态圆角",

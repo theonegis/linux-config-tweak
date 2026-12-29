@@ -16,6 +16,41 @@ class TestPolicy(unittest.TestCase):
         (cfg/'profile.toml').write_bytes((DATA.parent/'profile.toml').read_bytes())
         self.p=Policy(self.home)
 
+    def test_wemeet_wayland(self):
+        desktop=self.home/'.local/share/applications/wemeetapp.desktop'
+        desktop.parent.mkdir(parents=True)
+        desktop.write_text('[Desktop Entry]\nIcon=custom-meeting\nExec=old %u\n')
+        wrapper=self.p.bin/'wemeet-wayland'
+        is_file=Path.is_file
+        def installed(path):
+            if path.is_relative_to(self.home):
+                return is_file(path)
+            return str(path)=='/opt/wemeet/wemeetapp.sh'
+        with patch.object(Path,'is_file',installed):
+            self.p.app_profiles()
+            self.assertIn('Icon=custom-meeting\n',desktop.read_text())
+            self.assertIn(f'XCURSOR_SIZE=24 QT_IM_MODULE=fcitx {wrapper} %u\n',desktop.read_text())
+            wrapper.write_text('old')
+            wrapper.chmod(0o644)
+            self.p.app_profiles()
+            self.assertEqual(wrapper.read_bytes(),(DATA/'wemeet-wayland').read_bytes())
+            self.assertEqual(wrapper.stat().st_mode & 0o777,0o755)
+            self.p.edits.clear()
+            self.p.app_profiles()
+            self.assertFalse(self.p.edits)
+
+    def test_cursor_preserves_local_compositor(self):
+        launcher = self.p.bin/'cosmic-comp'
+        launcher.parent.mkdir(parents=True, exist_ok=True)
+        block = '# BEGIN blur-app-shell\n# local version check\n# END blur-app-shell\n'
+        fallback = 'exec /usr/bin/cosmic-comp "$@"'
+        launcher.write_text(block + fallback)
+        with patch.object(self.p, 'gtk'):
+            self.p.cursor()
+            self.p.cursor()
+        self.assertEqual(launcher.read_text().count(block), 1)
+        self.assertIn(block + fallback, launcher.read_text())
+
     def test_profile(self):
         more='\n[Groups/0/Items/2]\nName=Extra\nLayout=\n'
         orig=(DATA/'profile').read_text()+more

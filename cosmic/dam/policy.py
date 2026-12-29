@@ -160,7 +160,14 @@ class Policy:
             self.write(root/'default/index.theme','[Icon Theme]\nInherits='+a['cursor']+'\n')
         for name in ('Colloid','Colloid-Light','Colloid-Dark'):
             self.link(self.h/'.local/share/icons'/name/'cursors','/usr/share/icons/'+a['cursor']+'/cursors')
-        self.write(self.bin/'cosmic-comp',template('cosmic-comp',self.h),0o755)
+        launcher = self.bin/'cosmic-comp'
+        script = template('cosmic-comp', self.h)
+        # Keep the version-checked compositor installed by blur-app-shell.
+        block = re.search(r'(?ms)^# BEGIN blur-app-shell\n.*?^# END blur-app-shell\n', self.text(launcher))
+        if block:
+            fallback = 'exec /usr/bin/cosmic-comp "$@"'
+            script = script.replace(fallback, block[0] + fallback, 1)
+        self.write(launcher, script, 0o755)
 
     def theme(self):
         for name,root in self.variants():
@@ -212,6 +219,8 @@ class Policy:
                 self.write(self.cfg/(kind+'-fonts')/'fonts.conf',template(kind+'.conf',self.h))
             if name=='chatgpt':
                 self.write(self.bin/name,template(name,self.h),0o755)
+            elif name=='wemeetapp':
+                self.write(self.bin/'wemeet-wayland',template('wemeet-wayland',self.h),0o755)
             self.launcher(name)
         if Path('/usr/bin/wordcraft').exists():
             path=self.cfg/'wordcraft/config.toml'

@@ -1,7 +1,7 @@
 [Desktop Entry]
 Name=WeMeet
 Name[zh_CN]=WeMeet
-Exec=/usr/bin/env FONTCONFIG_FILE=@HOME@/.config/wemeet-fonts/fonts.conf XCURSOR_THEME=Bibata-Modern-Ice XCURSOR_SIZE=48 QT_IM_MODULE=fcitx /opt/wemeet/wemeetapp.sh %u
+Exec=/usr/bin/env FONTCONFIG_FILE=@HOME@/.config/wemeet-fonts/fonts.conf XCURSOR_THEME=Bibata-Modern-Ice XCURSOR_SIZE=24 QT_IM_MODULE=fcitx @HOME@/.local/bin/wemeet-wayland %u
 Icon=wemeet
 Type=Application
 Terminal=false

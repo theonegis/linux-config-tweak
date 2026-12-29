@@ -1,0 +1,8 @@
+[Unit]
+Description=Check background budgets after login and every six hours
+[Timer]
+OnActiveSec=6min
+OnUnitInactiveSec=6h
+AccuracySec=30s
+[Install]
+WantedBy=timers.target

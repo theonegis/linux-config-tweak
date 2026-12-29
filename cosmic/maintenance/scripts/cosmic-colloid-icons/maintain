@@ -38,6 +38,19 @@ for name,target in m['shared'].items():
 if (root/'status').resolve()!=(icons/'Colloid-Dark/status').resolve() and not (root/'status').is_symlink():
  for f,target in m['links']['Colloid-Dark'].items():
   if (root/'status/symbolic'/target).is_file():put(root/'status/symbolic'/f,link=target)
+# The portal's file chooser has its own Wayland app ID, independent of Files.
+dialog_id='com.system76.CosmicFilesDialog'
+dialog_file=dialog_id+'.desktop'
+target='../../places/scalable/folder-open.svg'
+folder=icons/'Colloid-Light/apps/scalable'
+if (folder/target).is_file():
+ for alias in (dialog_id,'CosmicFilesDialog'):
+  dest=folder/(alias+'.svg')
+  if not os.path.lexists(dest):put(dest,link=target)
+ if not os.path.lexists(apps/dialog_file) and not (Path('/usr/share/applications')/dialog_file).exists():
+  put(apps/dialog_file,(base/dialog_file).read_bytes())
+from window_icons import install as install_window_icons
+install_window_icons(icons, apps, put)
 for name in ('Colloid-Light','Colloid-Dark','Colloid'):
  if changes or missing(icons/name/'icon-theme.cache'):
   subprocess.run(['/usr/bin/gtk-update-icon-cache','-ft',str(icons/name)],check=True)

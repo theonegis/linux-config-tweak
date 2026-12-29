@@ -1,0 +1,9 @@
+[Unit]
+Description=Recheck DAM scheduling after package or scheduler changes
+[Path]
+PathChanged=/var/lib/dpkg/status
+PathChanged=%h/.local/lib/desktop-appearance-manager/dam/performance.py
+PathChanged=%h/.config/systemd/user/cosmic-local-build@tabler.service.d/tabler.conf
+PathChanged=/etc/systemd/system/dam-greeter-us.service.d/70-dam-performance.conf
+[Install]
+WantedBy=timers.target

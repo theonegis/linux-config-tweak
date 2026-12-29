@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=File Chooser
+Name[zh_CN]=文件选择器
+Icon=com.system76.CosmicFilesDialog
+StartupWMClass=com.system76.CosmicFilesDialog
+Exec=cosmic-files
+NoDisplay=true
+Terminal=false

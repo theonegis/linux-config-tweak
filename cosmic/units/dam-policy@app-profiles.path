@@ -8,6 +8,7 @@ PathChanged=%h/.local/share/applications/chatgpt.desktop
 PathChanged=%h/.local/share/applications/aurora-pdf.desktop
 PathChanged=%h/.config/wordcraft/config.toml
 PathChanged=%h/.local/bin/chatgpt
+PathChanged=%h/.local/bin/wemeet-wayland
 PathChanged=%h/.config/qq-fonts/fonts.conf
 PathChanged=%h/.config/wemeet-fonts/fonts.conf
 PathChanged=%h/.config/desktop-appearance-manager/profile.toml

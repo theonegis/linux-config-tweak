@@ -39,7 +39,7 @@ dam tasks
 
 重复安装会刷新程序副本并启用扫描，保留个人配置。运行中的 TUI 需重新打开。调整通用规则请编辑 `~/.config/desktop-appearance-manager/profile.toml`，再执行 `dam scan`。仓库中的 profile.toml 是初始模板。此配置不会安装字体或改写整个桌面主题。
 
-维护页直接管理本机已有的 Colloid、WowType、Warp、微信、通知弹窗和历史、Wi-Fi、三指拖动和输入法状态记忆服务。它们沿用各自的触发器和日志。启用状态不代表上次编译成功。可用 `dam run warp` 触发检查，用 `dam logs warp` 查看结果。
+维护页直接管理本机已有的 Colloid、WowType、Warp、微信、通知弹窗和历史、Tabler 顶栏图标、Wi-Fi、三指拖动和输入法状态记忆服务。它们沿用各自的触发器和日志。启用状态不代表上次编译成功。可用 `dam run warp` 触发检查，用 `dam logs warp` 查看结果。
 
 `maintenance/scripts` 与 `maintenance/systemd` 保存本机维护源码和服务快照，部分路径以 `@HOME@` 表示。用户安装脚本会部署管理器、用户策略、巡检、快捷键与窗口切换，不覆盖这些独立构建任务。迁移到新机器还需另行准备原服务、补丁构建环境、字体、主题资源及依赖。
 
@@ -103,14 +103,15 @@ dam enable scan
 
 | 任务 | 范围 |
 | --- | --- |
-| fonts、cursor、theme | COSMIC 和 GTK 字体、光标、Colloid 明暗主题、原有 8 px 卡片圆角、旧版 CosmicTk 字体链接、三指与 Wi-Fi 启动入口 |
+| fonts、cursor、theme | COSMIC 和 GTK 字体、光标、Colloid 明暗主题、12 px 卡片圆角（普通窗口为 16 px）、旧版 CosmicTk 字体链接、三指与 Wi-Fi 启动入口 |
 | flatpak | 全局 Fontconfig、已有 GTK 只读共享和 Status Hub 字体兼容 |
-| app-profiles | 保留桌面文件其他字段，修复 QQ、腾讯会议、ChatGPT、Aurora PDF 启动参数和 WordCraft 的 displayServer |
+| app-profiles | 保留桌面文件其他字段，修复 QQ、腾讯会议、ChatGPT、Aurora PDF 启动参数和 WordCraft 的 displayServer。腾讯会议优先使用原生 Wayland，保留会议链接参数，缺少 Wayland 环境或插件时回退到厂商脚本 |
 | picker | 基于当前 cosmic-launcher 软件包源代码编译独立应用切换器，按需启动 dam-picker.service，保留上次可用版本。补丁冲突时可用 dam logs picker 查看。 |
 | terminal | Maple Mono NF CN、Wayland、菜单补丁和本机二进制缓存。包版本变化后通过 APT 取对应源码，使用 Rust stable 和源码包内的依赖编译。若上游接口改变，将保留原文件并记录失败 |
 | fcitx | 开机启动、Qt 与 XMODIFIERS、英文及 WowType 顺序、按应用共享输入状态。保留额外输入法 |
 | session | COSMIC 中文优先、个人账户语言、Zsh 英文消息和关机终端日志转发。不会自动修改默认 Shell 或插件 |
 | greeter | 本机登录主题、头像文件、系统 Fontconfig、缺失的字体与光标文件。开机和软件包变化后检查，每 6 小时复查 |
+| greeter-us | [登录及锁屏 US 标签](system/greeter-us/README.md)。单独安装系统组件后，在软件包更新、开机和每 6 小时检查，校验不匹配时自动使用发行版程序 |
 
 用户资源快照位于 ~/.local/state/desktop-appearance-manager/resources，写入前的旧文件位于同目录上一级的 backup/policy 下。头像和系统资源单独保存在 /var/lib/dam-appearance。不要把私人备份或二进制缓存提交到仓库。安装系统外观和手动修复组件使用 `sudo ./system/install-appearance.sh`，仅针对这台机器的账户和目录。更换设备前需调整账户、设备及源的基线，重新核对主题资源。
 
@@ -126,7 +127,7 @@ shell、boot、mirrors 在文件变化时、登录后及每 6 小时检查。异
 
 Super+Tab 在屏幕中央显示应用图标。以 COSMIC 提供的应用名称分组，每组保留最近使用的窗口。按住 Super 后用 Tab 或 Shift+Tab 正向或反向循环选择，松开 Super 切换，Esc 取消。一次最多显示 7 个图标，更多应用会随选择滚动。切换器不使用延迟确认。
 
-Super+Space 仍用系统 Launcher 搜索。Ctrl+Tab 留给应用。Alt+Tab 由 dam-window.service 按 COSMIC Wayland 报告的窗口顺序循环直接激活，末尾回到开头。每个独立窗口占一个位置。仅在内存中跟踪窗口句柄，不模拟按键。四指左滑和 Alt+Tab 使用同一个前进操作，四指右滑按相同顺序后退。四指上下滑仍切换工作区。首次部署新手势后注销再登录，COSMIC 才会在新会话加载它。
+单按 Super 使用系统 Launcher。Super+Space 默认也使用 Launcher，安装 cosmic-search-light 后由该扩展更新 DAM 个人清单与 COSMIC 自定义映射，改为打开独立搜索浮层。Ctrl+Tab 留给应用。Alt+Tab 由 dam-window.service 按 COSMIC Wayland 报告的窗口顺序循环直接激活，末尾回到开头。每个独立窗口占一个位置。仅在内存中跟踪窗口句柄，不模拟按键。四指左滑和 Alt+Tab 使用同一个前进操作，四指右滑按相同顺序后退。四指上下滑仍切换工作区。首次部署新手势后注销再登录，COSMIC 才会在新会话加载它。
 
 内置键盘的左 Alt+Tab 和左 Super+Tab 经 input-remapper 转为 F17、F18。本机 XKB 分别将这两个键解析为 XF86Launch8、XF86Launch9。左 Super 单独按下仍传递原键。使用过组合键后，input-remapper 会在实际松开左 Super 时发出 F16（XF86Launch7）确认，避免输入法焦点变更时提前确认。单按 Tab 和 Ctrl+Tab 不映射。F16、F17、F18 也被这些系统快捷键占用。移除时先暂停 caps 和 keyboards 维护，恢复 Caps-WowType.json 里原来的映射并重新加载预设，再移除快捷键清单和 COSMIC custom 中这十一个内部绑定。
 
@@ -135,7 +136,7 @@ Super+Space 仍用系统 Launcher 搜索。Ctrl+Tab 留给应用。Alt+Tab 由 d
 
 ### 外接键盘映射
 
-维护页的「外接键盘映射」在登录、设备热插拔、快捷键或 input-remapper 更新时检查 USB 和蓝牙键盘，另每两分钟复查。左右 Super 键按实际设备能力启用，Tab 正向循环，Shift+Tab 反向循环，松开 Super 确认，Esc 取消。沿用内置键盘的 F18 和 F16 信号，按键盘和左右键分别保存状态。
+维护页的「外接键盘映射」在登录、设备热插拔、快捷键或 input-remapper 更新时检查 USB 和蓝牙键盘，另每 15 分钟复查。左右 Super 键按实际设备能力启用，Tab 正向循环，Shift+Tab 反向循环，松开 Super 确认，Esc 取消。沿用内置键盘的 F18 和 F16 信号，按键盘和左右键分别保存状态。
 
 外接键盘与内置键盘共用以下规则。短按 Caps 发送 Ctrl+Space 切换输入法，按住达到 300 毫秒触发 Caps Lock。左 Alt+Tab 用 F17 直接循环所有窗口。右 Alt 保留原有用途，方便使用 AltGr。按实际支持的按键生成映射，没有 Super 键的键盘也可以使用 Caps 和左 Alt+Tab。
 
@@ -143,3 +144,18 @@ Super+Space 仍用系统 Launcher 搜索。Ctrl+Tab 留给应用。Alt+Tab 由 d
 - 每台键盘使用单独的 DAM-SuperTab-*.json 预设。已有自动加载预设时，复制其无冲突的映射。若原来已设置单独的 Caps 或左 Alt+Tab，只在生成的副本中替换这两项。原预设与 config.json 保持原样。已有 Super、单独 Tab、单独左 Alt 或包含 Caps 的其他组合键映射或首次发现未知手动预设时保留原配置，请查看日志。
 - 用 `dam status` 查看已接入键盘的匹配数量。用 `dam run keyboards` 立即检查，`dam logs keyboards` 查看日志。状态基于生成文件、设备和服务状态，input-remapper 无法返回当前注入的预设名称。
 - `dam disable keyboards` 暂停维护。若需撤销当前映射，暂停后重新连接外接键盘，或在 input-remapper 里切回原预设。`dam enable keyboards` 恢复维护。
+
+
+## 后台效率与性能巡检
+
+- 使用 `dam inspect-performance` 只读检查同步目录中常见的构建缓存、内核传感器日志、前台调度、启动、ChatGPT 渲染和电源。记录目录类型与计数，不记录文件名、账户或服务器信息。
+- `dam run performance` 会核对用户级 systemd 配置并记录检测结果。`dam logs performance` 查看日志。登录后、每六小时及软件包变更后自动运行。暂停此任务会停止修复调度配置，已安装的调度规则继续有效。
+- 编译任务通过 flock 串行化。启动时在三个逻辑 CPU 上调度，CPU 配额合计 250%，后台 I/O 优先级设为 idle。保留原构建签名及各自校验逻辑，部分构建脚本可以创建更多等待运行的线程。登录界面使用 system/greeter-us/70-dam-performance.conf 和只读锁文件 /usr/local/lib/desktop-appearance-manager/build.lock，由管理员安装。未安装共享锁时用户任务共用当前会话的锁。
+- 七项定期用户策略分三组运行，变更监听及手动触发仍由各自服务执行。查看分组日志可运行 `journalctl --user -u 'dam-batch@*'`。键盘依靠 /dev/input 变化触发，并每 15 分钟核对。维护脚本不会修改同步过滤、BIOS、图形驱动或电源模式。
+- Wi-Fi 刷新补丁随 cosmic-tabler-icons 的 adapt.py 编译，使用原有校验和回退机制。只合并连续的接入点变化事件，保留连接事件及独立认证路径。
+
+### 主窗口圆角和描边
+
+`cosmic-local-build@comp` 由 DAM 维护。新应用启动时，合成器按窗口类型、父子关系、模态标记、尺寸限制和内容边界识别普通浮动主窗口，无需添加应用 ID 或重新编译。保留微信和 WPS 的特殊判断。缺少弹窗标记的独立辅助窗或固定尺寸主窗口可能误判。
+
+规则位于 `cosmic-extensions/blur-app-shell/client-frames.patch`，安装副本在 `~/.local/lib/cosmic-auto-build/`。包变更监听和定时任务核对合成器版本、补丁和构建结果。重建成功后重新登录加载。失败时启动器回退到系统版，后续维护会重试。可用 `dam run comp` 触发检查，或用 `dam logs comp` 查看日志。

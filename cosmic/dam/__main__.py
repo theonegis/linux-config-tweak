@@ -12,6 +12,9 @@ def main():
     sub=p.add_subparsers(dest='action')
     for action in ('status','apps','tasks','scan','watch','maintain-dwt','maintain-shortcuts','maintain-caps','maintain-keyboards','backup','events','tui'):
         sub.add_parser(action)
+    sub.add_parser('maintain-performance')
+    sub.add_parser('inspect-performance')
+    sub.add_parser('batch').add_argument('group')
     for action in ('run','logs','enable','disable'):
         sub.add_parser(action).add_argument('key',choices=list(system.TASKS))
     for action in ('apply','undo','ignore','resume'):
@@ -23,6 +26,12 @@ def main():
         sub.add_parser(action).add_argument('key',choices=list(policy.P2))
     args=p.parse_args()
     a=args.action or ('tui' if sys.stdin.isatty() and sys.stdout.isatty() else 'status')
+    if a in ('maintain-performance','inspect-performance','batch'):
+        from . import performance
+        if a=='batch':performance.run_batch(args.group)
+        elif a=='maintain-performance':performance.maintain()
+        else:performance.inspect()
+        return
     if a=='watch' and 'COSMIC' not in os.environ.get('XDG_CURRENT_DESKTOP','').upper().split(':'):
         return
     if a=='maintain-policy':

@@ -1,0 +1,12 @@
+[Unit]
+Description=DAM background scheduling and read-only performance checks
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/dam maintain-performance
+ExecStartPost=%h/.local/bin/dam inspect-performance
+NoNewPrivileges=yes
+Nice=15
+CPUWeight=15
+IOSchedulingClass=idle
+UMask=0077
+TimeoutStartSec=3min
