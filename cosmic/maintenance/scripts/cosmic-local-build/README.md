@@ -36,6 +36,8 @@ install -m755 ~/.local/lib/cosmic-local-build/previous/launch ~/.local/lib/collo
 
 相邻 cosmic-extensions/cosmic-tabler-icons 项目的 install.py 部署 cosmic-local-build@tabler.service.d/tabler.conf，复用此处的 path 和 timer。该实例单独运行已安装的 maintenance/maintain.py，不调用通用 build 或 resolve。使用 `dam run tabler` 检查，`dam logs tabler` 查看构建和回退记录。原版回退直接调用 /usr/bin，避免套用独立的 Wi-Fi 或通知入口。
 
-## 合成器与文件管理器
+## 合成器、文件管理器和面板
 
-相邻 cosmic-extensions/cosmic-auto-build 项目的 install.py 为 comp 和 files 部署独立的 service 覆盖配置，复用同一套 path 和 timer。用 `dam run comp`、`dam run files` 手动检查，或用 `dam logs comp`、`dam logs files` 查看记录。构建失败或版本不匹配时，启动器直接使用系统原版。任务不会退出正在运行的桌面或文件管理器。
+相邻 cosmic-extensions/cosmic-auto-build 项目的 install.py 为 comp、files 和已安装的 panel 部署独立的 service 覆盖配置，复用同一套 path 和 timer。用 `dam run comp`、`dam run files` 手动检查，或用 `dam logs comp`、`dam logs files` 查看记录。构建失败或版本不匹配时，启动器直接使用系统原版。任务不会退出正在运行的桌面、面板或文件管理器。
+
+`cosmic-local-build@panel` 通过 `cosmic-auto-build/maintain.py panel` 按源包版本重建输入法和弹窗补丁。启动器会验证包版本、补丁及程序状态。用 `dam run panel` 手动检查，`dam logs panel` 查看日志，`dam disable panel` 暂停自动维护。

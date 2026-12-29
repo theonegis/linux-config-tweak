@@ -30,6 +30,23 @@ class TestPerf(TestCase):
             self.assertEqual(system.status()['greeter-us'],'已启用')
         with mock.patch.object(system,'output',side_effect=['',root.replace('exec-condition','exit-code')]):
             self.assertEqual(system.status()['greeter-us'],'失败')
+    def test_panel_maintenance(self):
+        from dam import system
+        unit = 'cosmic-local-build@panel'
+        self.assertEqual(system.TASKS['panel'][1], unit)
+        self.assertEqual(system.triggers('panel'), [unit+'.timer', unit+'.path'])
+        with tempfile.TemporaryDirectory() as td, mock.patch.object(p, 'UNITS', Path(td)):
+            self.assertNotIn(unit+'.service', dict(p.configs()))
+            auto = p.UNITS/(unit+'.service.d/auto.conf')
+            auto.parent.mkdir()
+            auto.touch()
+            files = dict(p.configs())
+            self.assertIn('maintain.py panel', files[unit+'.service'])
+            self.assertIn('/usr/bin/flock', files[unit+'.service'])
+            self.assertIn('OnUnitInactiveSec=6h', files[unit+'.timer'])
+        with mock.patch.object(system, 'panel_installed', return_value=False):
+            with self.assertRaises(ValueError):
+                system.control('run','panel')
     def test_read_only(self):
         with tempfile.TemporaryDirectory() as td, mock.patch.object(p,'HOME',Path(td)):
             root=p.HOME/'sync'

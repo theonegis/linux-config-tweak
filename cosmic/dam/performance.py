@@ -20,6 +20,7 @@ BUILD = {
     'cosmic-local-build@tabler': '/usr/bin/python3 -B %h/.local/lib/cosmic-tabler-icons/maintenance/maintain.py',
     **{'cosmic-local-build@'+k: '/usr/bin/python3 -B %h/.local/lib/cosmic-auto-build/maintain.py '+k for k in ('comp','files')},
     **{'desktop-repair@'+k: '%h/.local/lib/desktop-repair/maintain '+k for k in ('warp','wechat','history','notifications')},
+    'cosmic-local-build@panel': '/usr/bin/python3 -B %h/.local/lib/cosmic-auto-build/maintain.py panel',
 }
 # One process per periodic batch. Each policy retains its own path and manual service.
 BATCH = {
@@ -83,7 +84,7 @@ def configs():
     lock=str(LOCK) if LOCK.is_file() else '%t/dam-build.lock'
     cpus=build_cpus()
     for key,cmd in BUILD.items():
-        if key.endswith(('@comp','@files')) and not (UNITS/(key+'.service.d/auto.conf')).is_file():
+        if key.endswith(('@comp','@files','@panel')) and not (UNITS/(key+'.service.d/auto.conf')).is_file():
             continue
         if key.endswith('@tabler') and not (UNITS/(key+'.service.d/tabler.conf')).is_file():
             continue

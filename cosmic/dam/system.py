@@ -30,6 +30,7 @@ TASKS = {
     'history': ('通知历史', 'desktop-repair@history', '通知中心的中英文富文本字体'),
     'tabler': ('Tabler 顶栏图标', 'cosmic-local-build@tabler', 'cosmic-applets 升级后重建顶栏，失败时使用系统原版'),
     'comp': ('COSMIC 合成器', 'cosmic-local-build@comp', '按窗口属性识别主窗口，升级后重建圆角描边、模糊和标题栏补丁，下次登录生效，失败时使用原版'),
+    'panel': ('COSMIC 面板', 'cosmic-local-build@panel', '升级后重建顶栏弹窗首帧和 Wayland 中文输入补丁，下次登录生效，失败时使用原版'),
     'files': ('COSMIC 文件管理器', 'cosmic-local-build@files', '升级后重建 Magnetar Peek 空格预览，失败时使用原版'),
     'wifi': ('Wi-Fi 信号图标', 'cosmic-local-build@wifi', '按信号强度显示 Colloid 图标'),
     'drag': ('触控板手势', 'cosmic-local-build@drag', '三指拖动，四指横滑正反向循环切换窗口'),
@@ -50,6 +51,10 @@ def triggers(k):
     return [base+'.service'] if k in ('memory','window') else [base+'.timer',base+'.path']
 
 
+def panel_installed():
+    return (Path.home()/'.config/systemd/user/cosmic-local-build@panel.service.d/auto.conf').is_file()
+
+
 def status():
     units = {unit for k,(_,base,_) in TASKS.items() for unit in [*triggers(k),base+'.service']}
     props = ['show','-p','Id,ActiveState,LoadState,Result,UnitFileState']
@@ -66,7 +71,7 @@ def status():
         service = states.get(base+'.service',{})
         if not (root_info if key in ROOT_TASKS else info):
             value = '无法连接'
-        elif service.get('LoadState')!='loaded':
+        elif service.get('LoadState')!='loaded' or (key=='panel' and not panel_installed()):
             value = '未安装'
         elif service.get('ActiveState')=='activating':
             value = '运行中'
@@ -90,6 +95,8 @@ def control(action,k):
     scope = '--system' if k in ROOT_TASKS else '--user'
     if action=='logs':
         return output('journalctl',scope,'-u',TASKS[k][1]+'.service','-n','45','--no-pager','-o','cat') or '暂无日志'
+    if k=='panel' and action in ('enable','run') and not panel_installed():
+        raise ValueError('请先安装 cosmic-panel-ime 和 cosmic-auto-build 的面板维护配置')
     if action=='run':
         args = ['start','--no-block',TASKS[k][1]+'.service']
     else:
@@ -147,7 +154,7 @@ def backup(m):
     files += [m.target(k) for k in m.data['owned']]
     files += [m.home/'.config'/k for k in ('qq-fonts','wechat-fonts','wemeet-fonts','flatpak-fonts','fontconfig/conf.d','environment.d/86-bibata.conf','fcitx5/conf/classicui.conf','fcitx5/conf/wowtype.conf')]
     files += [m.apps/(k+'.desktop') for k in ('wechat','qq','wemeetapp','aurora-pdf','chatgpt','dev.warp.Warp')]
-    for d in ('cosmic-colloid-icons','cosmic-wowtype-settings','cosmic-local-build','cosmic-tabler-icons','cosmic-auto-build','cosmic-input-memory','desktop-repair','colloid-wifi'):
+    for d in ('cosmic-colloid-icons','cosmic-wowtype-settings','cosmic-local-build','cosmic-tabler-icons','cosmic-auto-build','cosmic-panel-ime','cosmic-input-memory','desktop-repair','colloid-wifi'):
         files.append(m.home/'.local/lib'/d)
     files += list((m.home/'.local/bin').glob('cosmic-*'))
     files += [m.home/'.local/bin'/x for x in ('chatgpt','warp-terminal','wemeet-wayland')]

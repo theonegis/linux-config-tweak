@@ -39,7 +39,7 @@ dam tasks
 
 重复安装会刷新程序副本并启用扫描，保留个人配置。运行中的 TUI 需重新打开。调整通用规则请编辑 `~/.config/desktop-appearance-manager/profile.toml`，再执行 `dam scan`。仓库中的 profile.toml 是初始模板。此配置不会安装字体或改写整个桌面主题。
 
-维护页直接管理本机已有的 Colloid、WowType、Warp、微信、通知弹窗和历史、Tabler 顶栏图标、Wi-Fi、三指拖动和输入法状态记忆服务。它们沿用各自的触发器和日志。启用状态不代表上次编译成功。可用 `dam run warp` 触发检查，用 `dam logs warp` 查看结果。
+维护页直接管理本机已有的 Colloid、WowType、Warp、微信、通知弹窗和历史、Tabler 顶栏图标、COSMIC 面板、Wi-Fi、三指拖动和输入法状态记忆服务。它们沿用各自的触发器和日志。启用状态不代表上次编译成功。可用 `dam run warp` 触发检查，用 `dam logs warp` 查看结果。
 
 `maintenance/scripts` 与 `maintenance/systemd` 保存本机维护源码和服务快照，部分路径以 `@HOME@` 表示。用户安装脚本会部署管理器、用户策略、巡检、快捷键与窗口切换，不覆盖这些独立构建任务。迁移到新机器还需另行准备原服务、补丁构建环境、字体、主题资源及依赖。
 
@@ -154,6 +154,10 @@ Super+Tab 在屏幕中央显示应用图标。以 COSMIC 提供的应用名称�
 - 编译任务通过 flock 串行化。启动时在三个逻辑 CPU 上调度，CPU 配额合计 250%，后台 I/O 优先级设为 idle。保留原构建签名及各自校验逻辑，部分构建脚本可以创建更多等待运行的线程。登录界面使用 system/greeter-us/70-dam-performance.conf 和只读锁文件 /usr/local/lib/desktop-appearance-manager/build.lock，由管理员安装。未安装共享锁时用户任务共用当前会话的锁。
 - 七项定期用户策略分三组运行，变更监听及手动触发仍由各自服务执行。查看分组日志可运行 `journalctl --user -u 'dam-batch@*'`。键盘依靠 /dev/input 变化触发，并每 15 分钟核对。维护脚本不会修改同步过滤、BIOS、图形驱动或电源模式。
 - Wi-Fi 刷新补丁随 cosmic-tabler-icons 的 adapt.py 编译，使用原有校验和回退机制。只合并连续的接入点变化事件，保留连接事件及独立认证路径。
+
+### 顶栏弹窗和中文输入
+
+`cosmic-local-build@panel` 维护 COSMIC 面板的 Wayland 中文输入和弹窗首帧。先安装相邻仓库的 [COSMIC Panel IME](https://github.com/theonegis/cosmic-extensions/tree/main/cosmic-panel-ime)，再按 [COSMIC Auto Build](https://github.com/theonegis/cosmic-extensions/tree/main/cosmic-auto-build) 的说明同步补丁。系统包变更会触发检查，另有登录后的错峰检查和每六小时的补查。用 `dam run panel` 立即检查，`dam logs panel` 查看结果。成功后在面板下次启动时加载，维护不会主动重载面板或清空通知。失败时下次启动使用系统面板并等待重试。
 
 ### 主窗口圆角、描边和弹窗阴影
 
