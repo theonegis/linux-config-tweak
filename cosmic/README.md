@@ -122,7 +122,7 @@ dam enable scan
 | Super + S | 交互式截图 |
 | Super + Ctrl + S / Super + Alt + S | 当前屏幕截图 / 当前窗口截图 |
 
-默认在 COSMIC 设置中管理快捷键。安装脚本保留现有的维护开关，不再自动启用或执行恢复。手动运行 `dam run shortcuts` 会把个人清单应用到桌面。维护仅合并清单中的组合键，保留其他绑定。无法识别的格式或重复组合键会停止写入，检查日志后再处理。上次合并前的配置保存在 ~/.local/state/desktop-appearance-manager/backup/shortcuts.previous。安装时会在本机保存已有的两个 cosmic-quickshot 文件，缺失时才恢复，不覆盖更新版本。其他程序仍需单独安装。
+默认在 COSMIC 设置中管理快捷键。安装脚本保留现有的维护开关，不再自动启用或执行恢复。手动运行 `dam run shortcuts` 会把个人清单应用到桌面。维护仅合并清单中的组合键，保留其他绑定。无法识别的格式或重复组合键会停止写入，检查日志后再处理。上次合并前的配置保存在 ~/.local/state/desktop-appearance-manager/backup/shortcuts.previous。Super+Ctrl+S 截取屏幕，Super+Alt+S 截取当前窗口。两者都在图片目录的 Screenshots 下保存 PNG，并用 wl-clipboard 的 wl-copy 复制同一份图像。复制失败时保留文件并提示。安装时只升级已知的旧版截图脚本和它的恢复副本，保留本机已有的截图后端和其他自定义版本。其他程序仍需单独安装。
 
 仓库中的 shortcuts.ron 是初始清单，@HOME@ 在合并时替换为个人目录。要调整托管组合键，请编辑 ~/.config/desktop-appearance-manager/shortcuts.ron。若曾开启维护，先用 `dam disable shortcuts` 暂停，再修改 COSMIC 设置。需要长期自动恢复时，再同步清单并执行 `dam enable shortcuts`。从清单移除某一项只停止维护它，不删除 COSMIC 中的现有绑定。Caps 长短按、输入法内部键位和触摸板手势不属于 COSMIC 的系统快捷键文件。
 

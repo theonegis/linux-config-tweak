@@ -1,0 +1,34 @@
+#!/bin/sh
+set -eu
+umask 077
+ulimit -c 0
+case "${1-}" in
+ screen) title="屏幕截图" ;;
+ window) title="窗口截图" ;;
+ *) exit 2 ;;
+esac
+notify() {
+ gdbus call --session --dest org.freedesktop.Notifications --object-path /org/freedesktop/Notifications --method org.freedesktop.Notifications.Notify "COSMIC" 0 "camera-photo-symbolic" "$1" "$2" '[]' '{}' 3000 >/dev/null 2>&1 || :
+}
+tmp=''
+cleanup(){
+ [ -z "$tmp" ] || rm -f -- "$tmp"
+ if [ "$done_ok" != yes ]; then notify "${title}失败" "请检查活动窗口及图片目录。"; fi
+}
+done_ok=no
+trap cleanup EXIT
+dir=$(xdg-user-dir PICTURES || :)
+dir="${dir:-$HOME/Pictures}/Screenshots"
+mkdir -p -- "$dir"
+tmp=$(mktemp "$dir/.quickshot.XXXXXXXX")
+"$HOME/.local/lib/cosmic-quickshot/cosmic-quickshot" "$1" "$tmp"
+file="$dir/${title}-$(date +%Y-%m-%d_%H-%M-%S-%N).png"
+mv -T -- "$tmp" "$file"
+tmp=''
+done_ok=yes
+# Copy the finished PNG. A clipboard failure must not discard the file.
+if wl-copy --type image/png < "$file"; then
+ notify "${title}已保存并复制" "$file"
+else
+ notify "${title}已保存，复制失败" "$file"
+fi

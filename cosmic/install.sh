@@ -55,7 +55,13 @@ install -m644 maintenance/systemd/cosmic-input-memory.service "$units/"
 install -m644 units/dam-picker.service units/dam-window.service units/dam-policy@* units/dam-audit@* "$units/"
 if [[ ! -e "$cfg/profile.toml" ]]; then install -m600 profile.toml "$cfg/"; fi
 if [[ ! -e "$cfg/shortcuts.ron" ]]; then install -m600 shortcuts.ron "$cfg/"; fi
-# Save these two existing helpers locally, outside the repository.
+# Upgrade only the original save-only wrapper, including its recovery copy.
+for wrapper in "$bin/cosmic-quickshot" "$base/helpers/.local/bin/cosmic-quickshot"; do
+ if [[ -f "$wrapper" && ! -L "$wrapper" && $(sha256sum < "$wrapper" | cut -d' ' -f1) == 121eb8cceb51f7cf283bf42a14568081685fc032cdc69e02cad1122b06634648 ]]; then
+   install -m "$(stat -c %a "$wrapper")" maintenance/scripts/cosmic-quickshot "$wrapper"
+ fi
+done
+# Save the installed wrapper and its local capture backend for recovery.
 for rel in .local/bin/cosmic-quickshot .local/lib/cosmic-quickshot/cosmic-quickshot; do
  if [[ -f "$HOME/$rel" && -x "$HOME/$rel" && ! -L "$HOME/$rel" && ! -e "$base/helpers/$rel" ]]; then
    install -Dm700 "$HOME/$rel" "$base/helpers/$rel"
