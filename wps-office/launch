@@ -17,6 +17,20 @@ export XMODIFIERS=@im=fcitx QT_IM_MODULE=fcitx GTK_IM_MODULE=fcitx
 # Version-specific X11 cursor and Qt Options fixes can be disabled independently.
 lib="$HOME/.local/lib/wps-xwayland"
 if [ "$(dpkg-query -W -f='${Version}' wps-office 2>/dev/null || true)" = "12.1.2.30327.AK.preread.sw" ]; then
+    if [ -r "$lib/font.so" ] && [ ! -e "$lib/font.so.disabled" ] && [ "${WPS_NATIVE_FONT:-0}" != 1 ]; then
+        config="${XDG_CONFIG_HOME:-$HOME/.config}/cosmic/com.system76.CosmicTk/v1/interface_font"
+        family=
+        if [ -r "$config" ]; then
+            family=$(sed -n 's/.*family:[[:space:]]*"\([^"]*\)".*/\1/p' "$config" | head -n1)
+        fi
+        if [ -z "$family" ]; then
+            family=$(fc-match -f '%{family[0]}' sans-serif 2>/dev/null || :)
+        fi
+        if [ -n "$family" ]; then
+            export WPS_COSMIC_UI_FAMILY="$family"
+            export LD_PRELOAD="$lib/font.so${LD_PRELOAD:+:$LD_PRELOAD}"
+        fi
+    fi
     if [ -r "$lib/options.so" ] && [ ! -e "$lib/options.so.disabled" ] && [ "${WPS_NATIVE_OPTIONS:-0}" != 1 ]; then
         export LD_PRELOAD="$lib/options.so${LD_PRELOAD:+:$LD_PRELOAD}"
     fi

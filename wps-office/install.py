@@ -84,6 +84,9 @@ def plan(tmp):
     for name in ("style.cpp", "options.inc", "build.sh", "README.md"):
         files[LIB / "options-src" / name] = ((ROOT / "theme" / name).read_bytes(), 0o644)
     files[LIB / "options.so"] = (output.read_bytes(), 0o755)
+    font = tmp / "font.so"
+    subprocess.run(["sh", ROOT / "theme/build-font.sh", font], check=True)
+    files[LIB / "font.so"] = (font.read_bytes(), 0o755)
     cursor = tmp / "cursor.so"
     subprocess.run(["sh", ROOT / "cursor/build.sh", cursor], check=True)
     files[LIB / "cursor.so"] = (cursor.read_bytes(), 0o755)
