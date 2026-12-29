@@ -321,6 +321,30 @@ def terminal(p):
         raise ValueError('COSMIC Terminal 软件包未就绪')
     sha=lambda path: hashlib.sha256(path.read_bytes()).hexdigest()
     key=version+' '+sha(DATA/'terminal-patch.py')+' '+sha(DATA/'terminal-build')
+    from . import native, bennu_probe
+    record=p.store/'native/terminal.json'
+    stock=Path('/usr/bin/cosmic-term')
+    key_now=native.terminal_key()
+    decision=native.menu(record,native.terminal_key,lambda: bennu_probe.probe(stock,'terminal'))
+    script=template('cosmic-term',p.h)
+    if decision=='tested':
+        script='#!/bin/sh\nexec /usr/bin/cosmic-term "$@"\n'
+    else:
+        terminal_overlay(p,path,binary,stamp,version,sha,key)
+        # Never start a stale overlay in the interval between apt and maintenance.
+        stat=out('stat','-Lc','%i:%s:%Y:%Z',str(stock))
+        if not re.fullmatch(r'[0-9:]+',stat):
+            raise ValueError('无法核实终端版本')
+        script=script.replace('if [ -n ',f'if [ "$(stat -Lc %i:%s:%Y:%Z /usr/bin/cosmic-term)" = "{stat}" ] && [ -n ')
+    if native.terminal_key()!=key_now or version!=out('dpkg-query','-W','-f='+'$'+'{source:Version}','cosmic-term'):
+        raise ValueError('终端测试期间软件包已变化')
+    p.write(p.bin/'cosmic-term',script,0o755)
+    p.launcher('com.system76.CosmicTerm')
+    p.write(p.cosmic/'com.system76.CosmicTerm/v1/font_name','"'+p.a['mono']+'"\n')
+    print('终端原生菜单检查',version,decision)
+
+
+def terminal_overlay(p,path,binary,stamp,version,sha,key):
     digest=sha(binary) if binary.is_file() else ''
     if (not stamp.exists() and version=='1.12.0~1797952096~26.04~d40b703' and
             digest=='fc281467a50d44586ccc3ac45db140e9ca4070c9efba5671ceadd3a708269691'):
@@ -342,10 +366,6 @@ def terminal(p):
             put(stamp,(key+' '+sha(binary)).encode())
     if not saved.is_file() or sha(saved)!=sha(binary):
         put(saved,binary.read_bytes(),0o700)
-    p.write(p.bin/'cosmic-term',template('cosmic-term',p.h),0o755)
-    p.launcher('com.system76.CosmicTerm')
-    p.write(p.cosmic/'com.system76.CosmicTerm/v1/font_name','"'+p.a['mono']+'"\n')
-    print('终端补丁已核对',version)
 
 
 def picker_key(version):

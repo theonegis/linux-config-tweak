@@ -80,3 +80,34 @@ class TestGreeterUS(unittest.TestCase):
         self.assertEqual(g.LOCK.read_text(), '# local')
         with self.assertRaises(ValueError):
             g.change_command(STOCK.replace(g.STOCK, 'custom'), g.STOCK, g.COMMAND)
+
+    def test_native_label_no_executable_and_revert(self):
+        g = self.g
+        old = g.check_build(g.OUT)
+        g.prepare(g.DEST)
+        marker = b'native\n'
+        sums = old[2].decode().splitlines(keepends=True)
+        sums[-1] = g.digest('greeter-us',marker)
+        g.publish(g.OUT, (marker,old[1],''.join(sums).encode()))
+        g.publish(g.DEST, g.check_build(g.OUT))
+        self.assertTrue(g.current())
+        self.assertFalse((g.DEST/'greeter-us').stat().st_mode & 0o111)
+        g.publish(g.DEST,old)
+        self.assertTrue(g.current())
+        self.assertTrue((g.DEST/'greeter-us').stat().st_mode & 0o111)
+
+    def test_upgrade_only_changes_maintenance_scripts(self):
+        g=self.g
+        g.apply(False)
+        before={p:p.read_bytes() for p in (g.CONFIG,g.LOCK,g.DEST/'greeter-us',g.DEST/'inputs')}
+        (g.DEST/'build').write_text('custom')
+        with self.assertRaises(ValueError):
+            g.upgrade_probe()
+        (g.DEST/'build').write_bytes((g.BASE/'build').read_bytes())
+        g.upgrade_probe()
+        self.assertEqual((g.DEST/'build').read_bytes(),(g.BASE/'build').read_bytes())
+        self.assertTrue(all(path.read_bytes()==data for path,data in before.items()))
+        g.systemctl.assert_called_with('start','--no-block',g.SERVICE)
+        (g.DEST/'layout.patch').write_text('custom')
+        with self.assertRaises(ValueError):
+            g.upgrade_probe()

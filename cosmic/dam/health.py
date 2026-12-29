@@ -181,6 +181,10 @@ def markdown(data):
         for name,p in row['patches'].items():
             lines.append(f"- {name}　{p['category']} · {p['purpose']} · {LABELS[p['decision']]}")
         lines.append('')
+    if data.get('native_checks'):
+        lines += ['## 其他原生功能检查','']
+        lines.extend(f'- {name}　{result}' for name,result in data['native_checks'].items())
+        lines.append('')
     lines += ['## 维护与恢复','', '本次检查符合归档条件的补丁　'+('、'.join(data['eligible']) or '无'),
               '', '运行 `dam inventory` 查看文件清单，`dam snapshots` 查看恢复点。出现未就绪时先查看 `dam logs comp`、`dam logs panel` 或 `dam logs files`。','','## 维护任务','']
     for k,v in data['tasks'].items():
@@ -208,6 +212,8 @@ def report(periodic=False):
         except (ImportError, OSError, ValueError, KeyError, TypeError, AttributeError, SyntaxError) as exc:
             data['components'] = {}
             data['error'] = '无法核验自动构建记录 '+str(exc)
+        from . import native
+        data['native_checks'] = native.summary(HOME)
         data['visual'] = visual_state(data['components'])
         evidence = observe(data['components'], read(folder/'evidence.json'))
         put(folder/'evidence.json',encode(evidence))
@@ -217,7 +223,7 @@ def report(periodic=False):
         text = markdown(data)
         # Keep upgrade events and subsequent recovery, without accumulating every timer tick.
         if not previous or data['changes'] or any(data.get(k)!=previous.get(k) for k in
-                                                  ('components','error','visual','eligible')):
+                                                  ('components','native_checks','error','visual','eligible')):
             prefix = now.strftime('%Y%m%d-%H%M%S-%f')
             put(folder/(prefix+'.json'),encode(data))
             put(folder/(prefix+'.md'),text)

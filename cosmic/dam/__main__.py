@@ -64,6 +64,9 @@ def main():
         if not script.is_file():
             raise ValueError('请先安装 COSMIC 自动维护')
         subprocess.run(['/usr/bin/python3','-B',script,'--status'],check=True)
+        from . import native
+        for name,result in native.summary(Path.home()).items():
+            print(name,result)
         from . import bennu
         info = bennu.Task(Path.home()).component()
         if info:

@@ -83,22 +83,22 @@ def check_build(folder):
     if inputs != (version + '\n' + system + recipe).encode():
         raise ValueError('系统版本或补丁已变化，需要重建')
     binary = read_output(folder / 'greeter-us', 256 * 1024 * 1024)
-    if not binary.startswith(b'\x7fELF') or sums != (system + digest('greeter-us', binary)).encode():
+    if not (binary == b'native\n' or binary.startswith(b'\x7fELF')) or sums != (system + digest('greeter-us', binary)).encode():
         raise ValueError('本地构建校验失败')
     return binary, inputs, sums
 
 
 def current():
     try:
-        check_build(DEST)
-        return os.access(DEST / 'greeter-us', os.X_OK)
+        binary, _, _ = check_build(DEST)
+        return os.access(DEST / 'greeter-us', os.X_OK) == (binary != b'native\n')
     except (ValueError, OSError):
         return False
 
 
 def publish(directory, build):
     binary, inputs, sums = build
-    write(directory / 'greeter-us', binary, 0o755)
+    write(directory / 'greeter-us', binary, 0o644 if binary == b'native\n' else 0o755)
     write(directory / 'inputs', inputs, 0o644)
     write(directory / 'checksums', sums, 0o644)
 
@@ -131,6 +131,36 @@ def user_lock(restore):
 
 def systemctl(*args):
     subprocess.run(['/usr/bin/systemctl', *args], check=True)
+
+
+def upgrade_probe(check=False):
+    """Replace only recognized maintenance scripts. Leave the login path untouched."""
+    previous = {
+        'install.py': '411b38aa3b2e89c4d05c6b8036b715944f24c7d22ffacc6c72d5a96f37724c1a',
+        'build': '5b345d1e4278778829501d93ed8cb98b20de81475c950a225dacacf82788400c',
+    }
+    if not DEST.is_dir() or DEST.is_symlink():
+        raise ValueError('未安装登录维护器')
+    for path, expected in [(UNITS/SERVICE,(BASE/SERVICE).read_bytes()),
+                           (DEST/'layout.patch',(BASE/'layout.patch').read_bytes()),
+                           (DEST/'cosmic-greeter',launcher(DEST)),(LOCK,launcher(DEST))]:
+        if path.is_symlink() or path.read_bytes()!=expected:
+            raise ValueError(f'保留现有配置 {path}')
+    changes = {}
+    for name, known in previous.items():
+        old = read_output(DEST/name, 128*1024)
+        new = (BASE/name).read_bytes()
+        if old != new:
+            if hashlib.sha256(old).hexdigest()!=known:
+                raise ValueError(f'保留本地修改 {name}')
+            changes[name] = new
+    if check:
+        print('现有维护器可单独更新原生检测')
+        return
+    prepare(DEST)
+    for name, content in changes.items():
+        write(DEST/name, content, 0o644)
+    systemctl('start','--no-block',SERVICE)
 
 
 def apply(restore):
@@ -174,6 +204,10 @@ if __name__ == '__main__':
         change_command(CONFIG.read_text(), STOCK, COMMAND)
         check_entry(LOCK, launcher(DEST))
         print('登录、锁屏共用构建与系统版本、配置匹配')
+    elif action == '--check-upgrade':
+        upgrade_probe(check=True)
+    elif action == 'upgrade-probe' and os.geteuid() == 0:
+        upgrade_probe()
     elif action == 'needs-build':
         sys.exit(1 if current() else 0)
     elif action in ('enable-lock', 'restore-lock') and os.geteuid() != 0:

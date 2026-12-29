@@ -67,6 +67,36 @@ for wrapper in "$bin/cosmic-quickshot" "$base/helpers/.local/bin/cosmic-quicksho
    install -m "$(stat -c %a "$wrapper")" maintenance/scripts/cosmic-quickshot "$wrapper"
  fi
 done
+# Upgrade an existing desktop-repair installation only as a compatible set.
+repair="$HOME/.local/lib/desktop-repair"
+if [[ -d "$repair" && ! -L "$repair" ]]; then
+  declare -A supported=(
+    [customize.py]=793db2bfef96ba707dbf941231eca5095c435cbe5bacf80f0cf5d6b6748d418e
+    [notify-build]=db816e9e376a1a02986438eb9ba11b5238c21f0e441f059b4d801db57b2b9947
+    [history-build]=85d5a1602616c5ec862973a279910ab5593e8e7d88af0b0fc62506d16de26f15
+    [maintain]=65b2752df0682c53595920bcc9ff629d89fdc99d4b85202dcfebf82729b83e9b
+  )
+  upgrade=true
+  for f in "${!supported[@]}"; do
+    if [[ -L "$repair/$f" || ! -f "$repair/$f" ]] || {
+        ! cmp -s "$repair/$f" "maintenance/scripts/desktop-repair/$f" &&
+        [[ $(sha256sum < "$repair/$f" | cut -d' ' -f1) != "${supported[$f]}" ]]
+    }; then
+      echo "保留本机 desktop-repair 脚本，需检查 $f" >&2
+      upgrade=false
+    fi
+  done
+  if "$upgrade"; then
+    for f in maintain customize.py notify-build history-build; do
+      src="maintenance/scripts/desktop-repair/$f"
+      if ! cmp -s "$src" "$repair/$f"; then
+        tmp=$(mktemp "$repair/.upgrade-XXXXXXXX")
+        install -m "$(stat -c %a "$repair/$f")" "$src" "$tmp"
+        mv -fT "$tmp" "$repair/$f"
+      fi
+    done
+  fi
+fi
 # Save the installed wrapper and its local capture backend for recovery.
 for rel in .local/bin/cosmic-quickshot .local/lib/cosmic-quickshot/cosmic-quickshot; do
  if [[ -f "$HOME/$rel" && -x "$HOME/$rel" && ! -L "$HOME/$rel" && ! -e "$base/helpers/$rel" ]]; then

@@ -31,22 +31,38 @@ done < <(patchelf --print-needed "$t/bin/rustc")
 rustc --version
 cd cosmic-greeter-*/
 test "$(dpkg-parsechangelog -S Version)" = "$version"
-patch --batch --forward -F0 -p1 < "$base/layout.patch"
 for view in src/greeter.rs src/locker.rs; do
     grep -F -A1 '.get(self.common.current_keyboard_layout)' "$view" | grep -Fq '.map(|x| x.name())'
 done
+probe_layout() {
 sed -n '/^pub struct ActiveLayout {/,/^pub struct Common</{ /^pub struct Common</!p; }' src/common.rs > "$work/check.rs"
 cat >> "$work/check.rs" <<'RS'
 fn main() {
+    let mut missing = false;
     for (layout, variant, expected) in [("us", "", "US"), ("us", "intl", "us (intl)"), ("de", "", "de")] {
         let value = ActiveLayout {layout: layout.into(), variant: variant.into(), description: String::new()};
-        assert_eq!(value.name(), expected);
+        if layout == "us" && variant.is_empty() && value.name() == "us" {
+            missing = true;
+        } else {
+            assert_eq!(value.name(), expected);
+        }
         assert_eq!(value.layout, layout);
     }
+    if missing { std::process::exit(10); }
 }
 RS
-rustc --edition 2024 "$work/check.rs" -o "$work/check"
+rustc --edition 2024 "$work/check.rs" -o "$work/check" || return 1
 "$work/check"
+
+}
+if probe_layout; then
+    # Non-executable receipt: the existing launcher selects the distro binary.
+    printf 'native\n' > "$work/greeter-us"
+else
+    result=$?
+    [[ $result == 10 ]] || exit "$result"
+patch --batch --forward -F0 -p1 < "$base/layout.patch"
+probe_layout
 tar xf vendor.tar
 export CARGO_HOME="$work/cargo"
 export LOCKSTEP_XML_PATH="$PWD/vendor/atspi-common/xml"
@@ -72,6 +88,7 @@ export CARGO_PROFILE_RELEASE_OPT_LEVEL=0 CARGO_PROFILE_RELEASE_CODEGEN_UNITS=128
 cargo build --release --frozen --offline --bin cosmic-greeter -j4
 strip -o "$work/greeter-us" target/release/cosmic-greeter
 "$work/greeter-us" --version
+fi
 test "$before" = "$(fingerprint)"
 mkdir -p "$out"
 cd "$work"
@@ -79,6 +96,6 @@ printf '%s\n' "$before" > inputs
 sha256sum /usr/bin/cosmic-greeter /usr/bin/cosmic-greeter-start greeter-us > checksums
 for file in greeter-us inputs checksums; do
     install -m644 "$file" "$out/$file.next"
-    if [[ $file == greeter-us ]]; then chmod 755 "$out/$file.next"; fi
+    if [[ $file == greeter-us && -x $file ]]; then chmod 755 "$out/$file.next"; fi
     mv -f "$out/$file.next" "$out/$file"
 done

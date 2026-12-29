@@ -38,3 +38,16 @@ sudo /usr/bin/python3 -I install.py restore
 ```
 
 如果使用过个人入口，可用普通用户执行 `/usr/bin/python3 -I install.py restore-lock` 将其移除。
+
+### 原生布局标签检测
+
+构建时先从匹配的官方源码提取 `ActiveLayout`，检查登录、锁屏使用同一方法，再编译运行三个布局用例。默认美式已显示 US、其余布局不变时跳过整个图形程序编译，并发布不可执行的 `native` 标记。启动器会直接运行系统版。仅在确认仍显示小写 us 时应用补丁并再次验证。布局接口异常或变体测试失败会终止构建。
+
+系统级执行文件不会随用户目录中的 DAM 升级。旧版用户需按本文的构建与安装流程更新一次系统维护器。已安装的新维护器在后续版本更新后会复测。
+
+已经安装原版 DAM 登录维护器时，可在本目录执行以下命令。仅更新已识别的两份维护脚本，并由现有系统服务在后台复测。保留当前登录程序、启动入口和认证配置。脚本存在本地修改时会停止。
+
+```sh
+/usr/bin/python3 -I -B install.py --check-upgrade
+sudo /usr/bin/python3 -I -B install.py upgrade-probe
+```

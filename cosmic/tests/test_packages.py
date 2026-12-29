@@ -19,9 +19,11 @@ class TestDispatch(TestCase):
             installed['cosmic-comp'] = 'unpacked\t2'
             self.assertEqual(p.publish(installed, 3, root), [])
             installed['cosmic-comp'] = 'installed\t2'
-            self.assertEqual(set(p.publish(installed, 4, root)), {'comp','drag'})
+            self.assertEqual(set(p.publish(installed, 4, root)), {'comp','drag','terminal'})
             del installed['cosmic-files']
             self.assertEqual(p.publish(installed, 5, root), ['files'])
+            installed['fcitx5'] = 'installed\t1'
+            self.assertEqual(p.publish(installed, 6, root), ['terminal'])
 
     def test_quiet_snapshot(self):
         with tempfile.TemporaryDirectory() as tmp, mock.patch.object(p,'STATE',Path(tmp)), \

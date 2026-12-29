@@ -22,7 +22,7 @@ INPUTS = {
     'notifications': ('cosmic-notifications',),
     'warp': ('warp-terminal', 'libwayland-client0:amd64'),
     'wechat': ('wechat', 'fonts-noto-color-emoji', 'libfontconfig1:amd64'),
-    'terminal': ('cosmic-term',),
+    'terminal': ('cosmic-term','fcitx5','cosmic-comp'),
     'picker': ('cosmic-launcher',),
 }
 

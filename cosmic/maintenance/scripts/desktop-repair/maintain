@@ -46,10 +46,48 @@ def snapshot():
  if kind=='wechat':fields.extend([str(sourcefont()),sha(sourcefont())])
  return version,stamp,hashlib.sha256('\n'.join(fields).encode()).hexdigest()[:24]
 version,stamp,key=snapshot()
+state=home/'.local/state/desktop-appearance-manager/native'
+if kind=='wechat':
+ sys.path.insert(0,str(root.parent/'desktop-appearance-manager'))
+ from dam.native import digit_free, SEQUENCES
+
 print(kind,key,version.replace('\n',', '),flush=True)
 def unchanged():
  if snapshot()!=(version,stamp,key):raise RuntimeError('Packages changed during build. Retry.')
 release=location/key
+def stock_font():
+ # Check the actual Noto file with HarfBuzz, never just the family name.
+ with tempfile.TemporaryDirectory(dir=location) as tmp:
+  tool=Path(tmp)/'hb'
+  run('cc',root/'hb.c','-o',tool,*read('pkg-config','--cflags','--libs','harfbuzz').split())
+  return digit_free(read(tool,sourcefont(),'0123456789'),read(tool,sourcefont(),*SEQUENCES))
+
+def decision():
+ try:
+  data=json.loads((release/'features.json').read_bytes())
+  expected={'body','font','han'}
+  if kind=='notifications':expected.update(['popup','button','cards'])
+  if (isinstance(data,dict) and set(data)==expected and
+      set(data.values())<= {'apply','upstream'}):return data
+ except (ValueError,OSError,TypeError):pass
+ return {}
+
+features={}
+if kind=='wechat':
+ try:cached=json.loads((location/'digits.json').read_bytes())
+ except (ValueError,OSError):cached=None
+ probe_key=key+sha(Path(sys.modules['dam.native'].__file__))
+ if not isinstance(cached,dict) or cached.get('key')!=probe_key or type(cached.get('pass'))!=bool:
+  cached={'key':probe_key,'pass':stock_font()}
+  unchanged()
+  atomic(location/'digits.json',json.dumps(cached).encode())
+ features={'digits':'tested' if cached['pass'] else 'apply'}
+elif kind in ('notifications','history'):
+ features=decision()
+
+def native():
+ return bool(features) and 'apply' not in features.values()
+
 def verified():
  try:return (release/'ready').read_text()==sha(release/product) and (kind=='wechat' or os.access(release/product,os.X_OK))
  except OSError:return False
@@ -71,7 +109,7 @@ def build(tmp):
   out=tmp/product
   run('python3','-B',root/'digits.py',sourcefont(),out)
   run('cc',root/'hb.c','-o',tmp/'hb',*read('pkg-config','--cflags','--libs','harfbuzz').split())
-  samples=['1️⃣','0️⃣','🎉','👍🏽','😀']
+  samples=SEQUENCES
   orig=read(tmp/'hb',sourcefont(),*samples)
   if orig!=read(tmp/'hb',out,*samples) or ' 0' in orig:raise RuntimeError('Emoji shaping mismatch')
   if read(tmp/'hb',out,'0123456789').split(':')[-1].split()!=['0']*10:raise RuntimeError('Digits still present')
@@ -81,6 +119,22 @@ def build(tmp):
   fcntl.flock(l,fcntl.LOCK_EX)
   run(root/('notify-build' if kind=='notifications' else 'history-build'),cwd=tmp)
  return tmp/product
+
+def finish(tree):
+ global features
+ if kind in ('notifications','history'):
+  unchanged()
+  release.mkdir(exist_ok=True)
+  report=tree/'features.json'
+  if report.is_file():
+   atomic(release/'features.json',report.read_bytes())
+   features=decision()
+   if not features or native()!=(tree/'all-native').exists():
+    raise ValueError('Invalid notification decisions')
+   if native():return
+  elif len(sys.argv)!=3:raise ValueError('Missing notification decisions')
+ publish(tree/product)
+
 def publish(src):
  if kind!='wechat':
   check=read('ldd','-r',src,stderr=subprocess.STDOUT)
@@ -90,20 +144,21 @@ def publish(src):
  atomic(release/product,src.read_bytes(),0o644 if kind=='wechat' else 0o755)
  atomic(release/'ready',sha(src).encode())
  atomic(release/'version',version.encode())
-if not verified():
+if not native() and not verified():
  if len(sys.argv)==3 and kind in ['history','notifications']:
   # One-time import of the matching local build during installation only.
   tree=Path(sys.argv[2]).resolve()
   pkg=packages.split()[0]
   src=next(tree.glob(pkg+'-*/'))
   if read('dpkg-parsechangelog','-l',src/'debian/changelog','-S','Version')!=version.split('=')[-1]:raise RuntimeError('Wrong build')
-  publish(tree/product)
+  finish(tree)
  else:
   cache=home/'.cache'
   cache.mkdir(exist_ok=True)
   with tempfile.TemporaryDirectory(prefix='desktop-'+kind+'.',dir=cache) as t:
-   publish(build(Path(t)))
-if not verified():raise RuntimeError('Invalid artifact')
+   build(Path(t))
+   finish(Path(t))
+if not native() and not verified():raise RuntimeError('Invalid artifact')
 unchanged()
 def desktop(name):
  dst=apps/name
@@ -115,24 +170,35 @@ def desktop(name):
 if kind=='wechat':
  folder=home/'.config/wechat-fonts'
  conf=(root/'wechat.conf').read_text().replace('/usr/share/fonts/truetype/noto/NotoColorEmoji.ttf',str(sourcefont()))
+ if native():
+  prefix,marker,_=conf.partition('  <!-- Only this WeChat instance')
+  if not marker:raise ValueError('Unknown WeChat template')
+  conf=prefix+'</fontconfig>\n'
  with tempfile.TemporaryDirectory(dir=location) as t:
   tmp=Path(t)
   (tmp/'emoji').mkdir()
-  shutil.copyfile(release/product,tmp/'emoji'/product)
+  if not native():shutil.copyfile(release/product,tmp/'emoji'/product)
   test=tmp/'test.conf'
   test.write_text(conf.replace(str(folder/'emoji'),str(tmp/'emoji')))
-  for query,want in [('emoji:charset=1f600','Chat Color Emoji'),('sans-serif:charset=0031','OPPO Sans'),('sans-serif:charset=4e2d','OPPO Sans')]:
+  for query,want in [('emoji:charset=1f600','Noto Color Emoji' if native() else 'Chat Color Emoji'),('sans-serif:charset=0031','OPPO Sans'),('sans-serif:charset=4e2d','OPPO Sans')]:
    result=read('fc-match','-f','%{family}',query,env=dict(os.environ,FONTCONFIG_FILE=str(test)))
    if want not in result:raise RuntimeError(query+' '+result)
- atomic(folder/'emoji'/product,(release/product).read_bytes())
- atomic(folder/'emoji/copyright',Path('/usr/share/doc/fonts-noto-color-emoji/copyright').read_bytes())
+ if not native():atomic(folder/'emoji'/product,(release/product).read_bytes())
+ if not native():atomic(folder/'emoji/copyright',Path('/usr/share/doc/fonts-noto-color-emoji/copyright').read_bytes())
+ unchanged()
  atomic(folder/'fonts.conf',conf.encode())
  desktop('wechat.desktop')
 else:
  template=(root/('warp-entry' if kind=='warp' else 'notify-entry')).read_text()
  if kind=='history':template=template.replace('/usr/bin/cosmic-notifications','/usr/bin/cosmic-applet-notifications')
  script=template.replace('@FILE@',str(release/product)).replace('@STAMP@',stamp)
+ if native():script='#!/bin/sh\nexec '+paths.split()[0]+' "$@"\n'
  run('sh','-n',input=script,text=True)
+ unchanged()
  atomic(bin/Path(paths.split()[0]).name,script.encode(),0o755)
  if kind=='warp':desktop('dev.warp.Warp.desktop')
-print('Verified',kind,key,flush=True)
+if features:
+ target=folder/'fonts.conf' if kind=='wechat' else bin/Path(paths.split()[0]).name
+ report=dict(key=key,packages=version,features=features,sha256=sha(target))
+ atomic(state/(kind+'.json'),json.dumps(report,sort_keys=True).encode(),0o600)
+print('Verified',kind,key,features,flush=True)
