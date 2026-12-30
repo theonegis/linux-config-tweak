@@ -180,7 +180,6 @@
   },
   "desktop": {
     "com.system76.CosmicAppLibrary.desktop": "view-app-grid",
-    "com.system76.CosmicAppletNetwork.desktop": "com.system76.CosmicAppletNetwork-symbolic",
     "com.system76.CosmicLauncher.desktop": "a-boy-and-his-blob",
     "com.system76.CosmicWorkspaces.desktop": "workspace-overview",
     "local.Colloid.TopbarAppLibrary.desktop": "view-app-grid-symbolic",

@@ -20,7 +20,6 @@ USER = {
     'theme': ('COSMIC 主题','明暗图标、原有圆角和 Colloid 资源'),
     'flatpak': ('Flatpak 外观','字体、图标及 Status Hub 兼容配置'),
     'app-profiles': ('应用专项配置','QQ、腾讯会议、ChatGPT、Aurora PDF 和 WordCraft'),
-    'picker': ('旧版应用切换器','仅用于尚未安装 COSMIC Switcher 的桌面'),
     'terminal': ('COSMIC Terminal','Wayland 菜单补丁和版本适配'),
     'fcitx': ('Fcitx 基础环境','开机启动、输入法顺序、按应用记忆和输入环境'),
     'session': ('桌面与终端语言','中文界面、终端英文和关机日志重定向'),
@@ -184,9 +183,6 @@ class Policy:
             self.write(root/'icon_theme','"'+selected+'"')
             self.write(root/'corner_radii',template('corner_radii',self.h))
         self.gtk('icon-theme',icon)
-        wings = self.text(self.cosmic/'com.system76.CosmicPanel.Panel/v1/plugins_wings')
-        if '"local.Tabler.TopbarNetwork"' not in wings:
-            self.write(self.lib/'colloid-wifi/launch',template('launch',self.h),0o755)
         # Standalone installs without our Colloid maintenance hook still recover.
         helper = self.lib/'cosmic-colloid-icons/maintain'
         if 'from dam.icon_resources import restore' not in self.text(helper):
@@ -376,55 +372,10 @@ def terminal_overlay(p,path,binary,stamp,version,sha,key):
         put(saved,binary.read_bytes(),0o700)
 
 
-def picker_key(version):
-    return ' '.join([version]+[hashlib.sha256((DATA/name).read_bytes()).hexdigest()
-                              for name in ('picker.patch','picker-build')])
-
-
-def picker(p):
-    if 'local.cosmic.Switcher' in p.text(p.bin/'dam-window-picker'):
-        print('COSMIC Switcher 已接管快捷键，跳过旧版构建')
-        return
-    binary=p.lib/'desktop-appearance-manager/window-picker'
-    stamp=p.store/'picker-version'
-    saved=p.assets/'window-picker'
-    p.write(p.bin/'dam-window-picker',(DATA/'dam-window-picker').read_bytes(),0o755)
-    def version():
-        return out('dpkg-query','-W','-f='+'$'+'{source:Version}','cosmic-launcher')
-    current=version()
-    if not current or not Path('/usr/bin/cosmic-launcher').exists():
-        raise ValueError('COSMIC Launcher 软件包未就绪')
-    key=picker_key(current)
-    def valid(path):
-        if not path.is_file() or not stamp.exists():
-            return False
-        with path.open('rb') as fp:
-            return p.text(stamp)==key+' '+hashlib.file_digest(fp,'sha256').hexdigest()
-    if not valid(binary) or not os.access(binary,os.X_OK):
-        if valid(saved):
-            data=saved.read_bytes()
-        else:
-            cache=p.h/'.cache/dam-picker'
-            cache.mkdir(parents=True,exist_ok=True)
-            with tempfile.TemporaryDirectory(dir=cache) as temp:
-                run(DATA/'picker-build',current,cwd=temp)
-                data=(Path(temp)/'window-picker').read_bytes()
-                if current!=version() or not data.startswith(b'\x7fELF'):
-                    raise ValueError('构建时 Launcher 版本或输出发生变化')
-        p.write(binary,data,0o755)
-        put(stamp,(key+' '+hashlib.sha256(data).hexdigest()).encode())
-        run('systemctl','--user','try-restart','dam-picker.service')
-    if not valid(saved):
-        put(saved,binary.read_bytes(),0o700)
-    print('窗口列表补丁已核对',current)
-
-
 def maintain(key):
     p=Policy(Path.home())
     if key=='terminal':
         terminal(p)
-    elif key=='picker':
-        picker(p)
     elif key in USER:
         getattr(p,key.replace('-','_'))()
     else:

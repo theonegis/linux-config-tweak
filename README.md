@@ -21,6 +21,13 @@ Umbriel 中的文件管理器使用 Luciole，终端使用 Kitty，编辑器常�
 - Umbriel下对Fcitx5 SVG主题支持在某些APP下有问题，修改启动环境可以修复
 `Exec=env -u QT_IM_MODULES -u GTK_IM_MODULE QT_QPA_PLATFORM=wayland QT_IM_MODULE=text-input-unstable-v3 /usr/bin/wechat %U`
 
+## COSMIC 桌面外观管理器
+
+[Desktop Appearance Manager（DAM）](cosmic/README.md) 按当前页面加载数据，查看记录时跳过应用扫描和服务查询。定时检查与文件变化检测共用任务清单，仍可分别开关。
+
+- 运行 `dam tasks` 查看应用网格、Search Light 和窗口切换器的常驻状态。窗口切换由 [Switcher](https://github.com/theonegis/cosmic-extensions/tree/main/cosmic-switcher) 负责，网络图标和通知历史由 [Tabler](https://github.com/theonegis/cosmic-extensions/tree/main/cosmic-tabler-icons) 一起维护，通知弹窗保持独立。
+- `dam snapshot` 在恢复内容未变化时复用上次手动快照，恢复前的撤销点独立保留。`dam backup` 只导出仍被引用的原始启动项，跳过历史调试备份。
+
 ## COSMIC 手势和窗口切换
 
 [桌面外观管理器（DAM）](cosmic/README.md) 维护[触控板手势](cosmic/maintenance/scripts/cosmic-local-build/README.md)和 [COSMIC Switcher](https://github.com/theonegis/cosmic-extensions/tree/main/cosmic-switcher)。Alt+Tab 等比预览所有工作区的窗口，Super+Tab 按应用图标切换。

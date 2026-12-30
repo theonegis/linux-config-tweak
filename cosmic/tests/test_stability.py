@@ -1,10 +1,12 @@
 import json
 from pathlib import Path
+import tarfile
 import tempfile
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-from dam import health as h, recovery as r
+from dam import health as h, recovery as r, system
 
 
 class Stability(unittest.TestCase):
@@ -46,6 +48,49 @@ class Stability(unittest.TestCase):
         r.restore(key,True)
         self.assertFalse((self.home/flag).exists())
         self.assertEqual(self.file.read_text(),'original')
+
+    def test_identical_recovery_point_and_overlay_scope(self):
+        key = self.snap(self.name)
+        self.assertEqual(self.snap(self.name), key)
+        self.file.write_text('changed')
+        self.assertNotEqual(self.snap(self.name), key)
+        for name in ('.local/lib/cosmic-app-grid/cosmic-overlays',
+                     '.local/lib/cosmic-search-light/native.sha256',
+                     '.config/cosmic-search-light/frequent-count'):
+            self.assertEqual(r.safe(name, r.patterns()), self.home/name)
+        with self.assertRaises(ValueError):
+            r.safe('.local/state/cosmic-search-light/frequent.json',r.patterns())
+
+    def test_export_only_referenced_originals(self):
+        original = 'backup/' + 'a' * 64 + '.desktop'
+        folder = h.STATE/'backup'
+        folder.mkdir(parents=True)
+        (h.STATE/original).write_text('original')
+        (folder/('b' * 64 + '.desktop')).write_text('unused')
+        (folder/'old-test').write_text('obsolete')
+        manager = SimpleNamespace(home=self.home, state=h.STATE, cfg=self.file,
+                                  db=h.STATE/'db', apps=self.home/'apps',
+                                  data={'owned': {'app': {'backup': original}}},
+                                  target=lambda name: self.home/name)
+        with tarfile.open(system.backup(manager)) as archive:
+            names = [name for name in archive.getnames() if '/backup/' in name]
+            self.assertEqual(names, [str((h.STATE/original).relative_to(self.home))])
+
+    def test_preview_older_snapshot_with_retired_switches(self):
+        name = '.local/lib/colloid-wifi/launch'
+        path = self.home/name
+        path.parent.mkdir(parents=True)
+        path.write_text('old')
+        key = r.save(dict(files={name:r.describe(path)},packages=h.versions(),
+                          triggers={'cosmic-local-build@wifi.path':False,'dam-dwt.timer':False}), '恢复前')
+        path.unlink()
+        with patch.object(r, 'triggers', return_value={}):
+            r.restore(key,with_triggers=True)
+            self.assertFalse(path.exists())
+            bad = r.save(dict(files={},packages=h.versions(),
+                              triggers={'cosmic-local-build@wifi.path':True}), '恢复前')
+            with self.assertRaises(ValueError):
+                r.restore(bad,with_triggers=True)
 
     def test_integrity_and_dedup(self):
         self.snap(self.name)

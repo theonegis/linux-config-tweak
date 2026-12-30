@@ -3,7 +3,6 @@ Description=Watch theme changes
 [Path]
 Unit=dam-events@theme.service
 PathChanged=%h/.local/state/desktop-appearance-manager/packages/theme
-PathChanged=%h/.local/lib/colloid-wifi/launch
 PathChanged=%h/.local/share/icons/Colloid/index.theme
 PathChanged=%h/.config/cosmic/com.system76.CosmicTheme.Light/v2/icon_theme
 PathChanged=%h/.config/cosmic/com.system76.CosmicTheme.Light/v2/corner_radii

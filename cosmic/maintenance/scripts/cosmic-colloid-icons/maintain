@@ -72,7 +72,7 @@ for name,icon in m['desktop'].items():
  if '[Desktop Entry]' not in current:current=original
  # Keep new distribution metadata when refreshing the original launchers.
  system=Path('/usr/share/applications')/name
- if current==original and system.is_file() and name!='com.system76.CosmicAppletNetwork.desktop':
+ if current==original and system.is_file():
   current=system.read_text()
  def setfield(s,key,val):
   header,entry=s.split('[Desktop Entry]',1)
@@ -80,10 +80,7 @@ for name,icon in m['desktop'].items():
   if re.search('^'+key+'=',group,re.M):group=re.sub('^'+key+'=.*$',lambda _:key+'='+val,group,flags=re.M)
   else:group='\n'+key+'='+val+group
   return header+'[Desktop Entry]'+group+('' if rest is None else '\n['+rest)
- if name.endswith('AppletNetwork.desktop'):
-  if (home/'.local/lib/colloid-wifi/launch').is_file():
-   current=setfield(current,'Exec',str(home/'.local/lib/colloid-wifi/launch'))
- else:current=setfield(current,'Icon',icon)
+ current=setfield(current,'Icon',icon)
  if name.startswith('local.Colloid.'):
   current=setfield(current,'Exec',re.search('^Exec=(.*)$',original,re.M)[1])
  text(p,current)

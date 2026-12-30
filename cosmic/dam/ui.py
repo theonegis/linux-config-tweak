@@ -30,9 +30,13 @@ class Screen:
 
     def refresh(self):
         self.m.reload()
-        self.m.discover()
-        self.states=system.status()
-        self.checks=system.check(self.m)
+        if self.page in (0, 1):
+            self.m.discover()
+        if self.page == 0:
+            self.checks=system.check(self.m)
+        elif self.page == 2:
+            self.faults={key:system.audit.inspect(key) for key in system.policy.P2}
+            self.states=system.status(self.faults)
 
     def rows(self):
         if self.log is not None:
@@ -88,7 +92,7 @@ class Screen:
             hints='Enter 检查    L 日志    T 暂停 / 启用    R 刷新    Q 退出'
             if selected in system.policy.P2:
                 hints='Enter 巡检   F 确认修复   L 日志   T 暂停 / 启用   Q 退出'
-                faults=system.audit.inspect(selected)
+                faults=self.faults[selected]
                 if faults:desc='待确认 · '+'、'.join(faults)
         else:
             heading='最近变更   ·   自动扫描与应用规则'

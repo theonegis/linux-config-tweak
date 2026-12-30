@@ -11,8 +11,7 @@ kind=sys.argv[1]
 spec={
  'warp':('warp-terminal libwayland-client0:amd64','/usr/bin/warp-terminal /usr/lib/x86_64-linux-gnu/libwayland-client.so.0','corners.inc warp-build fetch','libwayland-client.so.0'),
  'wechat':('wechat fonts-noto-color-emoji libfontconfig1','/usr/bin/wechat','digits.py hb.c wechat.conf','ChatColorEmoji.ttf'),
- 'notifications':('cosmic-notifications','/usr/bin/cosmic-notifications','notify-build customize.py fetch','cosmic-notifications'),
- 'history':('cosmic-applets','/usr/bin/cosmic-applet-notifications','history-build customize.py fetch','cosmic-applet-notifications')}
+ 'notifications':('cosmic-notifications','/usr/bin/cosmic-notifications','notify-build customize.py fetch','cosmic-notifications')}
 packages,paths,recipes,product=spec[kind]
 location=root/'releases'/kind
 location.mkdir(parents=True,exist_ok=True)
@@ -82,7 +81,7 @@ if kind=='wechat':
   unchanged()
   atomic(location/'digits.json',json.dumps(cached).encode())
  features={'digits':'tested' if cached['pass'] else 'apply'}
-elif kind in ('notifications','history'):
+elif kind=='notifications':
  features=decision()
 
 def native():
@@ -117,12 +116,12 @@ def build(tmp):
  # A single offline Rust build at a time, including during large OS upgrades.
  with (root/'releases/.rust.lock').open('w') as l:
   fcntl.flock(l,fcntl.LOCK_EX)
-  run(root/('notify-build' if kind=='notifications' else 'history-build'),cwd=tmp)
+  run(root/'notify-build',cwd=tmp)
  return tmp/product
 
 def finish(tree):
  global features
- if kind in ('notifications','history'):
+ if kind=='notifications':
   unchanged()
   release.mkdir(exist_ok=True)
   report=tree/'features.json'
@@ -145,7 +144,7 @@ def publish(src):
  atomic(release/'ready',sha(src).encode())
  atomic(release/'version',version.encode())
 if not native() and not verified():
- if len(sys.argv)==3 and kind in ['history','notifications']:
+ if len(sys.argv)==3 and kind=='notifications':
   # One-time import of the matching local build during installation only.
   tree=Path(sys.argv[2]).resolve()
   pkg=packages.split()[0]
@@ -190,7 +189,6 @@ if kind=='wechat':
  desktop('wechat.desktop')
 else:
  template=(root/('warp-entry' if kind=='warp' else 'notify-entry')).read_text()
- if kind=='history':template=template.replace('/usr/bin/cosmic-notifications','/usr/bin/cosmic-applet-notifications')
  script=template.replace('@FILE@',str(release/product)).replace('@STAMP@',stamp)
  if native():script='#!/bin/sh\nexec '+paths.split()[0]+' "$@"\n'
  run('sh','-n',input=script,text=True)

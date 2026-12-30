@@ -12,6 +12,36 @@ class TestEfficiency(TestCase):
         self.addCleanup(t.cleanup)
         self.root = Path(t.name)
 
+    def test_refresh_only_loads_visible_page(self):
+        from dam.ui import Screen
+        manager=mock.Mock()
+        with mock.patch.object(system,'check') as check, \
+             mock.patch.object(system,'status') as status, \
+             mock.patch.object(system.audit,'inspect',return_value=[]) as inspect:
+            screen=Screen(None,manager)
+            check.assert_called_once_with(manager)
+            status.assert_not_called()
+            screen.key('2',None)
+            self.assertEqual(manager.discover.call_count,2)
+            screen.key('3',None)
+            status.assert_called_once_with({key:[] for key in system.policy.P2})
+            self.assertEqual(inspect.call_count,len(system.policy.P2))
+            screen.key('4',None)
+            self.assertEqual(manager.discover.call_count,2)
+            self.assertEqual(manager.reload.call_count,4)
+            check.assert_called_once()
+            status.assert_called_once()
+
+    def test_independent_path_and_timer_selection(self):
+        from dam import dispatch
+        units = ('  dam-policy@theme.timer loaded active waiting\n'
+                 'dam-policy@fonts.path\tloaded active waiting\n'
+                 'dam-scan.path loaded active waiting\n')
+        with mock.patch.object(performance,'ctl',return_value=units):
+            self.assertEqual(dispatch.enabled('theme'), {'fonts'})
+            self.assertEqual(performance.active_timers('theme'), {'theme'})
+            self.assertEqual(dispatch.enabled('scan'), {'scan'})
+
     def test_unrelated_does_not_wake_policies(self):
         d = {'cosmic-comp':'installed\t1','fcitx5':'installed\t1'}
         packages.publish(d, 1, self.root)
@@ -36,7 +66,7 @@ class TestEfficiency(TestCase):
     def test_watcher_only(self):
         for k in ('shortcuts','dwt'):
             self.assertEqual(system.triggers(k),['dam-'+k+'.path'])
-        self.assertEqual(len(performance.BUILD),13)
+        self.assertEqual(len(performance.BUILD),10)
 
     def test_stamp_reuses_same_read_and_not_replacement(self):
         from dam.shared import Digest

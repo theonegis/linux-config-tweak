@@ -20,22 +20,14 @@ install -d -m755 "$base/bennu"
 install -m644 bennu/{dot-hidden.patch,launcher,README.md} "$base/bennu/"
 install -m644 profile.toml "$base/"
 install -d -m755 "$base/policy"
-picker=true
-if grep -Fqs 'local.cosmic.Switcher' "$bin/dam-window-picker"; then
- picker=false
-fi
 for asset in policy/*; do
- if ! "$picker" && [[ $asset == policy/dam-window-picker ]]; then
-   install -m755 "$bin/dam-window-picker" "$base/policy/"
+ if [[ $asset == policy/qq.conf || $asset == policy/wemeet.conf ]]; then
+   python3 -B -m dam.app_fonts "$asset" > "$base/$asset"
  else
-   if [[ $asset == policy/qq.conf || $asset == policy/wemeet.conf ]]; then
-     python3 -B -m dam.app_fonts "$asset" > "$base/$asset"
-   else
-     install -m644 "$asset" "$base/policy/"
-   fi
+   install -m644 "$asset" "$base/policy/"
  fi
 done
-chmod 755 "$base/policy/terminal-build" "$base/policy/picker-build"
+chmod 755 "$base/policy/terminal-build"
 state="$HOME/.local/state/desktop-appearance-manager"
 mkdir -p "$state/alerts" "$state/resources"
 chmod 700 "$state/alerts" "$state/resources"
@@ -58,7 +50,7 @@ fi
 mv "$memory/focus.new" "$memory/focus"
 install -m755 maintenance/scripts/cosmic-input-memory/remember.py "$memory/"
 install -m644 maintenance/systemd/cosmic-input-memory.service "$units/"
-install -m644 units/dam-picker.service units/dam-window.service units/dam-policy@*.{path,timer,service} units/dam-audit@* "$units/"
+install -m644 units/dam-window.service units/dam-policy@*.{path,timer,service} units/dam-audit@* "$units/"
 if [[ ! -e "$cfg/profile.toml" ]]; then install -m600 profile.toml "$cfg/"; fi
 if [[ ! -e "$cfg/shortcuts.ron" ]]; then install -m600 shortcuts.ron "$cfg/"; fi
 # Leave any existing monitor launcher (including a user symlink) intact.
@@ -77,12 +69,20 @@ if [[ -d "$repair" && ! -L "$repair" ]]; then
   declare -A supported=(
     [customize.py]=793db2bfef96ba707dbf941231eca5095c435cbe5bacf80f0cf5d6b6748d418e
     [notify-build]=db816e9e376a1a02986438eb9ba11b5238c21f0e441f059b4d801db57b2b9947
-    [history-build]=85d5a1602616c5ec862973a279910ab5593e8e7d88af0b0fc62506d16de26f15
     [maintain]=65b2752df0682c53595920bcc9ff629d89fdc99d4b85202dcfebf82729b83e9b
   )
   if [[ -f "$repair/maintain" && $(sha256sum < "$repair/maintain" | cut -d' ' -f1) == 59dd00895f97562c00a0f829b03bd45e621c7f66e92dc40e635946cb4ba77a73 ]]; then
     supported[maintain]=59dd00895f97562c00a0f829b03bd45e621c7f66e92dc40e635946cb4ba77a73
   fi
+  for name in maintain notify-build; do
+    case $name in
+      maintain) previous=b13cd11e8ea8cc1979a9e814b6117cc7c21ea91e39861a66fba51761266f356b ;;
+      notify-build) previous=4e6467bfbef4ad9a59643f9cae4669ae84dde39a4e5d7d872d17fa10970ee46e ;;
+    esac
+    if [[ -f "$repair/$name" && $(sha256sum < "$repair/$name" | cut -d' ' -f1) == "$previous" ]]; then
+      supported[$name]=$previous
+    fi
+  done
   upgrade=true
   for f in "${!supported[@]}"; do
     if [[ -L "$repair/$f" || ! -f "$repair/$f" ]] || {
@@ -103,7 +103,7 @@ if [[ -d "$repair" && ! -L "$repair" ]]; then
         if cmp -s "$tmp" "$repair/wechat.conf"; then unlink "$tmp"; else mv -fT "$tmp" "$repair/wechat.conf"; fi
       fi
     fi
-    for f in maintain customize.py notify-build history-build; do
+    for f in maintain customize.py notify-build; do
       src="maintenance/scripts/desktop-repair/$f"
       if ! cmp -s "$src" "$repair/$f"; then
         tmp=$(mktemp "$repair/.upgrade-XXXXXXXX")
@@ -127,9 +127,7 @@ install -m644 units/dam-performance.* units/dam-batch@.service units/dam-events@
 for builder in cosmic-local-build@ desktop-repair@; do
   install -Dm644 units/cosmic-local-build@.service.d/dam-report.conf "$units/$builder.service.d/dam-report.conf"
 done
-for builder in dam-policy@terminal dam-policy@picker; do
-  install -Dm644 units/dam-policy@terminal.service.d/dam-report.conf "$units/$builder.service.d/dam-report.conf"
-done
+install -Dm644 units/dam-policy@terminal.service.d/dam-report.conf "$units/dam-policy@terminal.service.d/dam-report.conf"
 # Keep older locally installed theme variants intact. Only splice into known scripts.
 python3 -B -m dam.icon_resources
 # Leave an explicitly paused Bennu task paused on reinstall.
@@ -183,11 +181,6 @@ if [[ -f "$HOME/.config/input-remapper-2/presets/AT Translated Set 2 keyboard/Ca
  systemctl --user start dam-caps.service
 fi
 jobs=(dam-policy@{fonts,cursor,theme,flatpak,app-profiles,terminal,fcitx,session} dam-audit@{shell,boot,mirrors})
-if "$picker"; then
- jobs+=(dam-policy@picker)
-else
- systemctl --user disable --now dam-policy@picker.path dam-policy@picker.timer
-fi
 for job in "${jobs[@]}";do
  systemctl --user enable --now "$job.path" "$job.timer"
 done

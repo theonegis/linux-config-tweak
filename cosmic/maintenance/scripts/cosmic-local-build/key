@@ -1,16 +1,11 @@
 #!/bin/sh
 set -eu
-code=""
-case "$1" in
-wifi) set -- cosmic-applets; base=$(dirname "$(realpath "$0")"); code=$(cd "$base" && sha256sum wifi.patch wifi_strength.rs folder-wifi-symbolic.svg) ;;
-drag) set -- libinput10:amd64 cosmic-comp
-      base=$(dirname "$(realpath "$0")")
-      code=$(cd "$base" && sha256sum drag.c swipe.h drag.patch contacts.patch five.patch drag-build testdrag.c testfive.c test.c)
-      ;;
-*) exit 1 ;;
-esac
+[ "$1" = drag ] || exit 1
+set -- libinput10:amd64 cosmic-comp
+base=$(dirname "$(realpath "$0")")
+code=$(cd "$base" && sha256sum drag.c swipe.h drag.patch contacts.patch five.patch drag-build testdrag.c testfive.c test.c)
 versions=$(/usr/bin/dpkg-query -W -f='${db:Status-Status} ${binary:Package}=${Version}\n' "$@")
 [ "$(printf '%s\n' "$versions" | grep -c '^installed ')" = "$#" ] || exit 1
-if [ -n "$code" ]; then versions="$versions
-$code"; fi
+versions="$versions
+$code"
 printf '%s\n' "$versions" | /usr/bin/sha256sum | cut -c1-24

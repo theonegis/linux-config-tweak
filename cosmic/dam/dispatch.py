@@ -36,9 +36,7 @@ def fingerprint(unit):
 
 
 def inputs(group):
-    if group == 'scan':
-        return {'scan':fingerprint('dam-scan.path')}
-    return {k:fingerprint('dam-policy@'+k+'.path') for k in performance.BATCH[group]}
+    return {key:fingerprint(unit) for unit,key in performance.trigger_units(group, 'path').items()}
 
 
 def remember(key, value):
@@ -53,12 +51,7 @@ def seed():
 
 
 def enabled(group):
-    paths = {'dam-scan.path':'scan'} if group == 'scan' else {
-        'dam-policy@'+k+'.path':k for k in performance.BATCH[group]}
-    output = performance.ctl('list-units','--state=active','--plain',
-                             '--no-legend','--no-pager',*paths)
-    return {paths[line.split()[0]] for line in output.splitlines()
-            if line.split() and line.split()[0] in paths}
+    return performance.active_triggers(group, 'path')
 
 
 def installing():
@@ -177,12 +170,11 @@ def pending_report():
 def finish_policy(key, result):
     # The half-hour timer also checks unchanged binaries. Keep the final result
     # of each rebuild, all failures, and the first successful recovery.
-    if key not in ('terminal','picker'):
+    if key != 'terminal':
         raise ValueError('未知构建任务')
     root = health.STATE
     lib = Path.home()/'.local/lib'
-    binary = (lib/'cosmic-term-overlay/cosmic-term' if key=='terminal'
-              else lib/'desktop-appearance-manager/window-picker')
+    binary = lib/'cosmic-term-overlay/cosmic-term'
     files = (root/'packages'/key, root/(key+'-version'),root/'native'/(key+'.json'), binary)
     signature = json.dumps([result,*map(metadata,files)]).encode()
     last = root/'events'/('result-'+key)

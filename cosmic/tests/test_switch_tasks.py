@@ -8,7 +8,8 @@ class SwitchTasks(unittest.TestCase):
     def test_independent_units(self):
         self.assertEqual(system.triggers('drag'), [
             'cosmic-local-build@drag.timer', 'cosmic-local-build@drag.path'])
-        for key, unit in [('window', 'dam-window.service'), ('switcher', 'cosmic-switcher.service')]:
+        for key, unit in [('window', 'dam-window.service'), ('switcher', 'cosmic-switcher.service'),
+                          ('grid', 'cosmic-app-grid.service'), ('light', 'cosmic-search-light.service')]:
             self.assertEqual(system.triggers(key), [unit])
             with patch.object(system.subprocess, 'run') as run:
                 run.return_value.returncode = 0

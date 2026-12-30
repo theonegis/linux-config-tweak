@@ -31,12 +31,19 @@ def ctl(*args):
     return subprocess.run(['systemctl','--user',*args],capture_output=True,text=True,
                           timeout=35,check=True).stdout
 
+def trigger_units(group, suffix):
+    if group == 'scan':
+        return {f'dam-scan.{suffix}':'scan'}
+    return {f'dam-policy@{key}.{suffix}':key for key in BATCH[group]}
+
+def active_triggers(group, suffix):
+    units = trigger_units(group, suffix)
+    output = ctl('list-units','--state=active','--plain','--no-legend','--no-pager',*units)
+    return {units[fields[0]] for line in output.splitlines()
+            if (fields := line.split()) and fields[0] in units}
+
 def active_timers(group):
-    keys=BATCH[group]
-    timers = ['dam-policy@'+key+'.timer' for key in keys]
-    active = set(line.split()[0] for line in ctl('list-units','--state=active','--plain',
-                 '--no-legend','--no-pager',*timers).splitlines() if line.split())
-    return {k for k,t in zip(keys,timers) if t in active}
+    return active_triggers(group, 'timer')
 
 def run_batch(group, selected=None):
     from . import policy

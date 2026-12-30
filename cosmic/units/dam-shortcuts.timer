@@ -1,7 +1,0 @@
-[Unit]
-Description=Recheck COSMIC keyboard shortcuts
-[Timer]
-OnStartupSec=30s
-OnUnitInactiveSec=30min
-[Install]
-WantedBy=timers.target

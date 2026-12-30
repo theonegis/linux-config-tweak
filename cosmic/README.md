@@ -2,6 +2,12 @@
 
 在终端运行 `dam`，或在启动器搜索「桌面外观管理器」。关闭 TUI 后，用户级 systemd 仍会处理新应用。无需常驻窗口。
 
+总览页检查外观与输入配置，应用页扫描程序，维护页查询任务状态，记录页只读取已有记录。按 R 刷新当前页。维护页复用当次巡检结果，确认修复前重新检查。定时检查与文件变化检测共用任务清单，保留各自的开关。
+
+## 常驻面板和构建
+
+`dam tasks` 同时列出 `grid`（应用网格）、`light`（Search Light）和 `switcher`。例如 `dam logs grid` 可以查看网格的启动日志。直接管理已有的用户服务，保留各自的快捷键和配置。新图形界面使用 Rust，安装和自动维护统一使用 Release 构建。开发测试可以单独使用调试版。
+
 ## 日常操作
 
 | 页面 | 操作 |
@@ -49,7 +55,7 @@ dam tasks
 
 重复安装会刷新程序副本并启用扫描，保留个人配置。运行中的 TUI 需重新打开。调整通用规则请编辑 `~/.config/desktop-appearance-manager/profile.toml`，再执行 `dam scan`。仓库中的 profile.toml 是初始模板。此配置不会安装字体或改写整个桌面主题。
 
-维护页直接管理本机已有的 Colloid、WowType、Warp、微信、通知弹窗和历史、Tabler 顶栏图标、COSMIC 面板、Wi-Fi、触控板手势和输入法状态记忆服务。它们沿用各自的触发器和日志。启用状态不代表上次编译成功。可用 `dam run warp` 触发检查，用 `dam logs warp` 查看结果。
+维护页直接管理本机已有的 Colloid、WowType、Warp、微信、通知弹窗、Tabler 顶栏图标（含 Wi-Fi 和通知历史）、COSMIC 面板、触控板手势和输入法状态记忆服务。它们沿用各自的触发器和日志。启用状态不代表上次编译成功。可用 `dam run warp` 触发检查，用 `dam logs warp` 查看结果。
 
 `maintenance/scripts` 与 `maintenance/systemd` 保存本机维护源码和服务快照，部分路径以 `@HOME@` 表示。用户安装脚本会部署管理器、用户策略、巡检、快捷键与窗口切换，不覆盖这些独立构建任务。迁移到新机器还需另行准备原服务、补丁构建环境、字体、主题资源及依赖。
 
@@ -57,7 +63,7 @@ dam tasks
 
 用 `dam patches` 只读查看合成器、面板、文件窗口、桌面图标及 Bennu 的构建记录。它会检查安装包、配方、二进制和启动开关。此处显示下一次启动会使用的版本，已打开的窗口不会切换。用 `dam logs drag` 查看独立的触控板原版对照。
 
-用户会话由 `dam-packages.path` 统一监听 dpkg。短时任务等待状态文件稳定，读取一次软件包清单，只有输入改变时才更新对应的构建标记。合成器包也影响触控板，cosmic-applets 同时涉及 Tabler 和旧版网络、通知历史。标记由各自已启用的路径单元接收，暂停的任务不会因此启动。独立的程序文件、配置及 Flatpak 监听仍然生效。扫描和策略任务接收通用标记，保留同版本重装和新应用适配。登录和定时检查继续兜底，耗时任务沿用共享构建锁。系统级登录与硬件维护仍由系统服务管理。
+用户会话由 `dam-packages.path` 统一监听 dpkg。短时任务等待状态文件稳定，读取一次软件包清单，只有输入改变时才更新对应的构建标记。合成器包也影响触控板，cosmic-applets 由 Tabler 统一处理网络图标和通知历史。标记由各自已启用的路径单元接收，暂停的任务不会因此启动。独立的程序文件、配置及 Flatpak 监听仍然生效。扫描和策略任务接收通用标记，保留同版本重装和新应用适配。登录和定时检查继续兜底，耗时任务沿用共享构建锁。系统级登录与硬件维护仍由系统服务管理。
 
 在本机迁移时先装新版 DAM 的单元和命令，再同步 cosmic-auto-build。独立维护脚本仍需单独部署。安装器只接管内容匹配的旧监听模板。可用 `systemctl --user status dam-packages.path` 检查入口，用 `journalctl --user -u dam-packages.service -n 20` 核对最近的软件包变化。恢复旧版时，需要把路径单元和调度程序一起回退。
 
@@ -68,7 +74,7 @@ dam tasks
 | 命令 | 作用 |
 | --- | --- |
 | `dam inventory` | 更新 reports/inventory.md 和 inventory.json，列出受管文件、摘要、权限、任务、补丁、软件包及只读参考项 |
-| `dam snapshot` | 生成清单和独立编号的用户恢复点。相同内容共用一份 SHA-256 对象 |
+| `dam snapshot` | 生成清单和用户恢复点。恢复内容与上次相同时复用编号，文件按 SHA-256 去重 |
 | `dam snapshots` | 列出本机恢复点，包括实际恢复前自动生成的撤销点 |
 | `dam restore 编号` | 校验快照和路径，预览即将恢复的文件。加 `--apply` 才会写入 |
 | `dam restore 编号 --config-only` | 仅处理用户配置和登记信息，可跨软件包版本使用 |
@@ -79,7 +85,7 @@ dam tasks
 
 ### 升级和归档
 
-相关包变化、包检查失败和构建结束（成功或失败）由 dam-report.path 合并触发 dam-report.service。终端和旧版切换器的定期核对在产物和结果均未变化时跳过报告。归档请求复用这次核验。核验期间收到的构建结果会触发下一轮。报告记录下次启动的候选程序，当前运行中的程序不受影响。版本或核心状态变化会留下带时间戳的历史报告。视觉对照使用定制的合成器、桌面图标、Switcher 和 Search Light 磨砂库。检测到这些程序变化时提示重测，完整测试按需运行。
+相关包变化、包检查失败和构建结束（成功或失败）由 dam-report.path 合并触发 dam-report.service。终端的定期核对在产物和结果均未变化时跳过报告。归档请求复用这次核验。核验期间收到的构建结果会触发下一轮。报告记录下次启动的候选程序，当前运行中的程序不受影响。版本或核心状态变化会留下带时间戳的历史报告。视觉对照使用定制的合成器、桌面图标、Switcher 和 Search Light 磨砂库。检测到这些程序变化时提示重测，完整测试按需运行。
 
 首次安装新版 cosmic-auto-build 后，用 `dam visual --baseline` 显式建立基准。之后直接用 `dam visual` 做比较。确认界面变化符合预期后，才用 --baseline 切换基准。上次成功的图片仍留在原目录中。测试失败不会替换基准。
 
@@ -89,7 +95,7 @@ dam-performance.service 利用现有登录后和每六小时的巡检执行归�
 
 恢复点包含 DAM 维护的用户配置、组件布局、启动项、程序、补丁、构建记录及用户服务文件。首次可能需要数 GB 可用空间。对象由多个恢复点共享，请勿直接删除对象目录。文件内容和校验记录预检通过后才写入，执行前保存本次涉及文件的旧内容。受管的禁用开关可恢复到未创建状态，新出现的无关文件会保留。系统软件包版本变化后，完整恢复会停止，保留个人设置可用 --config-only，二进制使用当前包的正常构建流程。
 
-系统级登录、硬件、字体配置和符号链接作为只读参考。恢复不会修改系统软件包、用户文档、其他应用数据或会话中的活动窗口。--triggers 只调整可明确识别的用户路径和定时器开关，不会启动或停止桌面服务。原来的 `dam backup` 继续生成轻量配置压缩包。两类备份格式分别使用。
+系统级登录、硬件、字体配置和符号链接作为只读参考。恢复不会修改系统软件包、用户文档、其他应用数据或会话中的活动窗口。--triggers 只调整可明确识别的用户路径和定时器开关，不会启动或停止桌面服务。原来的 `dam backup` 继续生成轻量配置压缩包。手动导出只收录当前配置、维护文件及卸载所需的原始启动项，跳过历史调试备份。
 
 ## 回退与验证
 
@@ -154,10 +160,9 @@ dam enable scan
 
 | 任务 | 范围 |
 | --- | --- |
-| fonts、cursor、theme | COSMIC 和 GTK 字体、光标、Colloid 明暗主题、12 px 卡片圆角（普通窗口为 16 px）、旧版 CosmicTk 字体链接、三指与旧版 Wi-Fi 启动入口（使用 Tabler 网络时跳过 Wi-Fi） |
+| fonts、cursor、theme | COSMIC 和 GTK 字体、光标、Colloid 明暗主题、12 px 卡片圆角（普通窗口为 16 px）、旧版 CosmicTk 字体链接、三指拖动启动入口 |
 | flatpak | 全局 Fontconfig、已有 GTK 只读共享和 Status Hub 字体兼容 |
 | app-profiles | 保留桌面文件其他字段，修复 QQ、腾讯会议、ChatGPT、Aurora PDF 启动参数和 WordCraft 的 displayServer。腾讯会议优先使用原生 Wayland，保留会议链接参数，缺少 Wayland 环境或插件时回退到厂商脚本 |
-| picker | 旧版应用切换器。检测到 dam-window-picker 已接入 local.cosmic.Switcher 后，安装脚本会停用旧构建的触发器，手动维护也会跳过构建。 |
 | terminal | Maple Mono NF CN、Wayland、菜单补丁和本机二进制缓存。包版本变化后通过 APT 取对应源码，使用 Rust stable 和源码包内的依赖编译。若上游接口改变，将保留原文件并记录失败 |
 | fcitx | 开机启动、Qt 与 XMODIFIERS、英文及 WowType 顺序、按应用共享输入状态。保留额外输入法。若 WPS 已将 D-Bus 指向可执行的 fcitx5-wps，登录也使用相同入口。其他自定义登录命令保持原样 |
 | memory | 新应用默认英文，同一应用的多个窗口共享状态。匿名 Wayland 输入框按 COSMIC 应用标识记忆，输入框稍晚获得焦点也会重试。关闭应用最后一个窗口或重启服务会清空相应记忆。可用 `dam logs memory` 查看应用标识和输入法变化 |
@@ -177,7 +182,7 @@ shell、boot、mirrors 在文件变化时、登录后及每 6 小时检查。异
 
 ### 精简重复维护
 
-使用 Tabler 的网络和通知中心时，可用 `dam disable wifi` 和 `dam disable history` 暂停旧构建。保留 `tabler`、通知弹窗 `notifications` 和手势 `drag`。切回旧顶栏前可用对应的 `dam enable` 恢复。系统快捷键和防误触也可以分别用 `dam disable shortcuts`、`dam disable dwt` 停止自动恢复，已写入的个人设置继续生效。
+网络图标和通知历史由 `tabler` 一次构建，通知弹窗由 `notifications` 单独维护。窗口预览和应用切换统一使用 `switcher`。首次安装请同时安装下文的 COSMIC Switcher，它提供快捷键使用的 `dam-window-picker` 入口。系统快捷键和防误触也可以分别用 `dam disable shortcuts`、`dam disable dwt` 停止自动恢复，已写入的个人设置继续生效。
 
 新版 DAM 与 cosmic-auto-build 同时部署后，创建 `~/.config/cosmic-stock-core` 再登录可诊断原版核心程序。合成器在加载触摸板库前直接进入系统版，面板、文件管理器和桌面图标使用发行版程序。移除标记并重新登录即可恢复。这个开关保留个人配置、独立扩展和输入法。
 

@@ -80,15 +80,12 @@ class TestPolicy(unittest.TestCase):
         self.p.fcitx_autostart()
         self.assertEqual(auto.read_text(),own)
 
-    def test_picker_respects_switcher(self):
-        from dam import policy
-        wrapper=self.p.bin/'dam-window-picker'
-        wrapper.parent.mkdir(parents=True)
-        wrapper.write_text('busctl --user call local.cosmic.Switcher\n')
-        with patch.object(policy,'out') as query:
-            policy.picker(self.p)
-            query.assert_not_called()
-        self.assertEqual(self.p.edits,[])
+    def test_retired_tasks(self):
+        from dam.recipes import INPUTS
+        retired={'picker','wifi','history'}
+        self.assertFalse(retired.intersection(system.TASKS))
+        self.assertFalse(retired.intersection(INPUTS))
+        self.assertTrue({'switcher','tabler','notifications','drag'} <= system.TASKS.keys())
 
     def test_profile(self):
         more='\n[Groups/0/Items/2]\nName=Extra\nLayout=\n'
@@ -141,34 +138,6 @@ class TestPolicy(unittest.TestCase):
             suffix = ' mapped-next' if key == 'XF86Launch9' else ''
             self.assertIn(f'"@HOME@/.local/bin/dam-window-picker{suffix}"', entries[(frozenset(mods),key)][0])
         self.assertIn('USR1',str(entries[(frozenset(['Alt']),'Tab')][0]))
-
-    @patch('dam.policy.out', return_value='test_version')
-    @patch('dam.policy.run')
-    def test_picker_cache_and_recovery(self, run, out):
-        from dam import policy
-        import hashlib
-        blob = b'\x7fELFtest'
-        p = self.p
-        binary = p.lib/'desktop-appearance-manager/window-picker'
-        p.assets.mkdir(parents=True)
-        saved = p.assets/'window-picker'
-        saved.write_bytes(blob)
-        stamp = p.store/'picker-version'
-        stamp.write_text(policy.picker_key('test_version')+' '+hashlib.sha256(blob).hexdigest())
-        policy.picker(p)
-        self.assertEqual(binary.read_bytes(),blob)
-        self.assertTrue(binary.stat().st_mode & 0o100)
-        run.assert_called_once_with('systemctl','--user','try-restart','dam-picker.service')
-        p.edits.clear()
-        policy.picker(p)
-        self.assertEqual(p.edits, [])
-        self.assertEqual(run.call_count, 1)
-        out.return_value = 'new_version'
-        run.side_effect = ValueError('build failed')
-        with self.assertRaises(ValueError):
-            policy.picker(p)
-        self.assertEqual(binary.read_bytes(),blob)
-        self.assertTrue(stamp.read_text().startswith('test_version '))
 
     def test_reverse_bindings(self):
         from dam.shortcuts import parse

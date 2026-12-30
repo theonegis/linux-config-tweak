@@ -35,12 +35,13 @@ TREES = [
     'bennu-hidden',
     'blur-app-shell','cosmic-auto-build','cosmic-colloid-icons','cosmic-icon-fix','cosmic-input-memory',
     'cosmic-local-build','cosmic-native-drag','cosmic-notification-style','cosmic-panel-ime',
-    'cosmic-quicklook','cosmic-quickshot','cosmic-search-light','cosmic-show-desktop',
+    'cosmic-quicklook','cosmic-quickshot','cosmic-app-grid','cosmic-search-light','cosmic-show-desktop',
     'cosmic-tabler-icons','cosmic-term-overlay','cosmic-wowtype-settings','desktop-appearance-manager',
-    'desktop-repair','colloid-wifi','unite-app-icons','wps-fcitx5','wps-xwayland',
+    'desktop-repair','unite-app-icons','wps-fcitx5','wps-xwayland',
     'dam-greeter-us')]
 PATTERNS = [
     '.config/cosmic/com.system76.CosmicSettings/v1/system_locales',
+    '.config/cosmic-search-light/frequent-count','.local/state/blur-app-shell/settings.sha256',
     '.config/mimeapps.list','.config/cosmic-mimeapps.list',
     '.config/cosmic/io.github.marcelogomes90.cosmic-ext-applet-status-hub/**',
     '.config/environment.d/8[56]-*.conf','.config/autostart/org.fcitx.Fcitx5.desktop',
@@ -71,6 +72,13 @@ RECEIPTS = {f'{LIB}/cosmic-auto-build/{key}.json':f'{LIB}/{folder}/cosmic-{key}'
              ('files','cosmic-quicklook'),('files-applet','cosmic-quicklook')]}
 RECEIPTS[LIB+'/bennu-hidden/ready.json'] = LIB+'/bennu-hidden/bin/bennu'
 RECEIPTS[LIB+'/cosmic-tabler-icons/ready.json'] = LIB+'/cosmic-tabler-icons/cosmic-applets'
+
+
+# Earlier manual snapshots may include these two files and disabled switches.
+LEGACY_FILES = [LIB+'/colloid-wifi/'+name for name in ('launch','cosmic-applet-network')]
+RETIRED = {'dam-dwt.timer','dam-shortcuts.timer'} | {
+    unit+suffix for unit in ('dam-policy@picker','desktop-repair@history','cosmic-local-build@wifi')
+    for suffix in ('.path','.timer')}
 
 
 def patterns(extra_owned=()):
@@ -234,7 +242,7 @@ def save(data, reason):
             raise ValueError('拒绝链接快照目录')
         folder.mkdir(mode=0o700,parents=True,exist_ok=True)
         folder.chmod(0o700)
-    allowed = patterns(data.get('managed',()))
+    allowed = patterns(data.get('managed',())) + (LEGACY_FILES if reason=='恢复前' else [])
     for name,meta in data['files'].items():
         if meta:
             path = safe(name,allowed)
@@ -245,6 +253,17 @@ def save(data, reason):
                 copy_checked(path,target,meta,0o600)
             elif health.digest(target)!=meta['sha256']:
                 raise ValueError('快照对象损坏 '+name)
+    # Reuse only a matching user recovery point. Undo records remain independent.
+    if reason == '用户快照':
+        for path in sorted(STORE.glob('????????-??????-??????.json'), reverse=True):
+            if path.is_symlink() or not re.fullmatch(r'\d{8}-\d{6}-\d{6}', path.stem):
+                continue
+            previous = health.read(path)
+            if previous.get('reason') == reason:
+                if all(previous.get(k) == data.get(k)
+                       for k in ('files','managed','triggers','packages','reference')):
+                    return path.stem
+                break
     key = datetime.now().strftime('%Y%m%d-%H%M%S-%f')
     data = dict(data,reason=reason)
     put(STORE/(key+'.json'),health.encode(data))
@@ -297,7 +316,7 @@ def restore(key, apply=False, config_only=False, with_triggers=False):
             raise ValueError('托管清单校验失败')
         managed.update(health.read(source).get('owned',{}))
     managed.update(health.read(STATE/'inventory.json').get('owned',{}))
-    allowed = patterns(managed)
+    allowed = patterns(managed) + LEGACY_FILES
     changed = {}
     before = {}
     checked = set()
@@ -330,9 +349,10 @@ def restore(key, apply=False, config_only=False, with_triggers=False):
     if with_triggers:
         current = triggers()
         requested = data.get('triggers',{})
-        if not requested or any(k not in current or type(v) is not bool for k,v in requested.items()):
+        if not requested or any(type(v) is not bool or (k not in current and (v or k not in RETIRED))
+                                for k,v in requested.items()):
             raise ValueError('维护开关无法完整核对，未进行恢复')
-        switches = {k:v for k,v in requested.items() if current[k]!=v}
+        switches = {k:v for k,v in requested.items() if k in current and current[k]!=v}
         for k,v in switches.items():
             print('下次登录启用' if v else '下次登录停用',k)
     if not changed and not switches:

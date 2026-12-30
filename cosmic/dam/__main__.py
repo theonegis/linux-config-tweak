@@ -9,8 +9,10 @@ from . import system
 
 def main():
     p=argparse.ArgumentParser(description='Desktop Appearance Manager · COSMIC 桌面外观管理器')
+    handlers={'maintain-keyboards':system.keyboards, 'maintain-caps':system.caps,
+              'maintain-shortcuts':system.shortcuts}
     sub=p.add_subparsers(dest='action')
-    for action in ('status','apps','tasks','scan','watch','maintain-dwt','maintain-shortcuts','maintain-caps','maintain-keyboards','backup','events','tui'):
+    for action in ('status','apps','tasks','scan','watch','maintain-dwt',*handlers,'backup','events','tui'):
         sub.add_parser(action)
     sub.add_parser('dispatch').add_argument('group')
     sub.add_parser('finish-policy').add_argument('key')
@@ -114,17 +116,8 @@ def main():
         else:
             print('已取消')
         return
-    if a=='maintain-keyboards':
-        from .keyboards import maintain
-        print(maintain(Path.home()))
-        return
-    if a=='maintain-caps':
-        from .caps import maintain
-        print(maintain(Path.home()))
-        return
-    if a=='maintain-shortcuts':
-        from .shortcuts import maintain
-        print(maintain(Path.home()))
+    if a in handlers:
+        print(handlers[a].maintain(Path.home()))
         return
     if a=='maintain-dwt':
         from .touchpad import maintain

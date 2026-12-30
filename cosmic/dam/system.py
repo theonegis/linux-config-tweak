@@ -15,6 +15,8 @@ TASKS = {
     'greeter': ('登录外观与头像','dam-greeter','系统级 · 登录主题、账户头像、共享字体和光标资源'),
     'greeter-us': ('登录和锁屏 US 标签','dam-greeter-us','系统级 · COSMIC 更新后重建 US 标签，版本不匹配时使用系统原版'),
     **{k:(v[0],'dam-audit@'+k,'只读 · '+v[1]) for k,v in policy.P2.items()},
+    'grid': ('应用网格','cosmic-app-grid','Super+Space 打开网格，停用常驻后仍可按快捷键唤起'),
+    'light': ('Search Light','cosmic-search-light','Alt+Space 打开搜索，停用常驻后仍可按快捷键唤起'),
     'switcher': ('应用与窗口预览','cosmic-switcher','Alt+Tab 等比预览所有工作区的窗口，Super+Tab 按应用图标切换'),
     'window': ('当前工作区窗口切换','dam-window','四指左右滑动仅在当前工作区内正反向切换窗口'),
     'keyboards': ('外接键盘映射', 'dam-keyboards', 'USB 和蓝牙键盘的 Caps 长短按、Alt+Tab 循环窗口和 Super+Tab 切换应用'),
@@ -28,13 +30,11 @@ TASKS = {
     'warp': ('Warp 动态圆角', 'desktop-repair@warp', '原生 Wayland，按最大化与全屏状态切换'),
     'wechat': ('微信数字与表情', 'desktop-repair@wechat', '修复 ASCII 数字，保留 Emoji 和键帽符号'),
     'notifications': ('通知弹窗', 'desktop-repair@notifications', 'OPPO Sans 中英文正文及主题圆角'),
-    'history': ('旧版通知历史', 'desktop-repair@history', 'Tabler 通知中心无需此构建，通知弹窗独立维护'),
     'tabler': ('Tabler 顶栏图标', 'cosmic-local-build@tabler', 'cosmic-applets 升级后重建顶栏，失败时使用系统原版'),
     'comp': ('COSMIC 合成器', 'cosmic-local-build@comp', '按窗口属性识别主窗口，升级后重建圆角描边、模糊和标题栏补丁，下次登录生效，失败时使用原版'),
     'panel': ('COSMIC 面板', 'cosmic-local-build@panel', '升级后重建顶栏弹窗首帧和 Wayland 中文输入补丁，下次登录生效，失败时使用原版'),
     'bennu': ('Bennu 隐藏名单', 'cosmic-local-build@bennu', '先实测官方版的 .hidden 支持，通过时暂停补丁，失去支持时自动重建'),
     'files': ('COSMIC 文件管理器', 'cosmic-local-build@files', '升级后重建 Magnetar Peek 空格预览，失败时使用原版'),
-    'wifi': ('旧版 Wi-Fi 图标', 'cosmic-local-build@wifi', 'Tabler 网络小程序无需此构建'),
     'drag': ('触控板手势', 'cosmic-local-build@drag', '三指拖动，四指横滑切换当前工作区窗口，五指捏合预览、张开显示桌面'),
     'memory': ('输入法状态记忆', 'cosmic-input-memory', '新应用默认英文，切回时恢复上次输入法，同一应用的窗口共享状态'),
 }
@@ -52,14 +52,14 @@ def triggers(k):
     base = TASKS[k][1]
     if k in ('shortcuts','dwt'):
         return [base+'.path']
-    return [base+'.service'] if k in ('memory','window','switcher') else [base+'.timer',base+'.path']
+    return [base+'.service'] if k in ('memory','window','switcher','grid','light') else [base+'.timer',base+'.path']
 
 
 def panel_installed():
     return (Path.home()/'.config/systemd/user/cosmic-local-build@panel.service.d/auto.conf').is_file()
 
 
-def status():
+def status(faults=None):
     units = {unit for k,(_,base,_) in TASKS.items() for unit in [*triggers(k),base+'.service']}
     props = ['show','-p','Id,ActiveState,LoadState,Result,UnitFileState']
     root = {u for k in ROOT_TASKS for u in triggers(k)+[TASKS[k][1]+'.service']}
@@ -89,8 +89,10 @@ def status():
             if key=='goodixtp':
                 flags.append(service.get('UnitFileState')=='enabled')
             value = '已启用' if all(flags) else ('部分启用' if any(flags) else '已暂停')
-        if key in policy.P2 and value=='已启用' and audit.inspect(key):
-            value='异常待确认'
+        if key in policy.P2 and value=='已启用':
+            issues = audit.inspect(key) if faults is None else faults[key]
+            if issues:
+                value='异常待确认'
         result[key] = value
     return result
 
@@ -136,7 +138,8 @@ def check(m):
     radius=re.search(r'radius_s:\s*\(([\d.]+)',field('corner_radii'))
     health = [(policy.P2[k][0], '异常待确认' if audit.inspect(k) else '正常','正常') for k in policy.P2]
     pref=cfg/'com.system76.CosmicSettings/v1/system_locales'
-    zh=pref.is_file() and pref.read_text().find('zh_CN')>=0 and pref.read_text().find('zh_CN')<pref.read_text().find('en_US')
+    locales=pref.read_text() if pref.is_file() else ''
+    zh=0 <= locales.find('zh_CN') < locales.find('en_US')
     health.append(('桌面语言偏好','中文' if zh else '待检查','中文'))
     return [
         ('英文界面',match('sans-serif'),a['latin']),
@@ -153,7 +156,11 @@ def backup(m):
     folder=m.state/'backups'
     folder.mkdir(parents=True,exist_ok=True,mode=0o700)
     dest=folder/time.strftime('appearance-%Y%m%d-%H%M%S.tar.gz')
-    files=[m.cfg, m.db, m.state/'backup', m.home/'.config/cosmic'/touchpad.ENTRY]
+    files=[m.cfg, m.db, m.home/'.config/cosmic'/touchpad.ENTRY,
+           m.home/'.config/blur-app-shell/rules.json', m.home/'.config/cosmic-search-light/frequent-count']
+    # Only original launchers referenced by DAM are needed for uninstall.
+    files += sorted({m.state/item['backup'] for item in m.data['owned'].values()
+                     if re.fullmatch(r'backup/[a-f0-9]{64}\.desktop',item.get('backup') or '')})
     files += [m.home/'.config/cosmic/com.system76.CosmicSettings/v1/system_locales',
               m.home/'.config/fcitx5/profile',m.home/'.config/autostart/org.fcitx.Fcitx5.desktop',
               m.home/'.config/environment.d/85-wowtype.conf',m.home/'.local/share/flatpak/overrides/global']
@@ -163,11 +170,11 @@ def backup(m):
     files += [m.target(k) for k in m.data['owned']]
     files += [m.home/'.config'/k for k in ('qq-fonts','wechat-fonts','wemeet-fonts','flatpak-fonts','fontconfig/conf.d','environment.d/86-bibata.conf','fcitx5/conf/classicui.conf','fcitx5/conf/wowtype.conf')]
     files += [m.apps/(k+'.desktop') for k in ('wechat','qq','wemeetapp','aurora-pdf','chatgpt','dev.warp.Warp')]
-    for d in ('cosmic-colloid-icons','cosmic-wowtype-settings','cosmic-local-build','cosmic-tabler-icons','cosmic-auto-build','cosmic-panel-ime','cosmic-input-memory','desktop-repair','colloid-wifi'):
+    for d in ('cosmic-colloid-icons','cosmic-wowtype-settings','cosmic-local-build','cosmic-tabler-icons','cosmic-auto-build','cosmic-panel-ime','cosmic-input-memory','desktop-repair'):
         files.append(m.home/'.local/lib'/d)
     files += list((m.home/'.local/bin').glob('cosmic-*'))
     files += [m.home/'.local/bin'/x for x in ('chatgpt','warp-terminal','wemeet-wayland')]
-    for pat in ('cosmic-*','desktop-repair@*','dam-events@*','dam-batch@*','dam-report.*','dam-packages.*','dam-scan.*','dam-dwt.*','dam-shortcuts.*','dam-caps.*','dam-keyboards.*','dam-policy@*','dam-audit@*','dam-window.service','dam-picker.service'):
+    for pat in ('cosmic-*','desktop-repair@*','dam-events@*','dam-batch@*','dam-report.*','dam-packages.*','dam-scan.*','dam-dwt.*','dam-shortcuts.*','dam-caps.*','dam-keyboards.*','dam-policy@*','dam-audit@*','dam-window.service'):
         files += list((m.home/'.config/systemd/user').glob(pat))
     def allow(member):
         if set(Path(member.name).parts)&{'releases','backup.old','__pycache__','previous','fontTools'}:
