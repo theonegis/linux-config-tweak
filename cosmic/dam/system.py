@@ -18,8 +18,8 @@ TASKS = {
     'window': ('循环切换窗口','dam-window','Alt+Tab 循环所有窗口，Super+Tab 打开应用切换器'),
     'keyboards': ('外接键盘映射', 'dam-keyboards', 'USB 和蓝牙键盘的 Caps 长短按、Alt+Tab 循环窗口和 Super+Tab 切换应用'),
     'caps': ('Caps 输入法切换', 'dam-caps', '内置键盘短按切换输入法，长按 300 毫秒切换大小写，保护窗口切换组合键'),
-    'shortcuts': ('系统快捷键', 'dam-shortcuts', '默认由 COSMIC 保存。手动运行或启用维护会恢复清单中的按键'),
-    'dwt': ('打字防误触', 'dam-dwt', '默认由 COSMIC 保存。手动运行或启用维护会开启防误触'),
+    'shortcuts': ('系统快捷键', 'dam-shortcuts', '配置变化时恢复清单中的按键，无周期轮询'),
+    'dwt': ('打字防误触', 'dam-dwt', '配置变化时开启防误触，无周期轮询'),
     'goodixtp': ('触控板固件探测', 'dam-goodixtp', '系统级 · 防止固件探测引发短暂失灵，操作需管理员认证'),
     'scan': ('应用发现与适配', 'dam-scan', '检查本机应用与 Flatpak，保护已有规则'),
     'icons': ('Colloid 图标', 'cosmic-colloid-icons', '面板、Dock、通知区及 Status Hub 图标'),
@@ -49,6 +49,8 @@ def output(*args):
 
 def triggers(k):
     base = TASKS[k][1]
+    if k in ('shortcuts','dwt'):
+        return [base+'.path']
     return [base+'.service'] if k in ('memory','window') else [base+'.timer',base+'.path']
 
 
@@ -95,7 +97,12 @@ def status():
 def control(action,k):
     scope = '--system' if k in ROOT_TASKS else '--user'
     if action=='logs':
-        return output('journalctl',scope,'-u',TASKS[k][1]+'.service','-n','45','--no-pager','-o','cat') or '暂无日志'
+        from .performance import BATCH
+        logs = ['-u',TASKS[k][1]+'.service']
+        for group,keys in BATCH.items():
+            if k in keys:
+                logs.extend(['-u',f'dam-events@{group}.service','-u',f'dam-batch@{group}.service'])
+        return output('journalctl',scope,*logs,'-n','45','--no-pager','-o','cat') or '暂无日志'
     if k=='panel' and action in ('enable','run') and not panel_installed():
         raise ValueError('请先安装 cosmic-panel-ime 和 cosmic-auto-build 的面板维护配置')
     if action=='run':
@@ -159,7 +166,7 @@ def backup(m):
         files.append(m.home/'.local/lib'/d)
     files += list((m.home/'.local/bin').glob('cosmic-*'))
     files += [m.home/'.local/bin'/x for x in ('chatgpt','warp-terminal','wemeet-wayland')]
-    for pat in ('cosmic-*','desktop-repair@*','dam-scan.*','dam-dwt.*','dam-shortcuts.*','dam-caps.*','dam-keyboards.*','dam-policy@*','dam-audit@*','dam-window.service','dam-picker.service'):
+    for pat in ('cosmic-*','desktop-repair@*','dam-events@*','dam-batch@*','dam-report.*','dam-packages.*','dam-scan.*','dam-dwt.*','dam-shortcuts.*','dam-caps.*','dam-keyboards.*','dam-policy@*','dam-audit@*','dam-window.service','dam-picker.service'):
         files += list((m.home/'.config/systemd/user').glob(pat))
     def allow(member):
         if set(Path(member.name).parts)&{'releases','backup.old','__pycache__','previous','fontTools'}:

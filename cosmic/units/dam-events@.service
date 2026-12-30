@@ -1,0 +1,12 @@
+[Unit]
+Description=DAM file event group %i
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/dam dispatch %i
+Environment=LC_ALL=C.UTF-8
+NoNewPrivileges=yes
+Nice=10
+CPUWeight=30
+IOSchedulingClass=idle
+UMask=0077
+TimeoutStartSec=10min

@@ -145,7 +145,7 @@ def group(name):
 def triggers():
     names = {unit for task in system.TASKS if task not in system.ROOT_TASKS
              for unit in system.triggers(task) if unit.endswith(('.path','.timer'))}
-    names.add('dam-packages.path')
+    names.update(('dam-packages.path','dam-report.path'))
     rows = system.output('systemctl','--user','show','-p','Id,UnitFileState',*sorted(names))
     result = {}
     for row in rows.split('\n\n'):

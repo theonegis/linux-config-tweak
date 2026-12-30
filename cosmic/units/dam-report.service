@@ -3,8 +3,7 @@ Description=Record COSMIC compatibility after package changes and local builds
 
 [Service]
 Type=oneshot
-ExecStartPre=/usr/bin/sleep 4
-ExecStart=%h/.local/bin/dam report
+ExecStart=%h/.local/bin/dam pending-report
 UMask=0077
 NoNewPrivileges=yes
 Nice=15

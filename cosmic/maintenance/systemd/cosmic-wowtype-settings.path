@@ -2,7 +2,7 @@
 Description=Check WowType after package and Status Hub updates
 
 [Path]
-PathChanged=%h/.local/state/desktop-appearance-manager/packages/general
+PathChanged=%h/.local/state/desktop-appearance-manager/packages/wowtype
 PathChanged=%h/.local/share/flatpak/.changed
 PathChanged=/usr/share/fcitx5/addon/wowtype.conf
 PathChanged=/usr/share/fcitx5/themes/wowtype/theme.conf

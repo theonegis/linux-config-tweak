@@ -1,7 +1,7 @@
 [Unit]
 Description=Watch application installations for Desktop Appearance Manager
 [Path]
-PathChanged=%h/.local/state/desktop-appearance-manager/packages/general
+Unit=dam-events@scan.service
 PathChanged=/usr/share/applications
 PathChanged=/usr/local/share/applications
 PathChanged=%h/.local/share/applications

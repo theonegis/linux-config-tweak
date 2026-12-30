@@ -155,7 +155,7 @@ def state(board):
     return caps.query(*caps.BUS, 'get_state', 's', board.key).removeprefix('s ').strip('"')
 
 
-def plan(home, board, config):
+def plan(home, board, config, routes=None):
     directory = home / PRESETS / component(board.name)
     if any(d.is_symlink() for d in (home/caps.BASE, home/PRESETS, directory)):
         raise ValueError('拒绝修改链接目录')
@@ -170,8 +170,9 @@ def plan(home, board, config):
         if raw is None:
             raise ValueError('原自动加载预设缺失')
         original = json.loads(raw)
-    routes = []
-    caps.window_keys(home, routes, board.origin)
+    if routes is None:
+        routes = []
+        caps.window_keys(home, routes, board.origin)
     explicit_alt = any(r['output_symbol'] == caps.ALT_HOLD for r in routes)
     data = json.dumps(rules(board, original, explicit_alt=explicit_alt),
                       ensure_ascii=False, indent=4).encode()
@@ -184,8 +185,8 @@ def signature(home, board, owner, data):
     return stamp, version
 
 
-def apply(home, board, config, owner):
-    preset, path, data = plan(home, board, config)
+def apply(home, board, config, owner, routes=None):
+    preset, path, data = plan(home, board, config, routes)
     stamp, version = signature(home, board, owner, data)
     last, old = caps.read(stamp), caps.read(path)
     current = state(board)
@@ -259,7 +260,7 @@ def maintain(home):
     failed = []
     for board in boards:
         try:
-            apply(home, board, config, owner)
+            apply(home, board, config, owner, routes)
         except (OSError, ValueError) as e:
             failed.append(f'{board.key} · {e}')
     if failed:
@@ -274,9 +275,15 @@ def check(home):
         return label, '未连接', '未连接'
     ready = 0
     owner = owner_id()
+    routes = []
+    try:
+        caps.window_keys(home, routes, boards[0].origin)
+        config = config_for(home)
+    except (OSError, ValueError):
+        return label, '配置待检查', f'{len(boards)}/{len(boards)}'
     for board in boards:
         try:
-            _, path, data = plan(home, board, config_for(home))
+            _, path, data = plan(home, board, config, routes)
             stamp, version = signature(home, board, owner, data)
             if caps.read(path) == data and caps.read(stamp) == version and state(board) == 'RUNNING':
                 ready += 1

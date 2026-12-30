@@ -8,6 +8,13 @@ icons=home/'.local/share/icons'
 cfg=home/'.config/cosmic'
 apps=home/'.local/share/applications'
 changes=[]
+# DAM resource restore
+if (base.parent/'desktop-appearance-manager/dam/icon_resources.py').is_file():
+ import sys
+ sys.path.insert(0,str(base.parent/'desktop-appearance-manager'))
+ from dam.icon_resources import restore
+ changes.extend(restore(home))
+# End DAM resource restore
 def snapshot(p):
  return (base/'snapshot'/p.relative_to(home)).read_bytes()
 def put(p,data=None,link=None):

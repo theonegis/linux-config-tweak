@@ -19,7 +19,7 @@ FLAGS = {'comp': ['disable-blur-app-shell'], 'panel': ['disable-cosmic-panel-ime
          'files-applet': ['disable-cosmic-quicklook','disable-cosmic-desktop-icons']}
 LABELS = {'apply':'应用', 'upstream':'上游源码已包含', 'tested':'原版对照通过',
           'off':'未启用', 'unknown':'待核验'}
-EXTRA = ['cosmic-greeter', 'cosmic-workspaces', 'fcitx5', 'wps-office', 'cosmic-session']
+EXTRA = packages.EXTRA
 
 
 def digest(path):

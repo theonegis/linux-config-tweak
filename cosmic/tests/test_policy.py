@@ -186,7 +186,13 @@ class TestPolicy(unittest.TestCase):
         files = [DATA/'51-inter-display-oppo.conf', DATA/'flatpak.conf',
                  DATA/'qq.conf', DATA/'wemeet.conf',
                  DATA.parent/'maintenance/scripts/desktop-repair/wechat.conf']
-        for xml in [fonts(self.p.a)] + [f.read_bytes() for f in files]:
+        from dam.app_fonts import render
+        import hashlib
+        original = {'qq': 'a5243f234ddb757703de831eb6724a089967e19d852f2efc069241332ff01296', 'wemeet': '1e6faf51b15f6fe2af28d6bb7ca71de41556d53a647d1b2c21b3aeb78ca0d4ea', 'wechat': '932abebd9fc98526bf8beb038519fdfe6589b9631ad51dcfc96a8bb8deda4255'}
+        rendered = [render(f.stem,f.read_text()).encode() for f in files[2:]]
+        for f,data in zip(files[2:],rendered):
+            self.assertEqual(hashlib.sha256(data).hexdigest(),original[f.stem])
+        for xml in [fonts(self.p.a)] + [f.read_bytes() for f in files[:2]] + rendered:
             doc=ET.fromstring(xml)
             names = [e.text for e in doc.iter() if e.tag in ('family','string')]
             self.assertIn('OPPO Sans',names)

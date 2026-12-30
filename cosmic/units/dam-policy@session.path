@@ -1,7 +1,8 @@
 [Unit]
 Description=Watch session changes
 [Path]
-PathChanged=%h/.local/state/desktop-appearance-manager/packages/general
+Unit=dam-events@session.service
+PathChanged=%h/.local/state/desktop-appearance-manager/packages/session
 PathChanged=%h/.pam_environment
 PathChanged=%h/.local/bin/cosmic-session
 PathChanged=%h/.zshrc

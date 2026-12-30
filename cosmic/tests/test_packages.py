@@ -15,7 +15,7 @@ class TestDispatch(TestCase):
             inode = (root/'files').stat().st_ino
             self.assertEqual(p.publish(dict(installed, unrelated='installed\t1'), 2, root), [])
             self.assertEqual((root/'files').stat().st_ino, inode)
-            self.assertEqual((root/'general').read_text(), '2')
+            self.assertFalse((root/'general').exists())
             installed['cosmic-comp'] = 'unpacked\t2'
             self.assertEqual(p.publish(installed, 3, root), [])
             installed['cosmic-comp'] = 'installed\t2'

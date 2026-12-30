@@ -74,7 +74,11 @@ def set_line(text, pattern, value):
 
 
 def template(name, home):
-    return (DATA/name).read_text().replace('@HOME@',str(home))
+    text = (DATA/name).read_text().replace('@HOME@',str(home))
+    if name in ('qq.conf','wemeet.conf') and '<!-- DAM private aliases -->' in text:
+        from .app_fonts import render
+        return render(Path(name).stem,text)
+    return text
 
 
 class Policy:
@@ -183,12 +187,12 @@ class Policy:
         wings = self.text(self.cosmic/'com.system76.CosmicPanel.Panel/v1/plugins_wings')
         if '"local.Tabler.TopbarNetwork"' not in wings:
             self.write(self.lib/'colloid-wifi/launch',template('launch',self.h),0o755)
-        for name in ('Colloid','Colloid-Light','Colloid-Dark'):
-            saved=self.assets/name
-            if not (saved/'index.theme').is_file():
-                raise ValueError('缺少本地图标快照 '+name)
-            run('rsync','-rlt','--ignore-existing','--omit-dir-times',str(saved)+'/',
-                str(self.h/'.local/share/icons'/name)+'/')
+        # Standalone installs without our Colloid maintenance hook still recover.
+        helper = self.lib/'cosmic-colloid-icons/maintain'
+        if 'from dam.icon_resources import restore' not in self.text(helper):
+            from .icon_resources import restore
+            for dest in restore(self.h):
+                run('gtk-update-icon-cache','-ft',str(dest))
 
     def flatpak(self):
         path=self.cfg/'flatpak-fonts/flatpak.conf'
@@ -258,15 +262,18 @@ class Policy:
     def fcitx(self):
         self.write(self.cfg/'environment.d/85-wowtype.conf','XMODIFIERS=@im=fcitx\nQT_IM_MODULE=fcitx\n')
         self.fcitx_autostart()
-        profile=self.cfg/'fcitx5/profile'
-        current=self.text(profile,template('profile',self.h))
-        self.write(profile,fcitx_order(current))
-        path=self.cfg/'fcitx5/config'
-        config=field(self.text(path),'Behavior','ActiveByDefault','False')
-        self.write(path,field(config,'Behavior','ShareInputState','Program'))
-        if any(p.endswith(('fcitx5/config','fcitx5/profile')) for p in self.edits):
-            if sp.run(['fcitx5-remote','--check'],stdout=sp.DEVNULL).returncode==0:
-                run('fcitx5-remote','-r')
+        from . import caps, fcitx_config
+        with fcitx_config.locked(self.h):
+            profile=self.cfg/'fcitx5/profile'
+            current=self.text(profile,template('profile',self.h))
+            self.write(profile,fcitx_order(current))
+            path=self.h/caps.FCITX
+            before=caps.read(path)
+            data=fcitx_config.merged(self.h,before,'fcitx')
+            if caps.read(path) != before:
+                raise ValueError('Fcitx 配置正在编辑，稍后重试')
+            self.write(path,data)
+            fcitx_config.reload_if(any(p.endswith(('fcitx5/config','fcitx5/profile')) for p in self.edits))
 
     def session(self):
         self.write(self.bin/'cosmic-session',template('cosmic-session',self.h),0o755)
@@ -319,7 +326,8 @@ def terminal(p):
     version=out('dpkg-query','-W','-f='+'$'+'{source:Version}','cosmic-term')
     if not version or not Path('/usr/bin/cosmic-term').exists():
         raise ValueError('COSMIC Terminal 软件包未就绪')
-    sha=lambda path: hashlib.sha256(path.read_bytes()).hexdigest()
+    from .shared import Digest
+    sha=Digest()
     key=version+' '+sha(DATA/'terminal-patch.py')+' '+sha(DATA/'terminal-build')
     from . import native, bennu_probe
     record=p.store/'native/terminal.json'

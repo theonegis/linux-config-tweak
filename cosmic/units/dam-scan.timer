@@ -1,6 +1,7 @@
 [Unit]
 Description=Catch up on new applications after login
 [Timer]
+Unit=dam-events@catchup.service
 OnStartupSec=45s
 OnUnitInactiveSec=30min
 AccuracySec=30s

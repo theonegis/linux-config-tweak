@@ -1,0 +1,8 @@
+[Unit]
+Description=Combine final build, compatibility and archive checks
+[Path]
+PathExists=%h/.local/state/desktop-appearance-manager/report.pending
+PathExists=%h/.local/state/desktop-appearance-manager/archive.pending
+PathChanged=%h/.local/state/desktop-appearance-manager/packages/report
+[Install]
+WantedBy=default.target

@@ -1,7 +1,7 @@
 [Unit]
 Description=Watch shell changes
 [Path]
-PathChanged=%h/.local/state/desktop-appearance-manager/packages/general
+PathChanged=%h/.local/state/desktop-appearance-manager/packages/shell
 PathChanged=/etc/passwd
 PathChanged=%h/.zimrc
 PathChanged=%h/.zim/init.zsh

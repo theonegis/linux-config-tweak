@@ -1,7 +1,8 @@
 [Unit]
 Description=Watch cursor changes
 [Path]
-PathChanged=%h/.local/state/desktop-appearance-manager/packages/general
+Unit=dam-events@session.service
+PathChanged=%h/.local/state/desktop-appearance-manager/packages/cursor
 PathChanged=%h/.config/environment.d/86-bibata.conf
 PathChanged=%h/.icons/default/index.theme
 PathChanged=%h/.local/bin/cosmic-comp

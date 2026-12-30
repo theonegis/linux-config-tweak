@@ -6,25 +6,39 @@ import subprocess
 import time
 
 from .engine import put
+from .recipes import INPUTS
 
 STATUS = Path('/var/lib/dpkg/status')
 STATE = Path.home()/'.local/state/desktop-appearance-manager/packages'
-# Keep these aligned with the inputs of each builder, including shared inputs.
-INPUTS = {
-    'comp': ('cosmic-comp',),
-    'bennu': ('bennu',),
-    'panel': ('cosmic-panel',),
-    'files': ('cosmic-files',),
-    'tabler': ('cosmic-applets',),
-    'wifi': ('cosmic-applets',),
-    'drag': ('libinput10:amd64', 'cosmic-comp'),
-    'history': ('cosmic-applets',),
-    'notifications': ('cosmic-notifications',),
-    'warp': ('warp-terminal', 'libwayland-client0:amd64'),
-    'wechat': ('wechat', 'fonts-noto-color-emoji', 'libfontconfig1:amd64'),
-    'terminal': ('cosmic-term','fcitx5','cosmic-comp'),
-    'picker': ('cosmic-launcher',),
+INFO = Path('/var/lib/dpkg/info')
+EXTRA = ('cosmic-greeter','cosmic-workspaces','fcitx5','wps-office','cosmic-session')
+POLICIES = {
+    'report': tuple(sorted(set(EXTRA).union(*INPUTS.values()))),
+    'session': ('cosmic-session','cosmic-settings-daemon','locales'),
+    'cursor': ('cosmic-comp','bibata-cursor-theme','libxcursor1:amd64'),
+    'theme': ('cosmic-settings','cosmic-settings-daemon','cosmic-theme'),
+    'fonts': ('fontconfig','fontconfig-config','libfontconfig1:amd64','cosmic-settings'),
+    'flatpak': ('flatpak','fontconfig','xdg-desktop-portal-cosmic'),
+    'fcitx': ('fcitx5','fcitx5-data','fcitx5-rime','wowtype','im-config'),
+    'app-profiles': ('qq','linuxqq','wemeet','wemeetapp','chatgpt','aurora-pdf','wordcraft'),
+    'icons': ('cosmic-icons','cosmic-applets','cosmic-panel','cosmic-files','colloid-icon-theme'),
+    'wowtype': ('fcitx5','fcitx5-data','fcitx5-rime','wowtype','librime1t64'),
+    'boot': ('systemd-boot','kernelstub','pop-default-settings'),
+    'shell': ('zsh','zsh-common'),
+    'mirrors': ('apt','pop-default-settings','ubuntu-keyring'),
+    'performance': ('systemd','systemd-sysv','cosmic-greeter','input-remapper'),
 }
+
+
+def installed_stamp(name, value):
+    # dpkg replaces .list even on same-version reinstall.
+    if not value or not value.startswith('installed\t'):
+        return value
+    try:
+        st = (INFO/(name+'.list')).stat()
+    except FileNotFoundError:
+        return value
+    return [value, st.st_ino, st.st_mtime_ns]
 
 
 def snapshot():
@@ -46,15 +60,14 @@ def generation():
 def publish(packages, stamp, root):
     # A removal is a change too. Never notify a builder while unpacking.
     changed = []
-    for target, names in INPUTS.items():
+    for target, names in (INPUTS | POLICIES).items():
         values = {n: packages.get(n) for n in names}
         if any(v and v.split('\t')[0] in ('unpacked', 'half-installed', 'half-configured')
                for v in values.values()):
             continue
-        if put(root/target, json.dumps(values, sort_keys=True).encode()):
+        data = {n:installed_stamp(n,v) for n,v in values.items()}
+        if put(root/target, json.dumps(data, sort_keys=True).encode()) and target in INPUTS:
             changed.append(target)
-    # General policies also need same-version reinstall and unknown app events.
-    put(root/'general', json.dumps(stamp).encode())
     return changed
 
 

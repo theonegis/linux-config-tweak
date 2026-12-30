@@ -79,7 +79,7 @@ dam tasks
 
 ### 升级和归档
 
-用户级软件包检查和核心构建结束后，成功或失败都会触发 dam-report.service。报告记录下次启动的候选程序，当前运行中的程序不受影响。版本或核心状态变化会留下带时间戳的历史报告。视觉对照使用定制的合成器、桌面图标、Switcher 和 Search Light 磨砂库。检测到这些程序变化时提示重测，完整测试按需运行。
+相关包变化、包检查失败和构建结束（成功或失败）由 dam-report.path 合并触发 dam-report.service。终端和旧版切换器的定期核对在产物和结果均未变化时跳过报告。归档请求复用这次核验。核验期间收到的构建结果会触发下一轮。报告记录下次启动的候选程序，当前运行中的程序不受影响。版本或核心状态变化会留下带时间戳的历史报告。视觉对照使用定制的合成器、桌面图标、Switcher 和 Search Light 磨砂库。检测到这些程序变化时提示重测，完整测试按需运行。
 
 首次安装新版 cosmic-auto-build 后，用 `dam visual --baseline` 显式建立基准。之后直接用 `dam visual` 做比较。确认界面变化符合预期后，才用 --baseline 切换基准。上次成功的图片仍留在原目录中。测试失败不会替换基准。
 
@@ -113,7 +113,7 @@ dam enable scan
 
 在维护页选择「打字防误触」或「触控板固件探测」。Enter 立即检查，L 查看日志，T 暂停或恢复。也可用 `dam run dwt`、`dam logs goodixtp`、`dam disable dwt` 和 `dam enable dwt`。暂停只停止后续维护，保留现有设置。系统任务需要管理员认证，自动运行不需要重复认证。
 
-- `dwt` 随普通用户的 `./install.sh` 安装。默认由 COSMIC 保存防误触设置。安装脚本保留已有开关，只有主动启用维护后才在登录、配置变化时和每 30 分钟检查。只更新 COSMIC 的 disable_while_typing 字段，个人配置缺失时以当前发行版默认值为基础。上次修改前的文件保存在 ~/.local/state/desktop-appearance-manager/backup/input_touchpad.previous。要长期关闭防误触，先暂停该任务。
+- `dwt` 随普通用户的 `./install.sh` 安装。默认由 COSMIC 保存防误触设置。安装脚本保留已有开关，启用后仅在关联文件变化时检查，不再启动半小时定时器。只更新 COSMIC 的 disable_while_typing 字段，个人配置缺失时以当前发行版默认值为基础。上次修改前的文件保存在 ~/.local/state/desktop-appearance-manager/backup/input_touchpad.previous。要长期关闭防误触，先暂停该任务。
 - `goodixtp` 用于 GXTP7863 固件探测导致的 I²C 超时。单独运行 `sudo ./system/install.sh` 安装或更新系统部分。系统服务在 fwupd 启动前、配置文件变化后、开机后和每 6 小时检查 DisabledPlugins，保留其他选项。若需要改写，原文件保存在 /var/lib/dam-goodixtp/previous.conf，仅管理员可读。用户备份不含固件服务的私密配置。
 - 固件维护只保证磁盘配置，管理器总览检查上次成功验证的文件标记。不会强制重启正在运行的 fwupd，避免打断更新。该插件负责的 Goodix 触控板无法通过它更新固件，其他固件插件及 I²C 节能保持原样。若上游修复了探测问题，可先执行 `dam disable goodixtp`，再由管理员从 /etc/fwupd/fwupd.conf 的 DisabledPlugins 列表中移除 goodixtp，待 fwupd 下次启动生效。
 - 如要移除管理器，先暂停这两项任务，并分别清理 dam-dwt 用户单元和 dam-goodixtp 系统单元。系统脚本位于 /usr/local/lib/desktop-appearance-manager/goodixtp.py，不从用户目录加载代码。
@@ -147,7 +147,7 @@ dam enable scan
 
 ## 维护范围与修复权限
 
-在维护页选择任务，Enter 检查，L 查看日志，T 暂停或恢复。P0 和 P1 的指定字段会自动恢复，手动调整前可先用 `dam disable 任务名` 暂停。用户任务会监听系统软件包和关联文件，在登录后及每 30 分钟复查。用户级软件包监听合并连续 4 秒内的变更，再按构建输入分发。补丁任务有独立的编译周期。触发维护时不会强行退出应用、重启合成器或注销。登录语言、部分环境变量和正在运行的程序需要重新登录或重新启动应用才能体现改变。
+在维护页选择任务，Enter 检查，L 查看日志，T 暂停或恢复。P0 和 P1 的指定字段会自动恢复，手动调整前可先用 `dam disable 任务名` 暂停。软件包状态稳定 4 秒后，按包版本和 dpkg 清单文件标识定向通知。13 项构建的依赖和命令统一在 dam/recipes.py 中声明。快捷键和打字防误触仅监听关联文件，其他任务保留各自复查周期。补丁任务有独立的编译周期。触发维护时不会强行退出应用、重启合成器或注销。登录语言、部分环境变量和正在运行的程序需要重新登录或重新启动应用才能体现改变。
 
 | 任务 | 范围 |
 | --- | --- |
@@ -204,9 +204,11 @@ Super+Tab 在屏幕中央显示应用图标。以 COSMIC 提供的应用名称�
 ## 后台效率与性能巡检
 
 - 使用 `dam inspect-performance` 只读检查同步目录中常见的构建缓存、内核传感器日志、前台调度、启动、ChatGPT 渲染和电源。记录目录类型与计数，不记录文件名、账户或服务器信息。
-- `dam run performance` 会核对用户级 systemd 配置并记录检测结果。`dam logs performance` 查看日志。登录后、每六小时及软件包变更后自动运行。暂停此任务会停止修复调度配置，已安装的调度规则继续有效。
+- `dam run performance` 会核对用户级 systemd 配置并记录检测结果。`dam logs performance` 查看日志。登录后、每六小时及调度文件或相关包变更后自动运行。暂停此任务会停止修复调度配置，已安装的调度规则继续有效。
 - 编译任务通过 flock 串行化。启动时在三个逻辑 CPU 上调度，CPU 配额合计 250%，后台 I/O 优先级设为 idle。保留原构建签名及各自校验逻辑，部分构建脚本可以创建更多等待运行的线程。登录界面使用 system/greeter-us/70-dam-performance.conf 和只读锁文件 /usr/local/lib/desktop-appearance-manager/build.lock，由管理员安装。未安装共享锁时用户任务共用当前会话的锁。
-- 七项定期用户策略分三组运行，变更监听及手动触发仍由各自服务执行。查看分组日志可运行 `journalctl --user -u 'dam-batch@*'`。键盘依靠 /dev/input 变化触发，并每 15 分钟核对。维护脚本不会修改同步过滤、BIOS、图形驱动或电源模式。
+- 七项策略共享三组定时和文件任务。文件变更只检查有变化且未暂停的项目，手动运行仍使用单项服务。查看分组日志可运行 `journalctl --user -u 'dam-batch@*' -u 'dam-events@*'`。键盘依靠 /dev/input 变化触发，并每 15 分钟核对。维护脚本不会修改同步过滤、BIOS、图形驱动或电源模式。
+- 应用目录和 Flatpak 变更由 dam-events@scan 等待文件与包管理器稳定后启动 dam-scan，保留 unite-app-icons 的安装后步骤。运行期间再次变化会补扫。定时保底只在两分钟内已成功扫描且输入未变时跳过，手动扫描始终可执行。Colloid 维护器集中补缺和重建缓存，主题策略只在没有该维护器时补缺。
+- QQ、腾讯会议和微信由 dam/app_fonts.py 生成各自的字体配置。安装时渲染模板，保留微信独立的数字与 Emoji 规则。Fcitx 行为和 Caps 热键共享文件锁，各自暂停时保留对应设置。
 - Wi-Fi 刷新补丁随 cosmic-tabler-icons 的 adapt.py 编译，使用原有校验和回退机制。只合并连续的接入点变化事件，保留连接事件及独立认证路径。
 
 ### 顶栏弹窗和中文输入

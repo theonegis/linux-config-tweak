@@ -12,6 +12,10 @@ def main():
     sub=p.add_subparsers(dest='action')
     for action in ('status','apps','tasks','scan','watch','maintain-dwt','maintain-shortcuts','maintain-caps','maintain-keyboards','backup','events','tui'):
         sub.add_parser(action)
+    sub.add_parser('dispatch').add_argument('group')
+    sub.add_parser('finish-policy').add_argument('key')
+    sub.add_parser('seed-events')
+    sub.add_parser('pending-report')
     sub.add_parser('schedule-packages')
     sub.add_parser('patches')
     for action in ('inventory','snapshot','snapshots','report','archive'):
@@ -55,6 +59,13 @@ def main():
             return
         print(health.report(periodic=a=='archive'))
         return
+    if a in ('dispatch','seed-events','pending-report','finish-policy'):
+        from . import dispatch
+        if a=='dispatch':dispatch.dispatch(args.group)
+        elif a=='finish-policy':dispatch.finish_policy(args.key,os.environ.get('SERVICE_RESULT','unknown'))
+        elif a=='seed-events':dispatch.seed()
+        else:dispatch.pending_report()
+        return
     if a=='schedule-packages':
         from . import packages
         packages.schedule()
@@ -78,7 +89,12 @@ def main():
         return
     if a in ('maintain-performance','inspect-performance','batch'):
         from . import performance
-        if a=='batch':performance.run_batch(args.group)
+        if a=='batch':
+            from . import health
+            if args.group not in performance.BATCH:
+                raise ValueError('未知策略组')
+            with health.locked('batch-'+args.group+'.lock'):
+                performance.run_batch(args.group)
         elif a=='maintain-performance':performance.maintain()
         else:performance.inspect()
         return

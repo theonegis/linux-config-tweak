@@ -28,7 +28,11 @@ for asset in policy/*; do
  if ! "$picker" && [[ $asset == policy/dam-window-picker ]]; then
    install -m755 "$bin/dam-window-picker" "$base/policy/"
  else
-   install -m644 "$asset" "$base/policy/"
+   if [[ $asset == policy/qq.conf || $asset == policy/wemeet.conf ]]; then
+     python3 -B -m dam.app_fonts "$asset" > "$base/$asset"
+   else
+     install -m644 "$asset" "$base/policy/"
+   fi
  fi
 done
 chmod 755 "$base/policy/terminal-build" "$base/policy/picker-build"
@@ -54,7 +58,7 @@ fi
 mv "$memory/focus.new" "$memory/focus"
 install -m755 maintenance/scripts/cosmic-input-memory/remember.py "$memory/"
 install -m644 maintenance/systemd/cosmic-input-memory.service "$units/"
-install -m644 units/dam-picker.service units/dam-window.service units/dam-policy@* units/dam-audit@* "$units/"
+install -m644 units/dam-picker.service units/dam-window.service units/dam-policy@*.{path,timer,service} units/dam-audit@* "$units/"
 if [[ ! -e "$cfg/profile.toml" ]]; then install -m600 profile.toml "$cfg/"; fi
 if [[ ! -e "$cfg/shortcuts.ron" ]]; then install -m600 shortcuts.ron "$cfg/"; fi
 # Leave any existing monitor launcher (including a user symlink) intact.
@@ -76,6 +80,9 @@ if [[ -d "$repair" && ! -L "$repair" ]]; then
     [history-build]=85d5a1602616c5ec862973a279910ab5593e8e7d88af0b0fc62506d16de26f15
     [maintain]=65b2752df0682c53595920bcc9ff629d89fdc99d4b85202dcfebf82729b83e9b
   )
+  if [[ -f "$repair/maintain" && $(sha256sum < "$repair/maintain" | cut -d' ' -f1) == 59dd00895f97562c00a0f829b03bd45e621c7f66e92dc40e635946cb4ba77a73 ]]; then
+    supported[maintain]=59dd00895f97562c00a0f829b03bd45e621c7f66e92dc40e635946cb4ba77a73
+  fi
   upgrade=true
   for f in "${!supported[@]}"; do
     if [[ -L "$repair/$f" || ! -f "$repair/$f" ]] || {
@@ -87,6 +94,15 @@ if [[ -d "$repair" && ! -L "$repair" ]]; then
     fi
   done
   if "$upgrade"; then
+    if [[ -f "$repair/wechat.conf" && ! -L "$repair/wechat.conf" ]]; then
+      old=$(sed "s|$HOME|@HOME@|g" "$repair/wechat.conf" | sha256sum | cut -d' ' -f1)
+      if [[ $old == 932abebd9fc98526bf8beb038519fdfe6589b9631ad51dcfc96a8bb8deda4255 ]] ||
+         grep -Fq '<!-- DAM private aliases -->' "$repair/wechat.conf"; then
+        tmp=$(mktemp "$repair/.upgrade-XXXXXXXX")
+        python3 -B -m dam.app_fonts maintenance/scripts/desktop-repair/wechat.conf | sed "s|@HOME@|$HOME|g" > "$tmp"
+        if cmp -s "$tmp" "$repair/wechat.conf"; then unlink "$tmp"; else mv -fT "$tmp" "$repair/wechat.conf"; fi
+      fi
+    fi
     for f in maintain customize.py notify-build history-build; do
       src="maintenance/scripts/desktop-repair/$f"
       if ! cmp -s "$src" "$repair/$f"; then
@@ -107,8 +123,15 @@ for cmd in dam desktop-appearance-manager;do ln -sfn "$base/desktop-appearance-m
 install -m644 units/dam-scan.* units/dam-dwt.* units/dam-shortcuts.* units/dam-caps.* units/dam-keyboards.* "$units/"
 sed "s|@HOME@|$HOME|g" local.cosmic.Appearance.desktop >"$apps/local.cosmic.Appearance.desktop"
 desktop-file-validate "$apps/local.cosmic.Appearance.desktop"
-install -m644 units/dam-performance.* units/dam-batch@.service units/dam-packages.* units/dam-report.service "$units/"
-install -Dm644 units/cosmic-local-build@.service.d/dam-report.conf "$units/cosmic-local-build@.service.d/dam-report.conf"
+install -m644 units/dam-performance.* units/dam-batch@.service units/dam-events@.service units/dam-packages.* units/dam-report.* "$units/"
+for builder in cosmic-local-build@ desktop-repair@; do
+  install -Dm644 units/cosmic-local-build@.service.d/dam-report.conf "$units/$builder.service.d/dam-report.conf"
+done
+for builder in dam-policy@terminal dam-policy@picker; do
+  install -Dm644 units/dam-policy@terminal.service.d/dam-report.conf "$units/$builder.service.d/dam-report.conf"
+done
+# Keep older locally installed theme variants intact. Only splice into known scripts.
+python3 -B -m dam.icon_resources
 # Leave an explicitly paused Bennu task paused on reinstall.
 new_bennu=false
 if [[ ! -e "$units/cosmic-local-build@bennu.service" ]]; then new_bennu=true; fi
@@ -120,12 +143,20 @@ fi
 for f in maintenance/systemd/*.path; do
   dst="$units/${f##*/}"
   if [[ -f "$dst" && ! -L "$dst" ]] &&
-      sed 's|^PathChanged=%h/.local/state/desktop-appearance-manager/packages/.*|PathChanged=/var/lib/dpkg/status|' "$f" | cmp -s - "$dst"; then
+      { sed 's|^PathChanged=%h/.local/state/desktop-appearance-manager/packages/.*|PathChanged=/var/lib/dpkg/status|' "$f" | cmp -s - "$dst" ||
+        sed -E 's#packages/(icons|wowtype)$#packages/general#' "$f" | cmp -s - "$dst"; }; then
     install -m644 "$f" "$dst"
   fi
 done
 systemctl --user daemon-reload
-systemctl --user enable --now dam-packages.path
+"$bin/dam" seed-events
+systemctl --user enable --now dam-packages.path dam-report.path
+for key in shortcuts dwt; do
+  if systemctl --user is-enabled --quiet "dam-$key.timer"; then
+    systemctl --user disable --now "dam-$key.timer"
+    systemctl --user enable --now "dam-$key.path"
+  fi
+done
 systemctl --user try-restart 'cosmic-local-build@*.path' 'desktop-repair@*.path' \
     'dam-policy@*.path' 'dam-audit@*.path' dam-performance.path dam-scan.path
 for unit in cosmic-colloid-icons cosmic-wowtype-settings; do
@@ -143,7 +174,7 @@ else
  systemctl --user try-restart cosmic-input-memory.service
 fi
 systemctl --user enable --now dam-window.service
-"$bin/dam" scan
+# dam-scan.service runs discovery and icon adaptation together.
 # COSMIC persists touchpad and shortcut settings. Leave automatic repair opt-in.
 systemctl --user enable --now dam-scan.path dam-scan.timer
 systemctl --user start dam-scan.service

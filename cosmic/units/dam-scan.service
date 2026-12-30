@@ -2,7 +2,6 @@
 Description=Desktop Appearance Manager · inspect new COSMIC launchers
 [Service]
 Type=oneshot
-ExecStartPre=/usr/bin/sleep 4
 ExecStart=%h/.local/bin/dam watch
 Environment=LC_ALL=C.UTF-8
 UMask=0077

@@ -1,7 +1,8 @@
 [Unit]
 Description=Watch fonts changes
 [Path]
-PathChanged=%h/.local/state/desktop-appearance-manager/packages/general
+Unit=dam-events@theme.service
+PathChanged=%h/.local/state/desktop-appearance-manager/packages/fonts
 PathChanged=%h/.config/fontconfig/conf.d/50-maple-mono.conf
 PathChanged=%h/.config/cosmic/com.system76.CosmicTk/v1/interface_font
 PathChanged=%h/.config/cosmic/com.system76.CosmicTheme.Light/v2/font

@@ -1,7 +1,7 @@
 [Unit]
 Description=Recheck DAM scheduling after package or scheduler changes
 [Path]
-PathChanged=%h/.local/state/desktop-appearance-manager/packages/general
+PathChanged=%h/.local/state/desktop-appearance-manager/packages/performance
 PathChanged=%h/.local/lib/desktop-appearance-manager/dam/performance.py
 PathChanged=%h/.config/systemd/user/cosmic-local-build@tabler.service.d/tabler.conf
 PathChanged=%h/.config/systemd/user/cosmic-local-build@panel.service.d/auto.conf

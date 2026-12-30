@@ -7,7 +7,7 @@ import subprocess
 import time
 
 from .engine import put
-from . import shortcuts
+from . import shortcuts, fcitx_config
 
 DEVICE = 'AT Translated Set 2 keyboard'
 NAME = 'Caps-WowType'
@@ -149,7 +149,7 @@ def changes(home):
     for rel, obj in ((PRESET, preset), (CONFIG, config)):
         if before[rel] is None or json.loads(before[rel]) != obj:
             result[rel] = (before[rel], json.dumps(obj, ensure_ascii=False, indent=4).encode())
-    fixed = trigger(before[FCITX])
+    fixed = fcitx_config.merged(home,before[FCITX],'caps')
     if fixed != before[FCITX]:
         result[FCITX] = (before[FCITX], fixed)
     return result
@@ -187,20 +187,20 @@ def check(home):
 def maintain(home):
     if not active_session():
         return '等待活动的 COSMIC 桌面会话'
-    edits = changes(home)
-    pending = home / RELOAD
-    if PRESET in edits or CONFIG in edits:
-        put(pending, b'1')
-    for rel, (old, new) in edits.items():
-        target = home / rel
-        if old is not None:
-            put(home / BACKUP / rel, old)
-        if read(target) != old:
-            raise ValueError('配置正在编辑，稍后重试')
-        put(target, new)
-        print('已恢复', rel.name)
-    if FCITX in edits and subprocess.run(['fcitx5-remote', '--check'], timeout=4).returncode == 0:
-        subprocess.run(['fcitx5-remote', '-r'], check=True, timeout=5)
+    with fcitx_config.locked(home):
+        edits = changes(home)
+        pending = home / RELOAD
+        if PRESET in edits or CONFIG in edits:
+            put(pending, b'1')
+        for rel, (old, new) in edits.items():
+            target = home / rel
+            if old is not None:
+                put(home / BACKUP / rel, old)
+            if read(target) != old:
+                raise ValueError('配置正在编辑，稍后重试')
+            put(target, new)
+            print('已恢复', rel.name)
+        fcitx_config.reload_if(FCITX in edits)
     current = state()
     if current == 'STARTING':
         for _ in range(12):

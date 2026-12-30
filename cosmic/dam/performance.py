@@ -7,22 +7,12 @@ import subprocess
 import time
 
 from .engine import put
+from .recipes import BUILD
 
 HOME = Path.home()
 UNITS = HOME/'.config/systemd/user'
 LOCK = Path('/usr/local/lib/desktop-appearance-manager/build.lock')
 ROOT_POLICY = Path('/etc/systemd/system/dam-greeter-us.service.d/70-dam-performance.conf')
-BUILD = {
-    'dam-policy@terminal': '%h/.local/bin/dam maintain-policy terminal',
-    'dam-policy@picker': '%h/.local/bin/dam maintain-policy picker',
-    'cosmic-local-build@wifi': '%h/.local/lib/cosmic-local-build/build wifi',
-    'cosmic-local-build@drag': '%h/.local/lib/cosmic-local-build/build drag',
-    'cosmic-local-build@tabler': '/usr/bin/python3 -B %h/.local/lib/cosmic-tabler-icons/maintenance/maintain.py',
-    **{'cosmic-local-build@'+k: '/usr/bin/python3 -B %h/.local/lib/cosmic-auto-build/maintain.py '+k for k in ('comp','files')},
-    **{'desktop-repair@'+k: '%h/.local/lib/desktop-repair/maintain '+k for k in ('warp','wechat','history','notifications')},
-    'cosmic-local-build@panel': '/usr/bin/python3 -B %h/.local/lib/cosmic-auto-build/maintain.py panel',
-    'cosmic-local-build@bennu': '/usr/bin/python3 -B -m dam.bennu',
-}
 # One process per periodic batch. Each policy retains its own path and manual service.
 BATCH = {
     'session': ('session','fcitx','cursor'),
@@ -30,8 +20,8 @@ BATCH = {
     'apps': ('app-profiles','flatpak'),
 }
 TIMER = {
-    'dam-keyboards': (15,'15min'), 'dam-dwt': (30,'30min'),
-    'dam-shortcuts': (40,'30min'), 'dam-caps': (50,'5min'),
+    'dam-keyboards': (15,'15min'),
+    'dam-caps': (50,'5min'),
     'dam-scan': (115,'30min'),
     **{'dam-audit@'+k:(310+20*i,'6h') for i,k in enumerate(('boot','shell','mirrors'))},
     **{k:(125+i*15,'30min' if k.startswith('dam-policy') else '6h') for i,k in enumerate(BUILD)},
@@ -41,15 +31,17 @@ def ctl(*args):
     return subprocess.run(['systemctl','--user',*args],capture_output=True,text=True,
                           timeout=35,check=True).stdout
 
-def run_batch(group):
+def run_batch(group, selected=None):
     from . import policy
     keys=BATCH[group]
-    timers=['dam-policy@'+key+'.timer' for key in keys]
-    active=set(line.split()[0] for line in ctl('list-units','--state=active','--plain',
-               '--no-legend','--no-pager',*timers).splitlines() if line.split())
+    if selected is None:
+        timers = ['dam-policy@'+key+'.timer' for key in keys]
+        active = set(line.split()[0] for line in ctl('list-units','--state=active','--plain',
+                     '--no-legend','--no-pager',*timers).splitlines() if line.split())
+        selected = [k for k,t in zip(keys,timers) if t in active]
     errors=[]
-    for key,timer in zip(keys,timers):
-        if timer not in active:
+    for key in keys:
+        if key not in selected:
             continue
         try:
             policy.maintain(key)
