@@ -1,0 +1,6 @@
+[Sound Theme]
+Name=Quiet power connection events
+Directories=stereo
+
+[stereo]
+OutputProfile=stereo

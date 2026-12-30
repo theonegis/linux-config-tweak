@@ -236,3 +236,19 @@ Super+Tab 在屏幕中央显示应用图标。以 COSMIC 提供的应用名称�
 | 登录及锁屏 | 系统维护器独立安装。重建前检查两个界面的调用位置，编译测试 US、美式变体和其他布局。详见 [登录组件说明](system/greeter-us/README.md) |
 
 Warp 圆角、主题、图标、字体偏好、快捷键等继续按用户选择维护。缺少可验证的等效行为时不自动撤销。仅升级已识别的 desktop-repair 脚本，发现本地编辑会保留并提示。单独关闭的任务保持关闭。
+
+### 电源插拔提示音
+
+[安静电源主题](quiet-power/)只屏蔽 COSMIC 的普通电源接通和断开声。低电量拔电、低电量告警和其他声音继续由原主题提供。这个配置单独选用，不改变充电阈值或电池图标。
+
+从本目录执行以下命令可在新账户上恢复这份配置。若已有自定义 `sound_theme`，保留原列表，仅将 `"DAM-QuietPower"` 放在第一项。
+
+```sh
+sounds="${XDG_DATA_HOME:-$HOME/.local/share}/sounds"
+settings="${XDG_CONFIG_HOME:-$HOME/.config}/cosmic/com.system76.CosmicSettings/v1"
+mkdir -p "$sounds" "$settings"
+cp -R --update=none quiet-power/DAM-QuietPower "$sounds/"
+cp --update=none quiet-power/sound_theme "$settings/sound_theme"
+```
+
+要恢复普通插拔声，从 `sound_theme` 列表中移除 `"DAM-QuietPower"`。若之前没有这个配置文件且内容仍与仓库一致，移走该文件即可恢复 COSMIC 默认设置。
