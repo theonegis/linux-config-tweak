@@ -1,0 +1,16 @@
+#!/bin/sh
+# KF6 6.24.0 can destroy a null background-effect proxy on a live theme
+# change. Keep the native Qt Wayland backend and filter just that interface.
+set -eu
+case ":${XDG_CURRENT_DESKTOP:-}:" in
+    *:COSMIC:*)
+        if [ -n "${WAYLAND_DISPLAY:-}" ] && [ "${KVANTUM_MANAGER_NATIVE_BLUR:-0}" != 1 ]; then
+            effect=ext_background_effect_manager_v1
+            case ",${QT_WAYLAND_DISABLED_INTERFACES:-}," in
+                *,"$effect",*) ;;
+                *) export QT_WAYLAND_DISABLED_INTERFACES="${QT_WAYLAND_DISABLED_INTERFACES:+$QT_WAYLAND_DISABLED_INTERFACES,}$effect" ;;
+            esac
+        fi
+        ;;
+esac
+exec /usr/bin/kvantummanager "$@"
