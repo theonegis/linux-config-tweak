@@ -70,6 +70,16 @@ def install_theme(theme):
 for theme in ('wowtype-svg','wowtype-svg-dark'):
     install_theme(theme)
 theme_changed=bool(changes)
+cosmic=home/'.config/cosmic'
+background=read(cosmic/'com.system76.CosmicPanel.Panel/v1/background').strip()
+dark=background==b'Dark' or (background!=b'Light' and
+    read(cosmic/'com.system76.CosmicTheme.Mode/v1/is_dark').strip()==b'true')
+color=b'#f2f5f7' if dark else b'#232d3a'
+tray_changed=False
+for icon in ('zh.svg','en.svg','us.svg'):
+    dest=data/'dam-tray'/icon
+    svg=(base/'tray'/icon).read_bytes().replace(b'currentColor',color)
+    tray_changed |= save(dest,svg,read(dest))
 changed=set()
 for name,opts in settings.items():
     formatted={k:('"'+v+'"' if k.endswith('Font') else v) for k,v in opts.items()}
@@ -90,6 +100,8 @@ bus=dbus.SessionBus()
 name='org.fcitx.Fcitx5'
 if not bus.name_has_owner(name):sys.exit(0)
 ctrl=dbus.Interface(bus.get_object(bus.get_name_owner(name),'/controller'),'org.fcitx.Fcitx.Controller1')
+if tray_changed:
+    ctrl.ReloadAddonConfig('notificationitem')
 def label():
     return next((str(r[4]) for r in ctrl.AvailableInputMethods() if r[0]=='keyboard-us'),None)
 for addon,values in settings.items():

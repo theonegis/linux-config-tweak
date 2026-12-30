@@ -26,7 +26,7 @@ TASKS = {
     'goodixtp': ('触控板固件探测', 'dam-goodixtp', '系统级 · 防止固件探测引发短暂失灵，操作需管理员认证'),
     'scan': ('应用发现与适配', 'dam-scan', '检查本机应用与 Flatpak，保护已有规则'),
     'icons': ('Colloid 图标', 'cosmic-colloid-icons', '面板、Dock、通知区及 Status Hub 图标'),
-    'wowtype': ('WowType 输入法', 'cosmic-wowtype-settings', 'SVG、字号、7 个候选词及「美」标识'),
+    'wowtype': ('WowType 输入法', 'cosmic-wowtype-settings', '候选窗、7 个候选词及顶栏中、A、US 线框图标'),
     'warp': ('Warp 动态圆角', 'desktop-repair@warp', '原生 Wayland，按最大化与全屏状态切换'),
     'wechat': ('微信数字与表情', 'desktop-repair@wechat', '修复 ASCII 数字，保留 Emoji 和键帽符号'),
     'notifications': ('通知弹窗', 'desktop-repair@notifications', 'OPPO Sans 中英文正文及主题圆角'),

@@ -1,0 +1,58 @@
+--- a/notificationitem.h
++++ b/notificationitem.h
+@@ -31,4 +31,5 @@
+     NotificationItem(Instance *instance);
+     ~NotificationItem();
++    void reloadConfig() override;
+
+     dbus::Bus *globalBus();
+--- a/notificationitem.cpp
++++ b/notificationitem.cpp
+@@ -7,4 +7,5 @@
+
+ #include "notificationitem.h"
++#include "tray-icon.h"
+ #include <unistd.h>
+ #include <algorithm>
+@@ -155,4 +156,10 @@
+     }
+
++    void reloadTray() {
++        cachedLabel_.clear();
++        cachedLabelIcon_.clear();
++        if (isRegistered()) newIcon();
++    }
++
+     void notifyNewTooltip() {
+         std::string currentTitle = title();
+@@ -191,8 +198,14 @@
+         std::vector<dbus::DBusStruct<int, int, std::vector<uint8_t>>> result;
+         const auto label = labelText();
+-        if (!label.empty() && cachedLabel_ != label) {
++        auto *ic = parent_->menu()->lastRelevantIc();
++        const auto svg = trayIcon(ic ? parent_->instance()->inputMethodEntry(ic) : nullptr, label);
++        const auto key = svg.empty() ? label : svg;
++        if (!label.empty() && cachedLabel_ != key) {
+             for (unsigned int size : {16, 22, 32, 48}) {
+                 // swap to network byte order if we are little endian
+-                auto data = classicui->call<IClassicUI::labelIcon>(label, size);
++                auto data = trayPixels(svg, size);
++                if (data.empty()) {
++                    data = classicui->call<IClassicUI::labelIcon>(label, size);
++                }
+                 if (isLittleEndian()) {
+                     auto *uintBuf = reinterpret_cast<uint32_t *>(data.data());
+@@ -205,5 +218,5 @@
+                 result.emplace_back(size, size, std::move(data));
+             }
+-            cachedLabel_ = label;
++            cachedLabel_ = key;
+             cachedLabelIcon_ = result;
+         }
+@@ -462,4 +475,6 @@
+ }
+
++void NotificationItem::reloadConfig() { sni_->reloadTray(); }
++
+ void NotificationItem::newIcon() {
+     // Make sure we only call it when it is registered.

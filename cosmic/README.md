@@ -59,6 +59,10 @@ dam tasks
 
 `maintenance/scripts` 与 `maintenance/systemd` 保存本机维护源码和服务快照，部分路径以 `@HOME@` 表示。用户安装脚本会部署管理器、用户策略、巡检、快捷键与窗口切换，不覆盖这些独立构建任务。迁移到新机器还需另行准备原服务、补丁构建环境、字体、主题资源及依赖。
 
+### 顶栏输入法图标
+
+Fcitx 5 的[用户级托盘补丁](maintenance/scripts/cosmic-wowtype-settings/)为 WowType 中文、英文和美式键盘显示「中」「A」「US」。切换面板明暗后，WowType 维护任务更新三枚 SVG 并刷新托盘缓存。可用 `dam run wowtype` 重新发布图标。图标不可用时沿用输入法原来的文字标识。
+
 ## 软件包更新与补丁状态
 
 用 `dam patches` 只读查看合成器、面板、文件窗口、桌面图标及 Bennu 的构建记录。它会检查安装包、配方、二进制和启动开关。此处显示下一次启动会使用的版本，已打开的窗口不会切换。用 `dam logs drag` 查看独立的触控板原版对照。
