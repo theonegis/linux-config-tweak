@@ -18,7 +18,7 @@ trap 'rm -rf -- "$tmp"' EXIT
 ./switch/build "$tmp/previous-window"
 "$tmp/previous-window" --self-test
 "$tmp/previous-window" --check
-files=(drag.c drag.patch drag-build swipe.h test.c testdrag.c testfive.c five.patch key)
+files=(drag.c drag.patch contacts.patch drag-build swipe.h test.c testdrag.c testfive.c five.patch key)
 cp "$src"/build "$tmp/"
 for f in "${files[@]}"; do cp "$src/$f" "$tmp/"; done
 key=$("$tmp/key" drag)

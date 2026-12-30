@@ -5,7 +5,7 @@ case "$1" in
 wifi) set -- cosmic-applets; base=$(dirname "$(realpath "$0")"); code=$(cd "$base" && sha256sum wifi.patch wifi_strength.rs folder-wifi-symbolic.svg) ;;
 drag) set -- libinput10:amd64 cosmic-comp
       base=$(dirname "$(realpath "$0")")
-      code=$(cd "$base" && sha256sum drag.c swipe.h drag.patch five.patch drag-build testdrag.c testfive.c test.c)
+      code=$(cd "$base" && sha256sum drag.c swipe.h drag.patch contacts.patch five.patch drag-build testdrag.c testfive.c test.c)
       ;;
 *) exit 1 ;;
 esac

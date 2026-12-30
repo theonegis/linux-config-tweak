@@ -8,7 +8,7 @@
 
 本机 GXTP7863:00 27C6:01E0 Touchpad 使用五个有效触点，两两间距的均方根相对起始值缩小至少 20% 时打开工作区预览，增大至少 20% 时显示桌面。松手时执行一次，取消、整手平移、旋转都不触发。直接调用本机 Super+A、Super+D 对应的 `~/.local/bin/cosmic-workspaces` 和 `~/.local/bin/cosmic-show-desktop`，不模拟按键。修改快捷键不会改变手势动作。
 
-构建前分别测试双指滚动、三指拖动、四指滑动和五指捏合。仅在对应测试显示缺少支持时应用 `drag.patch` 或 `five.patch`，重新验证后才发布。编译或测试进程异常时停止。两项补丁都不需要时直接使用发行版库。
+构建前分别测试双指滚动、三指拖动、四指滑动和五指捏合。五指测试从真实协议的模拟按下和松开事件开始，覆盖同时落指和第五指较晚落下。此触控板没有压力或接触尺寸轴，libinput 默认只将 `BTN_TOOL_QUINTTAP` 视为手指数溢出。`contacts.patch` 仅在本机型号上，收到触碰信号且确认有五个真实活动槽时将其计为五指。构建按测试结果分别应用 `drag.patch`、`contacts.patch` 和 `five.patch`，重新验证后才发布。编译或测试进程异常时停止。三项补丁都不需要时直接使用发行版库。
 
 已有 DAM 手势服务及启动入口的本机，在仓库根目录运行 `cosmic/switch/install-gestures` 单独升级。脚本保留旧文件备份，只重启切换窗口服务。注销再登录后合成器才会载入新手势库。执行 `dam run drag` 重新核验，`dam logs drag` 查看日志，`~/.local/lib/desktop-appearance-manager/previous-window --check` 只读查看工作区窗口数量。
 

@@ -1,0 +1,20 @@
+--- a/src/evdev-mt-touchpad.c
++++ b/src/evdev-mt-touchpad.c
+@@ -270,8 +270,16 @@
+ 				     "Invalid fake finger state %#x\n",
+ 				     tp->fake_touches);
+
+-	if (tp->fake_touches & FAKE_FINGER_OVERFLOW)
++	if (tp->fake_touches & FAKE_FINGER_OVERFLOW) {
++		/* QUINTTAP alone is ambiguous (five or more). On this pad
++		 * without pressure/size axes we can confirm five real slots.
++		 * Otherwise the fifth contact never leaves TOUCH_HOVERING. */
++		if (tp->has_mt && tp->num_slots >= 5 && tp->nactive_slots == 5 &&
++		    (tp->fake_touches & 0x1) &&
++		    strcmp(tp->device->devname, "GXTP7863:00 27C6:01E0 Touchpad") == 0)
++			return 5;
+ 		return FAKE_FINGER_OVERFLOW;
++	}
+
+ 	/* don't count BTN_TOUCH */
+ 	return ffs(tp->fake_touches >> 1);

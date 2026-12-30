@@ -21,7 +21,8 @@ compile_probe() (
 import json,subprocess,shlex,sys,pathlib
 cmd=next(x["command"] for x in json.load(open("compile_commands.json")) if x["file"].endswith("touchpad-gestures.c"))
 flags=shlex.split(cmd.split(" -MD")[0])
-objects=[str(x) for x in pathlib.Path(sys.argv[1]+'.p').glob('*.o') if 'touchpad-gestures' not in x.name]
+objects=[str(x) for x in pathlib.Path(sys.argv[1]+'.p').glob('*.o') if 'touchpad-gestures' not in x.name
+         and not (sys.argv[2]=='testfive' and x.name.endswith('evdev-mt-touchpad.c.o'))]
 subprocess.run(flags+['-I../src','-w','-o',sys.argv[2],sys.argv[2]+'.c']+objects+
  '-Wl,--start-group liblibinput-util.a libquirks.a -Wl,--end-group -lmtdev -ludev -levdev -lm -lrt -lwacom'.split(),check=True)
 PY
@@ -41,8 +42,22 @@ else
  build/testdrag
  patched=1
 fi
-# Probe separately: upstream may gain one feature before the other.
+# Verify contact recognition before checking the gesture state machine.
 compile_probe testfive
+if build/testfive --contacts; then
+ echo 'Native five-finger tracking passed; skipping contacts.patch'
+else
+ probe_status=$?
+ [[ $probe_status == 1 ]] || exit "$probe_status"
+ patch --batch --forward -F0 -p1 < "$base/contacts.patch"
+ ninja -j4 -C build "$target"
+ compile_probe testfive
+ build/testfive --contacts
+ compile_probe testdrag
+ build/testdrag
+ patched=1
+fi
+# Probe separately: upstream may gain one feature before the other.
 if build/testfive; then
  echo 'Native five-finger pinch passed; skipping five.patch'
 else
