@@ -1,0 +1,18 @@
+[Unit]
+Description=Temporary performance profile during sustained AC workloads
+After=graphical-session-pre.target
+PartOf=graphical-session.target
+
+[Service]
+Type=exec
+RuntimeDirectory=cosmic-dynamic-power
+RuntimeDirectoryMode=0700
+ExecStart=/usr/bin/python3 -I -u %h/.local/lib/cosmic-dynamic-power/dynamic_power.py
+ExecStopPost=/usr/bin/python3 -I -u %h/.local/lib/cosmic-dynamic-power/dynamic_power.py release
+Restart=on-failure
+RestartSec=30s
+Nice=10
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=graphical-session.target
