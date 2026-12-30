@@ -134,6 +134,22 @@ python3 -B -m dam.icon_resources
 new_bennu=false
 if [[ ! -e "$units/cosmic-local-build@bennu.service" ]]; then new_bennu=true; fi
 install -m644 units/cosmic-local-build@bennu.{path,service} "$units/"
+# Upgrade the existing Fcitx entry point only. Preserve custom launch commands
+# and a previously paused build task.
+tray_unit=cosmic-local-build@fcitx-tray
+new_tray=false
+tray="$HOME/.local/lib/cosmic-wowtype-settings"
+launcher="$HOME/.local/lib/wps-fcitx5/fcitx5-wps"
+if [[ -x "$tray/maintain" && -x "$launcher" && ! -L "$launcher" ]] &&
+   { cmp -s "$launcher" ../wps-office/ime/fcitx5-wps ||
+     [[ $(sha256sum "$launcher" | cut -d' ' -f1) == 00693bba4220824b2683fd0d7361c25bbd5216149513b01f5f9631485db071c8 ]]; }; then
+ if [[ ! -e "$units/$tray_unit.service" ]]; then new_tray=true; fi
+ install -m755 ../wps-office/ime/fcitx5-wps "$launcher.new"
+ mv "$launcher.new" "$launcher"
+ install -m644 maintenance/scripts/cosmic-wowtype-settings/{tray.patch,tray-icon.h} "$tray/"
+ install -m755 maintenance/scripts/cosmic-wowtype-settings/build-tray "$tray/"
+ install -m644 units/"$tray_unit".{path,service} "$units/"
+fi
 if [[ ! -e "$units/cosmic-local-build@.timer" ]]; then
  install -m644 maintenance/systemd/cosmic-local-build@.timer "$units/"
 fi
@@ -164,6 +180,10 @@ done
 if "$new_bennu" && [[ -x /usr/bin/bennu ]]; then
  systemctl --user enable --now cosmic-local-build@bennu.{path,timer}
  systemctl --user start --no-block cosmic-local-build@bennu.service
+fi
+if "$new_tray"; then
+ systemctl --user enable --now "$tray_unit".{path,timer}
+ systemctl --user start --no-block "$tray_unit.service"
 fi
 systemctl --user enable --now dam-performance.path dam-performance.timer
 if "$new_memory"; then

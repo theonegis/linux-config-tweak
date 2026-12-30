@@ -82,6 +82,10 @@ def core():
     info = bennu.Task(HOME).component()
     if info:
         components['bennu'] = info
+    from . import fcitx_tray
+    tray = fcitx_tray.Task(HOME).component()
+    if tray:
+        components['fcitx-tray'] = tray
     return components
 
 

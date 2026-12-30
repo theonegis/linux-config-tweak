@@ -1,8 +1,19 @@
 #!/bin/sh
 # Only use the local module with the distro build it was compiled against.
 dir=$(dirname "$0")
-if [ "$(dpkg-query -W -f='${Version}' fcitx5-modules 2>/dev/null)" = 5.1.19-1 ] &&
+version=$(dpkg-query -W -f='${db:Status-Status} ${Version}' fcitx5-modules 2>/dev/null)
+if [ "$version" = "installed 5.1.19-1" ] &&
    [ -r "$dir/libclassicui.so" ]; then
     export FCITX_ADDON_DIRS="$dir:${FCITX_ADDON_DIRS:-/usr/lib/x86_64-linux-gnu/fcitx5}"
 fi
+case "$version" in
+    "installed "*)
+        # An epoch contains a colon, which separates entries in FCITX_ADDON_DIRS.
+        key=$(printf %s "${version#installed }" | tr : _)
+        tray="$HOME/.local/lib/cosmic-wowtype-settings/modules/$key"
+        if [ -f "$tray/sha256" ] && (cd "$tray" && sha256sum --status -c sha256); then
+            export FCITX_ADDON_DIRS="$tray:${FCITX_ADDON_DIRS:-/usr/lib/x86_64-linux-gnu/fcitx5}"
+        fi
+        ;;
+esac
 exec /usr/bin/fcitx5 "$@"

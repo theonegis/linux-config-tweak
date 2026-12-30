@@ -126,5 +126,4 @@ DESTDIR="$tmp/stage" cmake -DCMAKE_INSTALL_LOCAL_ONLY=1 -P "$tmp/build/src/ui/cl
 
 安装脚本适用于已有 org.fcitx.Fcitx5.desktop 用户自启动项的 COSMIC 环境。
 它备份该启动项，调整用户自启动和 D-Bus 激活入口，仅为 Fcitx 进程设置插件搜索路径。
-fcitx5-modules 版本变化后，下次启动自动使用系统组件。回退运行
-`./ime/install.sh --remove`。安装或回退后重新登录生效。
+fcitx5-modules 版本变化后，WPS 候选窗缩放模块自动回退到系统组件。启动器也会单独校验 [DAM 维护的托盘图标模块](../cosmic/maintenance/scripts/cosmic-wowtype-settings/)，仅加载与系统版本匹配的文件。卸载共享启动器会同时停用这两项定制。回退运行 `./ime/install.sh --remove`。安装或回退后重新登录生效。

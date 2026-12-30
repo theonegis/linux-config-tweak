@@ -1,0 +1,11 @@
+[Unit]
+Description=Check Fcitx tray after package or patch updates
+
+[Path]
+PathChanged=%h/.local/state/desktop-appearance-manager/packages/%i
+PathChanged=%h/.local/lib/cosmic-wowtype-settings/tray.patch
+PathChanged=%h/.local/lib/cosmic-wowtype-settings/tray-icon.h
+PathChanged=%h/.local/lib/cosmic-wowtype-settings/build-tray
+
+[Install]
+WantedBy=default.target

@@ -63,6 +63,10 @@ dam tasks
 
 Fcitx 5 的[用户级托盘补丁](maintenance/scripts/cosmic-wowtype-settings/)为 WowType 中文、英文和美式键盘显示「中」「A」「US」。切换面板明暗后，WowType 维护任务更新三枚 SVG 并刷新托盘缓存。可用 `dam run wowtype` 重新发布图标。图标不可用时沿用输入法原来的文字标识。
 
+维护页的「Fcitx 5 托盘补丁」独立负责模块构建。软件包安装完成后，DAM 按本机版本从 APT 获取源码和缺少的开发文件，编译、校验并安装用户插件。每 6 小时补查一次。已有模块校验通过且构建输入未变化时跳过下载和编译。更新不会打断当前输入，下次登录通过启动器加载匹配版本。WPS 候选窗缩放单独检查版本。
+
+用 `dam patches` 查看下次启动将使用的模块，`dam logs fcitx-tray` 查看构建日志，`dam run fcitx-tray` 手动补查。可通过 `dam disable fcitx-tray` 暂停自动构建，`dam enable fcitx-tray` 恢复。重新安装 DAM 会保留已暂停的开关。
+
 ## 软件包更新与补丁状态
 
 用 `dam patches` 只读查看合成器、面板、文件窗口、桌面图标及 Bennu 的构建记录。它会检查安装包、配方、二进制和启动开关。此处显示下一次启动会使用的版本，已打开的窗口不会切换。用 `dam logs drag` 查看独立的触控板原版对照。

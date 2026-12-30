@@ -3,9 +3,11 @@ set -euo pipefail
 base=$(dirname "$(realpath "$0")")
 src=$(realpath "${1:?pass the fcitx5 source directory}")/src
 out=${2:?pass the output .so path}
-test "$(dpkg-query -W -f='${Version}' fcitx5-modules)" = 5.1.19-1
-test "$(pkg-config --modversion Fcitx5Core)" = 5.1.19
-grep -Fxq "project(fcitx VERSION 5.1.19)" "$src/../CMakeLists.txt"
+version=$(dpkg-query -W -f='${source:Version}' fcitx5-modules)
+test "$(dpkg-parsechangelog -l"$src/../debian/changelog" -S Version)" = "$version"
+api=$(pkg-config --modversion Fcitx5Core)
+grep -Fxq "project(fcitx VERSION $api)" "$src/../CMakeLists.txt"
+grep -Fxq "Version=$api" /usr/share/fcitx5/addon/notificationitem.conf
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 cp "$src"/modules/notificationitem/*.{h,cpp} "$tmp/"
@@ -16,5 +18,7 @@ g++ -std=c++20 -O2 -DNDEBUG -fPIC -fvisibility=hidden -shared -Wl,-z,defs \
     -I"$tmp" -I"$base" -I"$src/lib" -I"$src/ui/classic" -I"$src/modules/dbus" \
     "$tmp/notificationitem.cpp" "$tmp/dbusmenu.cpp" \
     $(pkg-config --cflags --libs Fcitx5Core librsvg-2.0) -o "$tmp/libnotificationitem.so"
+nm -D --defined-only "$tmp/libnotificationitem.so" | grep -E ' T fcitx_addon_factory_instance_notificationitem$' >/dev/null
+test "$(dpkg-query -W -f='${source:Version}' fcitx5-modules)" = "$version"
 install -m644 "$tmp/libnotificationitem.so" "$out.new"
 mv -f "$out.new" "$out"

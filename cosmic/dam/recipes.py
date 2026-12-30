@@ -20,6 +20,9 @@ RECIPES = {
         '/usr/bin/python3 -B %h/.local/lib/cosmic-auto-build/maintain.py panel'),
     'cosmic-local-build@bennu': (('bennu',),
         '/usr/bin/python3 -B -m dam.bennu'),
+    'cosmic-local-build@fcitx-tray': (('fcitx5', 'fcitx5-modules:amd64', 'libfcitx5core7:amd64',
+        'libfcitx5config6:amd64', 'libfcitx5utils2:amd64', 'librsvg2-2:amd64'),
+        '/usr/bin/python3 -B -m dam.fcitx_tray'),
 }
 
 BUILD = {unit: command for unit, (_, command) in RECIPES.items()}

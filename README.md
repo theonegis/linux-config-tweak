@@ -25,7 +25,7 @@ Umbriel 中的文件管理器使用 Luciole，终端使用 Kitty，编辑器常�
 
 [Desktop Appearance Manager（DAM）](cosmic/README.md) 按当前页面加载数据，查看记录时跳过应用扫描和服务查询。定时检查与文件变化检测共用任务清单，仍可分别开关。
 
-- [顶栏输入法图标](cosmic/maintenance/scripts/cosmic-wowtype-settings/)用同一套圆角线框区分 WowType 中文「中」、英文「A」和美式键盘「US」。Fcitx 5 直接读取 SVG，DAM 随面板明暗切换颜色。
+- [顶栏输入法图标](cosmic/maintenance/scripts/cosmic-wowtype-settings/)用同一套圆角线框区分 WowType 中文「中」、英文「A」和美式键盘「US」。DAM 随面板明暗切换颜色，并在 Fcitx 5 升级后自动重编译、校验和安装匹配的托盘模块。运行中的输入法保持原样，下次登录加载新模块。
 - 运行 `dam tasks` 查看应用网格、Search Light 和窗口切换器的常驻状态。窗口切换由 [Switcher](https://github.com/theonegis/cosmic-extensions/tree/main/cosmic-switcher) 负责，网络图标和通知历史由 [Tabler](https://github.com/theonegis/cosmic-extensions/tree/main/cosmic-tabler-icons) 一起维护，通知弹窗保持独立。
 - `dam snapshot` 在恢复内容未变化时复用上次手动快照，恢复前的撤销点独立保留。`dam backup` 只导出仍被引用的原始启动项，跳过历史调试备份。
 - [登录界面优化](cosmic/system/greeter-us/README.md#已安装-dam-时升级登录性能)通过优化用户数据解码、缩小登录字体扫描范围和合并开机初期的重复检查，减少密码框出现前的等待。锁屏和桌面继续使用各自的字体配置。可运行 `python3 cosmic/system/greeter-us/boot-times.py` 对比近期各启动阶段的耗时。
