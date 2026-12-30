@@ -219,6 +219,10 @@ DAM 维护页的 `switcher` 管理已有的 `cosmic-switcher.service`，`window`
 
 个人清单模板默认使用原版应用库。独立网格安装器会把 Super+Space 绑定更新到 DAM 个人清单和 COSMIC 自定义映射，并更新现有的个人顶栏按钮。运行该项目的 `./install.py restore` 恢复原版入口。两种入口都保留其他组合键及原版分组配置。
 
+## 登录界面启动优化
+
+安装过系统级 DAM 登录外观和 US 标签补丁时，可用[登录优化升级流程](system/greeter-us/README.md#已安装-dam-时升级登录性能)更新编译参数、启用登录专用字体、合并早期外观检查并并行校验程序。登录壁纸和认证配置保持不变。用 `system/greeter-us/boot-times.py` 查看启动阶段计时，最终以冷启动时密码框首次出现为准。
+
 ## 后台效率与性能巡检
 
 - 使用 `dam inspect-performance` 只读检查同步目录中常见的构建缓存、内核传感器日志、前台调度、启动、ChatGPT 渲染和电源。记录目录类型与计数，不记录文件名、账户或服务器信息。

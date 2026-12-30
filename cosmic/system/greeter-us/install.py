@@ -22,7 +22,19 @@ SERVICE = 'dam-greeter-us.service'
 TRIGGERS = ('dam-greeter-us.path', 'dam-greeter-us.timer')
 
 
-def launcher(directory, local=False):
+PREVIOUS_RECIPES = {
+    'install.py': {
+        '411b38aa3b2e89c4d05c6b8036b715944f24c7d22ffacc6c72d5a96f37724c1a',
+        '54d289da056ce88b9ef3fe6f90c959623f8b76a629c20b0915f459c3129c79f4',
+    },
+    'build': {
+        '5b345d1e4278778829501d93ed8cb98b20de81475c950a225dacacf82788400c',
+        'ec8390e934904e4ae5a4e875550df20b44e8602d695b0ffb348b3842af001617',
+    },
+}
+
+
+def launcher(directory, local=False, *, login=False, legacy=False):
     # A per-user preview cedes control to the system installation, including
     # its restore command. Never consult user files from the system launcher.
     delegate = f"""if [ -d {DEST} ]; then
@@ -30,13 +42,43 @@ def launcher(directory, local=False):
     exec /usr/bin/cosmic-greeter "$@"
 fi
 """ if local else ''
-    return f"""#!/bin/sh
-# DAM cosmic-greeter-us
-{delegate}if [ -x {directory}/greeter-us ] && (cd {directory} && /usr/bin/sha256sum --check --status checksums); then
+    header = '#!/bin/sh\n# DAM cosmic-greeter-us\n' + delegate
+    if legacy:
+        # Byte-for-byte recognition of the original managed entry only.
+        check = f'(cd {directory} && /usr/bin/sha256sum --check --status checksums)'
+    else:
+        if login:
+            header += """if [ -r /usr/local/lib/dam-greeter-fonts/select.sh ]; then
+    . /usr/local/lib/dam-greeter-fonts/select.sh
+fi
+"""
+        # Read one manifest snapshot across atomic package updates. Hash only
+        # these three fixed paths, and require both processes to succeed.
+        header += f"""verified() (
+    cd {directory} || exit 1
+    {{
+        IFS= read -r original && IFS= read -r start && IFS= read -r patched || exit 1
+        if IFS= read -r extra || [ -n "$extra" ]; then exit 1; fi
+    }} < checksums || exit 1
+    (
+        hashes=$(/usr/bin/sha256sum {SYSTEM[0]} {SYSTEM[1]}) &&
+            [ "$hashes" = "$original
+$start" ]
+    ) &
+    worker=$!
+    local_ok=0
+    if hash=$(/usr/bin/sha256sum greeter-us) && [ "$hash" = "$patched" ]; then
+        local_ok=1
+    fi
+    wait "$worker" && [ "$local_ok" = 1 ]
+)
+"""
+        check = 'verified'
+    return (header + f"""if [ -x {directory}/greeter-us ] && {check}; then
     exec {directory}/greeter-us "$@"
 fi
 exec /usr/bin/cosmic-greeter "$@"
-""".encode()
+""").encode()
 
 
 def change_command(text, old, new):
@@ -109,17 +151,25 @@ def prepare(directory):
         raise ValueError(f'安装目录所有权或权限异常 {directory}')
 
 
-def check_entry(path, data):
-    if path.is_symlink() or (path.exists() and path.read_bytes() != data):
+def check_entry(path, data, legacy):
+    if path.is_symlink() or (path.exists() and
+                             (not path.is_file() or path.read_bytes() not in (data, legacy))):
         raise ValueError(f'保留已有启动入口 {path}')
+
+
+def check_system_entries():
+    legacy = launcher(DEST, legacy=True)
+    check_entry(LOCK, launcher(DEST), legacy)
+    check_entry(DEST / 'cosmic-greeter', launcher(DEST, login=True), legacy)
 
 
 def user_lock(restore):
     home = Path.home()
     directory = home / '.local/lib/dam-greeter-us'
     entry = home / '.local/bin/cosmic-greeter'
-    script = launcher('"$HOME/.local/lib/dam-greeter-us"', local=True)
-    check_entry(entry, script)
+    location = '"$HOME/.local/lib/dam-greeter-us"'
+    script = launcher(location, local=True)
+    check_entry(entry, script, launcher(location, local=True, legacy=True))
     if restore:
         entry.unlink(missing_ok=True)
     else:
@@ -135,23 +185,21 @@ def systemctl(*args):
 
 def upgrade_probe(check=False):
     """Replace only recognized maintenance scripts. Leave the login path untouched."""
-    previous = {
-        'install.py': '411b38aa3b2e89c4d05c6b8036b715944f24c7d22ffacc6c72d5a96f37724c1a',
-        'build': '5b345d1e4278778829501d93ed8cb98b20de81475c950a225dacacf82788400c',
-    }
     if not DEST.is_dir() or DEST.is_symlink():
         raise ValueError('未安装登录维护器')
+    check_system_entries()
+    if not LOCK.is_file() or not (DEST/'cosmic-greeter').is_file():
+        raise ValueError('登录或锁屏入口缺失')
     for path, expected in [(UNITS/SERVICE,(BASE/SERVICE).read_bytes()),
-                           (DEST/'layout.patch',(BASE/'layout.patch').read_bytes()),
-                           (DEST/'cosmic-greeter',launcher(DEST)),(LOCK,launcher(DEST))]:
+                           (DEST/'layout.patch',(BASE/'layout.patch').read_bytes())]:
         if path.is_symlink() or path.read_bytes()!=expected:
             raise ValueError(f'保留现有配置 {path}')
     changes = {}
-    for name, known in previous.items():
+    for name, known in PREVIOUS_RECIPES.items():
         old = read_output(DEST/name, 128*1024)
         new = (BASE/name).read_bytes()
         if old != new:
-            if hashlib.sha256(old).hexdigest()!=known:
+            if hashlib.sha256(old).hexdigest() not in known:
                 raise ValueError(f'保留本地修改 {name}')
             changes[name] = new
     if check:
@@ -170,13 +218,14 @@ def apply(restore):
     old, new = (COMMAND, STOCK) if restore else (STOCK, COMMAND)
     after = change_command(before, old, new)
     script = launcher(DEST)
-    check_entry(LOCK, script)
     if restore:
+        check_entry(LOCK, script, launcher(DEST, legacy=True))
         if (UNITS / SERVICE).exists():
             systemctl('disable', '--now', *TRIGGERS)
             systemctl('stop', SERVICE)
         LOCK.unlink(missing_ok=True)
     else:
+        check_system_entries()
         build = check_build(OUT)
         prepare(DEST)
         if before != after:
@@ -184,7 +233,7 @@ def apply(restore):
         for name in ('install.py', 'layout.patch', 'build'):
             write(DEST / name, (BASE / name).read_bytes(), 0o644)
         publish(DEST, build)
-        write(DEST / 'cosmic-greeter', script, 0o755)
+        write(DEST / 'cosmic-greeter', launcher(DEST, login=True), 0o755)
         for name in (SERVICE, *TRIGGERS):
             write(UNITS / name, (BASE / name).read_bytes(), 0o644)
         systemctl('daemon-reload')
@@ -202,7 +251,7 @@ if __name__ == '__main__':
     if action == '--check':
         check_build(OUT)
         change_command(CONFIG.read_text(), STOCK, COMMAND)
-        check_entry(LOCK, launcher(DEST))
+        check_system_entries()
         print('登录、锁屏共用构建与系统版本、配置匹配')
     elif action == '--check-upgrade':
         upgrade_probe(check=True)

@@ -1,8 +1,10 @@
 import importlib.util
+import os
 from pathlib import Path
+import subprocess
 import tempfile
 import unittest
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 from dam import system
 
@@ -45,7 +47,8 @@ class TestGreeterUS(unittest.TestCase):
         self.assertIn(g.COMMAND, g.CONFIG.read_text())
         self.assertEqual((g.DEST / 'before.toml').read_text(), STOCK)
         self.assertTrue(g.current())
-        self.assertEqual(g.LOCK.read_bytes(), (g.DEST / 'cosmic-greeter').read_bytes())
+        self.assertNotIn('dam-greeter-fonts', g.LOCK.read_text())
+        self.assertIn('dam-greeter-fonts', (g.DEST / 'cosmic-greeter').read_text())
         g.systemctl.assert_called_with('enable', '--now', *g.TRIGGERS)
         self.assertIn('greeter-us', system.ROOT_TASKS)
         self.assertEqual(system.triggers('greeter-us'), list(reversed(g.TRIGGERS)))
@@ -80,6 +83,74 @@ class TestGreeterUS(unittest.TestCase):
         self.assertEqual(g.LOCK.read_text(), '# local')
         with self.assertRaises(ValueError):
             g.change_command(STOCK.replace(g.STOCK, 'custom'), g.STOCK, g.COMMAND)
+
+    def test_legacy_entries_and_third_party_login(self):
+        g = self.g
+        g.apply(False)
+        login = g.DEST / 'cosmic-greeter'
+        old = g.launcher(g.DEST, legacy=True)
+        g.LOCK.write_bytes(old)
+        login.write_bytes(old + b'# privately modified\n')
+        with self.assertRaises(ValueError):
+            g.apply(False)
+        self.assertEqual(g.LOCK.read_bytes(), old)
+        login.write_bytes(old)
+        g.apply(False)
+        self.assertEqual(g.LOCK.read_bytes(), g.launcher(g.DEST))
+        self.assertEqual(login.read_bytes(), g.launcher(g.DEST, login=True))
+        home = g.DEST.parent
+        entry = home / '.local/bin/cosmic-greeter'
+        entry.parent.mkdir(parents=True)
+        (home / '.local/lib').mkdir()
+        directory = '"$HOME/.local/lib/dam-greeter-us"'
+        entry.write_bytes(g.launcher(directory, local=True, legacy=True))
+        with patch.dict(os.environ, HOME=str(home)):
+            g.user_lock(False)
+            self.assertEqual(entry.read_bytes(), g.launcher(directory, local=True))
+            self.assertNotIn('dam-greeter-fonts', entry.read_text())
+            g.user_lock(True)
+            self.assertFalse(entry.exists())
+
+    def test_checked_launcher_fallback(self):
+        g = self.g
+        g.apply(False)
+        # Both exits here are test stubs. Never start a real greeter.
+        custom = g.DEST / 'greeter-us'
+        custom.write_text('#!/bin/sh\necho patched "$@"\n')
+        stock = g.DEST / 'fallback'
+        stock.write_text('#!/bin/sh\necho stock "$@"\n')
+        stock.chmod(0o755)
+        script = g.LOCK.read_text().replace('exec /usr/bin/cosmic-greeter ', f'exec {stock} ')
+        manifest = g.DEST / 'checksums'
+        valid = (''.join(g.digest(p, p.read_bytes()) for p in g.SYSTEM)
+                 + g.digest('greeter-us', custom.read_bytes()))
+
+        def run():
+            return subprocess.check_output(['/bin/sh', '-c', script, 'check', 'arg'],
+                                           text=True, stderr=subprocess.DEVNULL).strip()
+
+        for malformed in ('', valid.splitlines()[0] + '\n', valid + 'extra', valid + '\n'):
+            manifest.write_text(malformed)
+            self.assertEqual(run(), 'stock arg')
+        manifest.write_text(valid)
+        self.assertEqual(run(), 'patched arg')
+        for file in (*g.SYSTEM, custom):
+            data = file.read_bytes()
+            file.write_bytes(data + b'\n')
+            self.assertEqual(run(), 'stock arg')
+            file.unlink()
+            self.assertEqual(run(), 'stock arg')
+            file.write_bytes(data)
+            file.chmod(0o755)
+        self.assertEqual(run(), 'patched arg')
+        # Even correct stdout must not hide an unsuccessful hash process.
+        checker = g.DEST / 'fail-after-print'
+        checker.write_text('#!/bin/sh\n/usr/bin/sha256sum "$@"\nexit 1\n')
+        checker.chmod(0o755)
+        original = script
+        for target in (str(g.SYSTEM[0]), 'greeter-us'):
+            script = original.replace(f'/usr/bin/sha256sum {target}', f'{checker} {target}')
+            self.assertEqual(run(), 'stock arg')
 
     def test_native_label_no_executable_and_revert(self):
         g = self.g

@@ -84,8 +84,10 @@ for pair in libudev:libudev1 dav1d:libdav1d7; do
     fi
 done
 export PKG_CONFIG_PATH="$lib" LIBRARY_PATH="$lib"
-export CARGO_PROFILE_RELEASE_OPT_LEVEL=0 CARGO_PROFILE_RELEASE_CODEGEN_UNITS=128
-cargo build --release --frozen --offline --bin cosmic-greeter -j4
+# Greeter startup parses the entire serialized wallpaper and renders text
+# before the password prompt appears. Keep optimizations on for dependencies too.
+export CARGO_PROFILE_RELEASE_OPT_LEVEL=2 CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16
+cargo build --release --frozen --offline --bin cosmic-greeter -j"${CARGO_BUILD_JOBS:-4}"
 strip -o "$work/greeter-us" target/release/cosmic-greeter
 "$work/greeter-us" --version
 fi

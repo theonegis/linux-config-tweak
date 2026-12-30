@@ -1,0 +1,71 @@
+#!/bin/bash
+# Isolated microbenchmark of the login client's RON decoding, not boot time.
+set -euo pipefail
+if [[ $# != 1 || ! -f "$1/Cargo.lock" || ! -d "$1/vendor" ]]; then
+    echo "用法 $0 已解包 vendor.tar 的 cosmic-greeter 源码目录" >&2
+    exit 2
+fi
+source_dir=$(realpath "$1")
+work=$(mktemp -d)
+trap 'rm -rf -- "$work"' EXIT
+cd "$work"
+mkdir -p src .cargo
+ln -s "$source_dir/vendor" vendor
+cat > .cargo/config.toml <<'TOML'
+[source.crates-io]
+replace-with = "vendored-sources"
+[source.vendored-sources]
+directory = "vendor"
+TOML
+python3 - "$source_dir/Cargo.lock" > Cargo.toml <<'PY'
+import sys
+import tomllib
+with open(sys.argv[1], "rb") as stream:
+    packages = tomllib.load(stream)["package"]
+print('[package]\nname = "greeter-ron-bench"\nversion = "0.1.0"\nedition = "2021"\n[dependencies]')
+for name in ("ron", "serde"):
+    version, = [p["version"] for p in packages if p["name"] == name]
+    print(f'{name} = "={version}"')
+    print(f'{name} {version}', file=sys.stderr)
+PY
+cat > src/main.rs <<'RS'
+use std::{collections::BTreeMap, hint::black_box, path::PathBuf, time::Instant};
+
+// Same types as the two byte-heavy fields in cosmic-greeter-daemon::UserData.
+// Use a deterministic synthetic payload. Do not read personal images or D-Bus.
+type Images = (Option<Vec<u8>>, BTreeMap<PathBuf, Vec<u8>>);
+
+fn main() {
+    let bytes = |len: usize| (0..len).map(|i| i as u8).collect::<Vec<u8>>();
+    for size in [0, 800_000, 2_668_279] {
+        let mut backgrounds = BTreeMap::new();
+        if size != 0 {
+            backgrounds.insert(PathBuf::from("sample.jpg"), bytes(size));
+        }
+        let data: Vec<Images> = vec![(Some(bytes(172_307)), backgrounds)];
+        let wire = ron::to_string(&data).unwrap();
+        let mut samples = [0u128; 3];
+        for elapsed in &mut samples {
+            let start = Instant::now();
+            let decoded: Vec<Images> = ron::from_str(black_box(&wire)).unwrap();
+            *elapsed = start.elapsed().as_micros();
+            assert_eq!(decoded, data);
+        }
+        samples.sort_unstable();
+        println!("wallpaper_bytes={size} ron_bytes={} decode_ms={:.1} samples_us={:?}",
+                 wire.len(), samples[1] as f64 / 1000.0, samples);
+    }
+}
+RS
+rustc --version
+export CARGO_TARGET_DIR="$work/target"
+units=([0]=128 [2]=16) # release profiles before and after optimization
+for level in 0 2; do
+    CARGO_PROFILE_RELEASE_OPT_LEVEL=$level CARGO_PROFILE_RELEASE_CODEGEN_UNITS=${units[$level]} \
+        cargo build --release --offline -q -j1
+    cp target/release/greeter-ron-bench "opt-$level"
+done
+for level in 0 2; do
+    echo "opt-level=$level codegen-units=${units[$level]}"
+    "./opt-$level"
+done

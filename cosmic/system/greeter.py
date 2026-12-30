@@ -4,6 +4,7 @@ import os
 import pwd
 import subprocess as sp
 import tempfile
+import time
 
 BASE=Path('/usr/local/lib/desktop-appearance-manager')
 STATE=Path('/var/lib/dam-appearance')
@@ -89,7 +90,24 @@ def as_greeter():
         login_icons(theme)
 
 
+def covered_by_boot_timer():
+    # The bundled timer performs the same full scan at OnBootSec=50s.
+    # Path changes during boot normally fire just as the login UI is loading.
+    # Missing trigger information, a stopped timer or a manual run must not
+    # suppress a repair. Leave a margin before the timer's own activation.
+    if os.getenv('TRIGGER_UNIT') != 'dam-greeter.path' or time.monotonic() >= 45:
+        return False
+    try:
+        return sp.run(['/usr/bin/systemctl', '--system', 'is-active', '--quiet',
+                       'dam-greeter.timer'], timeout=2).returncode == 0
+    except (OSError, sp.TimeoutExpired):
+        return False
+
+
 def main():
+    if covered_by_boot_timer():
+        print('登录外观启动检查由 dam-greeter.timer 合并执行')
+        return
     if pwd.getpwnam(ACCOUNT).pw_uid!=1000:
         raise SystemExit('账户已经变化')
     save(Path('/etc/fonts/conf.d/51-inter-display-oppo.conf'),(BASE/'51-inter-display-oppo.conf').read_bytes())
