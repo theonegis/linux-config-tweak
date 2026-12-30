@@ -152,7 +152,8 @@ def visual_state(components):
         row = components.get(key,{})
         if not row.get('binary') or row['binary']!=binaries.get(row['target']):
             return '程序有变动，需重新测试'
-    for key,path in [('frost.so','.local/lib/cosmic-search-light/frost.so'),
+    for key,path in [('cosmic-overlays','.local/lib/cosmic-search-light/cosmic-overlays'),
+                     ('blur-app-shell','.local/bin/blur-app-shell'),
                      ('cosmic-switcher','.local/bin/cosmic-switcher')]:
         if not (HOME/path).is_file() or binaries.get(key)!=digest(HOME/path):
             return '浮层组件变动，需重新测试'
