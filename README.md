@@ -21,6 +21,13 @@ Umbriel 中的文件管理器使用 Luciole，终端使用 Kitty，编辑器常�
 - Umbriel下对Fcitx5 SVG主题支持在某些APP下有问题，修改启动环境可以修复
 `Exec=env -u QT_IM_MODULES -u GTK_IM_MODULE QT_QPA_PLATFORM=wayland QT_IM_MODULE=text-input-unstable-v3 /usr/bin/wechat %U`
 
+## COSMIC 手势和窗口切换
+
+[桌面外观管理器（DAM）](cosmic/README.md) 维护[触控板手势](cosmic/maintenance/scripts/cosmic-local-build/README.md)和 [COSMIC Switcher](https://github.com/theonegis/cosmic-extensions/tree/main/cosmic-switcher)。Alt+Tab 等比预览所有工作区的窗口，Super+Tab 按应用图标切换。
+
+- 三指拖动，四指横滑切换当前工作区内的窗口，上下滑切换工作区。
+- 在本机触控板上，五指捏合打开工作区预览，向外张开显示桌面。更新手势库后重新登录生效。
+
 ## WPS Office 在 COSMIC 下的适配
 
 [安装、效果截图与回退说明](wps-office/README.md)适用于 Linux x86-64 和 200% 缩放屏幕。当前验证的 WPS 版本为 `12.1.2.30327.AK.preread.sw`。

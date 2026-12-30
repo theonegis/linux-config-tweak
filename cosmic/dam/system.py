@@ -15,7 +15,8 @@ TASKS = {
     'greeter': ('登录外观与头像','dam-greeter','系统级 · 登录主题、账户头像、共享字体和光标资源'),
     'greeter-us': ('登录和锁屏 US 标签','dam-greeter-us','系统级 · COSMIC 更新后重建 US 标签，版本不匹配时使用系统原版'),
     **{k:(v[0],'dam-audit@'+k,'只读 · '+v[1]) for k,v in policy.P2.items()},
-    'window': ('循环切换窗口','dam-window','Alt+Tab 循环所有窗口，Super+Tab 打开应用切换器'),
+    'switcher': ('应用与窗口预览','cosmic-switcher','Alt+Tab 等比预览所有工作区的窗口，Super+Tab 按应用图标切换'),
+    'window': ('当前工作区窗口切换','dam-window','四指左右滑动仅在当前工作区内正反向切换窗口'),
     'keyboards': ('外接键盘映射', 'dam-keyboards', 'USB 和蓝牙键盘的 Caps 长短按、Alt+Tab 循环窗口和 Super+Tab 切换应用'),
     'caps': ('Caps 输入法切换', 'dam-caps', '内置键盘短按切换输入法，长按 300 毫秒切换大小写，保护窗口切换组合键'),
     'shortcuts': ('系统快捷键', 'dam-shortcuts', '配置变化时恢复清单中的按键，无周期轮询'),
@@ -34,7 +35,7 @@ TASKS = {
     'bennu': ('Bennu 隐藏名单', 'cosmic-local-build@bennu', '先实测官方版的 .hidden 支持，通过时暂停补丁，失去支持时自动重建'),
     'files': ('COSMIC 文件管理器', 'cosmic-local-build@files', '升级后重建 Magnetar Peek 空格预览，失败时使用原版'),
     'wifi': ('旧版 Wi-Fi 图标', 'cosmic-local-build@wifi', 'Tabler 网络小程序无需此构建'),
-    'drag': ('触控板手势', 'cosmic-local-build@drag', '三指拖动，四指横滑正反向循环切换窗口'),
+    'drag': ('触控板手势', 'cosmic-local-build@drag', '三指拖动，四指横滑切换当前工作区窗口，五指捏合预览、张开显示桌面'),
     'memory': ('输入法状态记忆', 'cosmic-input-memory', '新应用默认英文，切回时恢复上次输入法，同一应用的窗口共享状态'),
 }
 
@@ -51,7 +52,7 @@ def triggers(k):
     base = TASKS[k][1]
     if k in ('shortcuts','dwt'):
         return [base+'.path']
-    return [base+'.service'] if k in ('memory','window') else [base+'.timer',base+'.path']
+    return [base+'.service'] if k in ('memory','window','switcher') else [base+'.timer',base+'.path']
 
 
 def panel_installed():

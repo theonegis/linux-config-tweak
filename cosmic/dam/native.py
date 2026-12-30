@@ -113,13 +113,13 @@ def summary(home):
             pass
     resolve = lib/'cosmic-local-build/resolve'
     if resolve.is_file():
-        rows['三指拖动'] = pending
+        rows['触控板手势'] = pending
         try:
             result = sp.check_output([resolve,'drag'],stderr=sp.DEVNULL,timeout=5,text=True).strip()
             if result:
                 stock = Path('/usr/lib/x86_64-linux-gnu/libinput.so.10')
                 use_stock = digest(Path(result)/'libinput.so.10')==digest(stock)
-                rows['三指拖动'] = ('使用原版 libinput' if use_stock else '使用拖动补丁')+'，保留手势配置'
+                rows['触控板手势'] = ('使用原版 libinput' if use_stock else '使用本地 libinput 手势补丁')+'，保留手势配置'
         except (OSError,sp.SubprocessError):
             pass
     greeter = Path('/usr/local/lib/dam-greeter-us')

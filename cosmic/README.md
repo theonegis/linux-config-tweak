@@ -49,7 +49,7 @@ dam tasks
 
 重复安装会刷新程序副本并启用扫描，保留个人配置。运行中的 TUI 需重新打开。调整通用规则请编辑 `~/.config/desktop-appearance-manager/profile.toml`，再执行 `dam scan`。仓库中的 profile.toml 是初始模板。此配置不会安装字体或改写整个桌面主题。
 
-维护页直接管理本机已有的 Colloid、WowType、Warp、微信、通知弹窗和历史、Tabler 顶栏图标、COSMIC 面板、Wi-Fi、三指拖动和输入法状态记忆服务。它们沿用各自的触发器和日志。启用状态不代表上次编译成功。可用 `dam run warp` 触发检查，用 `dam logs warp` 查看结果。
+维护页直接管理本机已有的 Colloid、WowType、Warp、微信、通知弹窗和历史、Tabler 顶栏图标、COSMIC 面板、Wi-Fi、触控板手势和输入法状态记忆服务。它们沿用各自的触发器和日志。启用状态不代表上次编译成功。可用 `dam run warp` 触发检查，用 `dam logs warp` 查看结果。
 
 `maintenance/scripts` 与 `maintenance/systemd` 保存本机维护源码和服务快照，部分路径以 `@HOME@` 表示。用户安装脚本会部署管理器、用户策略、巡检、快捷键与窗口切换，不覆盖这些独立构建任务。迁移到新机器还需另行准备原服务、补丁构建环境、字体、主题资源及依赖。
 
@@ -182,7 +182,11 @@ shell、boot、mirrors 在文件变化时、登录后及每 6 小时检查。异
 
 Super+Tab 在屏幕中央显示应用图标。以 COSMIC 提供的应用名称分组，每组保留最近使用的窗口。按住 Super 后用 Tab 或 Shift+Tab 正向或反向循环选择，松开 Super 切换，Esc 取消。一次最多显示 7 个图标，更多应用会随选择滚动。切换器不使用延迟确认。
 
-单按 Super 使用系统 Launcher。Super+Space 默认也使用 Launcher，安装 cosmic-search-light 后由该扩展更新 DAM 个人清单与 COSMIC 自定义映射，改为打开独立搜索浮层。Ctrl+Tab 留给应用。已接入 cosmic-switcher 时，Alt+Tab 使用窗口预览，Super+Tab 按应用分组。旧版 dam-window.service 仍负责四指左右滑动切换窗口。四指上下滑仍切换工作区。首次部署新手势后注销再登录，COSMIC 才会在新会话加载它。
+单按 Super 使用系统 Launcher。Super+Space 默认也使用 Launcher，安装 cosmic-search-light 后由该扩展更新 DAM 个人清单与 COSMIC 自定义映射，改为打开独立搜索浮层。Ctrl+Tab 留给应用。接入 [COSMIC Switcher](https://github.com/theonegis/cosmic-extensions/tree/main/cosmic-switcher) 后，Alt+Tab 跨工作区预览窗口，画面等比居中放入统一的 16∶9 圆角底板，四边至少留 8 个逻辑像素。Super+Tab 按应用图标分组。
+
+DAM 维护页的 `switcher` 管理已有的 `cosmic-switcher.service`，`window` 管理四指横滑的 `dam-window.service`，`drag` 负责触控板手势补丁的构建和核验。用 `dam tasks` 查看状态，用 `dam logs switcher`、`dam logs window` 或 `dam logs drag` 分别查看日志。暂停 Switcher 的登录自启后，按快捷键仍可按需启动该服务。
+
+本机触控板保留三指拖动。四指左滑、右滑由 `dam-window.service` 在当前工作区的窗口间正向、反向循环，只有一个窗口时保持原状。四指上下滑仍由 COSMIC 切换工作区。五指向内捏合打开工作区预览（Super+A），向外张开显示桌面（Super+D）。五指间距变化至少 20% 时，松手触发一次。更新手势库后注销再登录生效。已有 DAM 安装可按[手势维护说明](maintenance/scripts/cosmic-local-build/README.md)单独升级。
 
 内置键盘的左 Alt+Tab 和左 Super+Tab 经 input-remapper 转为 F17、F18。本机 XKB 分别将这两个键解析为 XF86Launch8、XF86Launch9。左 Super 单独按下仍传递原键。使用过组合键后，input-remapper 会在实际松开左 Super 时发出 F16（XF86Launch7）确认，避免输入法焦点变更时提前确认。单按 Tab 和 Ctrl+Tab 不映射。安装新版 Switcher 后，左 Alt 松开时使用 F15（XF86Launch6）提交窗口选择。移除时先暂停 caps 和 keyboards 维护，恢复 Caps-WowType.json 里原来的映射并重新加载预设，再移除快捷键清单和 COSMIC custom 中相应的 XF86Launch 内部绑定。
 
@@ -234,7 +238,7 @@ Super+Tab 在屏幕中央显示应用图标。以 COSMIC 提供的应用名称�
 | COSMIC Terminal | 在临时 HOME、私有 D-Bus、Xvfb 和 Wayland 下启动原版与 Fcitx。确认键盘已由输入法接管，点击文件菜单新建标签，核实第二个 shell。识别不到菜单会留待重试，保留字体和启动参数 |
 | 微信 | HarfBuzz 验证独立数字、十个键帽和 Emoji 组合。只有官方字体满足要求且 Fontconfig 匹配通过，才停止引用私有 Emoji 字体。保留中文、英文和输入法配置。此项不推测闭源编辑器内部行为 |
 | 通知和通知历史 | 对照同版本源码逐项处理正文、富文本、中文字体与圆角。所有目标已满足时独立组件直接使用发行版。Tabler 仍构建其他图标。遇到无法匹配的结构停止发布 |
-| 三指拖动 | 由 cosmic-local-build 实测手势。原版 libinput 通过时跳过拖动补丁，仍保留三指和四指配置 |
+| 触控板手势 | `drag` 分别验证三指拖动和五指捏合，仅应用仍需要的补丁。四指横滑只切换当前工作区的窗口 |
 | 登录及锁屏 | 系统维护器独立安装。重建前检查两个界面的调用位置，编译测试 US、美式变体和其他布局。详见 [登录组件说明](system/greeter-us/README.md) |
 
 Warp 圆角、主题、图标、字体偏好、快捷键等继续按用户选择维护。缺少可验证的等效行为时不自动撤销。仅升级已识别的 desktop-repair 脚本，发现本地编辑会保留并提示。单独关闭的任务保持关闭。

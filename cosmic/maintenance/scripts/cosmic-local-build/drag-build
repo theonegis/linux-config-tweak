@@ -14,32 +14,52 @@ meson setup build . --prefix=/usr -Ddebug-gui=false -Dtests=false -Ddocumentatio
 target=$(ninja -C build -t targets all | awk -F: '/^libinput\.so\.10\.[0-9.]+: c_LINKER/{print $1}')
 test -n "$target"
 ninja -j4 -C build "$target"
-cp "$base/testdrag.c" build/
+cp "$base"/{testdrag.c,testfive.c,swipe.h} build/
 compile_probe() (
  cd build
- python3 - "$target" <<'PY'
+ python3 - "$target" "$1" <<'PY'
 import json,subprocess,shlex,sys,pathlib
 cmd=next(x["command"] for x in json.load(open("compile_commands.json")) if x["file"].endswith("touchpad-gestures.c"))
 flags=shlex.split(cmd.split(" -MD")[0])
 objects=[str(x) for x in pathlib.Path(sys.argv[1]+'.p').glob('*.o') if 'touchpad-gestures' not in x.name]
-subprocess.run(flags+['-I../src','-w','-o','testdrag','testdrag.c']+objects+
+subprocess.run(flags+['-I../src','-w','-o',sys.argv[2],sys.argv[2]+'.c']+objects+
  '-Wl,--start-group liblibinput-util.a libquirks.a -Wl,--end-group -lmtdev -ludev -levdev -lm -lrt -lwacom'.split(),check=True)
 PY
 )
 # Prove that the stock gesture recognizer still needs the local change.
 # A failed compile, signal or unexpected exit must never count as a mismatch.
-compile_probe
+compile_probe testdrag
 if build/testdrag; then
  echo 'Stock libinput passes all six gestures, skipping drag.patch'
- cp -L /usr/lib/x86_64-linux-gnu/libinput.so.10 "$stage/libinput.so.10"
+ patched=0
 else
  probe_status=$?
  [[ $probe_status == 1 ]] || exit "$probe_status"
  patch --batch --forward -F0 -p1 < "$base/drag.patch"
  ninja -j4 -C build "$target"
- compile_probe
+ compile_probe testdrag
  build/testdrag
+ patched=1
+fi
+# Probe separately: upstream may gain one feature before the other.
+compile_probe testfive
+if build/testfive; then
+ echo 'Native five-finger pinch passed; skipping five.patch'
+else
+ probe_status=$?
+ [[ $probe_status == 1 ]] || exit "$probe_status"
+ patch --batch --forward -F0 -p1 < "$base/five.patch"
+ ninja -j4 -C build "$target"
+ compile_probe testfive
+ build/testfive
+ compile_probe testdrag
+ build/testdrag
+ patched=1
+fi
+if ((patched)); then
  cp "build/$target" "$stage/libinput.so.10"
+else
+ cp -L /usr/lib/x86_64-linux-gnu/libinput.so.10 "$stage/libinput.so.10"
 fi
 cc -fPIC -shared -Wl,-z,defs -O2 -Isrc "$base/drag.c" "build/$target" -pthread -ldl -o "$stage/drag.so"
 cc -O2 "$base/test.c" -lm -o "$work/swipes"
