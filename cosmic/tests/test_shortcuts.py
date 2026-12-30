@@ -19,7 +19,7 @@ class ShortcutTests(unittest.TestCase):
 
     def test_restore_deleted_file_and_idempotence(self):
         maintain(self.home)
-        self.assertEqual(check(self.home)[1:], ('24/24', '24/24'))
+        self.assertEqual(check(self.home)[1:], ('27/27', '27/27'))
         data = self.dest.read_text()
         self.assertIn(str(self.home / '.local/bin/warp-terminal'), data)
         self.assertNotIn('System(Terminal)', data)
@@ -27,6 +27,14 @@ class ShortcutTests(unittest.TestCase):
         before = self.dest.stat().st_mtime_ns
         maintain(self.home)
         self.assertEqual(self.dest.stat().st_mtime_ns, before)
+
+    def test_launcher_bindings(self):
+        bindings = parse(POLICY)
+        for key in ('', 'slash'):
+            self.assertEqual(bindings[frozenset(['Super']), key][0], ('Disable',))
+        self.assertIn('AppLibrary', bindings[frozenset(['Super']), 'space'][0])
+        self.assertIn('Launcher', bindings[frozenset(['Alt']), 'space'][0])
+        self.assertIn('WorkspaceOverview', bindings[frozenset(['Super']), 'a'][0])
 
     def test_replace_action_only(self):
         unrelated = '(modifiers: [Shift], key: "s"): Spawn("printf (x, y) // }")'
@@ -39,16 +47,16 @@ class ShortcutTests(unittest.TestCase):
         self.assertIn(unrelated, updated)
         self.assertIn('// keep this', updated)
         self.assertIn('cosmic-quickshot screen', updated)
-        self.assertEqual(len(parse(updated)), 25)
+        self.assertEqual(len(parse(updated)), 28)
         self.assertEqual(merge(updated, POLICY)[2], 0)
 
     def test_update_with_backup(self):
         maintain(self.home)
         wrong = self.dest.read_text().replace('Minimize,', 'Close,')
         self.dest.write_text(wrong)
-        self.assertEqual(check(self.home)[1], '23/24')
+        self.assertEqual(check(self.home)[1], '26/27')
         maintain(self.home)
-        self.assertEqual(check(self.home)[1], '24/24')
+        self.assertEqual(check(self.home)[1], '27/27')
         backup = self.home / '.local/state/desktop-appearance-manager/backup/shortcuts.previous'
         self.assertEqual(backup.read_text(), wrong)
 

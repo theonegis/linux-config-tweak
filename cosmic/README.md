@@ -124,10 +124,13 @@ dam enable scan
 
 | 快捷键 | 功能 |
 | --- | --- |
+| 单按 Super、Super + / | 禁用 |
+| Super + Space | 应用程序网格（安装后为 App Grid） |
+| Alt + Space | 搜索（安装后为 Search Light） |
 | Super + Q / H / M | 关闭当前窗口 / 最小化 / 最大化或恢复 |
 | Super + E / A / B | 文件管理器 / 工作区概览 / Chrome |
 | Super + Enter / T | Warp（沿用 Wayland 与动态圆角脚本）/ COSMIC 终端 |
-| Super + I / Space / Tab | 系统设置 / 切换启动器开关 / 打开应用切换器 |
+| Super + I / Tab | 系统设置 / 打开应用切换器 |
 | Alt + Tab | 安装 Switcher 后显示窗口预览，否则按固定顺序切换 |
 | Super + S | 交互式截图 |
 | Super + Ctrl + S / Super + Alt + S | 当前屏幕截图 / 当前窗口截图 |
@@ -182,7 +185,7 @@ shell、boot、mirrors 在文件变化时、登录后及每 6 小时检查。异
 
 Super+Tab 在屏幕中央显示应用图标。以 COSMIC 提供的应用名称分组，每组保留最近使用的窗口。按住 Super 后用 Tab 或 Shift+Tab 正向或反向循环选择，松开 Super 切换，Esc 取消。一次最多显示 7 个图标，更多应用会随选择滚动。切换器不使用延迟确认。
 
-单按 Super 使用系统 Launcher。Super+Space 默认也使用 Launcher，安装 cosmic-search-light 后由该扩展更新 DAM 个人清单与 COSMIC 自定义映射，改为打开独立搜索浮层。Ctrl+Tab 留给应用。接入 [COSMIC Switcher](https://github.com/theonegis/cosmic-extensions/tree/main/cosmic-switcher) 后，Alt+Tab 跨工作区预览窗口，画面等比居中放入统一的 16∶9 圆角底板，四边至少留 8 个逻辑像素。Super+Tab 按应用图标分组。
+单按 Super 和 Super+/ 已禁用。Super+Space 打开应用网格，Alt+Space 打开搜索。模板使用系统自带的应用库和搜索器，安装 App Grid 和 Search Light 后由各自的安装器写入个人清单和桌面映射。Ctrl+Tab 留给应用。接入 [COSMIC Switcher](https://github.com/theonegis/cosmic-extensions/tree/main/cosmic-switcher) 后，Alt+Tab 跨工作区预览窗口，画面等比居中放入统一的 16∶9 圆角底板，四边至少留 8 个逻辑像素。Super+Tab 按应用图标分组。
 
 DAM 维护页的 `switcher` 管理已有的 `cosmic-switcher.service`，`window` 管理四指横滑的 `dam-window.service`，`drag` 负责触控板手势补丁的构建和核验。用 `dam tasks` 查看状态，用 `dam logs switcher`、`dam logs window` 或 `dam logs drag` 分别查看日志。暂停 Switcher 的登录自启后，按快捷键仍可按需启动该服务。
 
@@ -205,15 +208,25 @@ DAM 维护页的 `switcher` 管理已有的 `cosmic-switcher.service`，`window`
 - `dam disable keyboards` 暂停维护。若需撤销当前映射，暂停后重新连接外接键盘，或在 input-remapper 里切回原预设。`dam enable keyboards` 恢复维护。
 
 
+### 独立应用网格
+
+本机按 Super+Space 或点击顶栏「应用程序」打开 [COSMIC App Grid](https://github.com/theonegis/cosmic-extensions/tree/main/cosmic-app-grid)。面板在屏幕中央显示 10 列图标，最大高度为屏幕的 80%。输入应用名或拼音筛选，长名称悬停时原位展开。Esc 或点击外部直接退出。
+
+个人清单模板默认使用原版应用库。独立网格安装器会把 Super+Space 绑定更新到 DAM 个人清单和 COSMIC 自定义映射，并更新现有的个人顶栏按钮。运行该项目的 `./install.py restore` 恢复原版入口。两种入口都保留其他组合键及原版分组配置。
+
 ## 后台效率与性能巡检
 
 - 使用 `dam inspect-performance` 只读检查同步目录中常见的构建缓存、内核传感器日志、前台调度、启动、ChatGPT 渲染和电源。记录目录类型与计数，不记录文件名、账户或服务器信息。
 - `dam run performance` 会核对用户级 systemd 配置并记录检测结果。`dam logs performance` 查看日志。登录后、每六小时及调度文件或相关包变更后自动运行。暂停此任务会停止修复调度配置，已安装的调度规则继续有效。
 - 编译任务通过 flock 串行化。启动时在三个逻辑 CPU 上调度，CPU 配额合计 250%，后台 I/O 优先级设为 idle。保留原构建签名及各自校验逻辑，部分构建脚本可以创建更多等待运行的线程。登录界面使用 system/greeter-us/70-dam-performance.conf 和只读锁文件 /usr/local/lib/desktop-appearance-manager/build.lock，由管理员安装。未安装共享锁时用户任务共用当前会话的锁。
-- 七项策略共享三组定时和文件任务。文件变更只检查有变化且未暂停的项目，手动运行仍使用单项服务。查看分组日志可运行 `journalctl --user -u 'dam-batch@*' -u 'dam-events@*'`。键盘依靠 /dev/input 变化触发，并每 15 分钟核对。维护脚本不会修改同步过滤、BIOS、图形驱动或电源模式。
+- 七项策略共享三组定时和文件任务。定时与文件事件按单项去重，仅跳过两分钟内已成功检查且输入未变的项目。失败后仍会重试，暂停和手动运行保持独立。查看分组日志可运行 `journalctl --user -u 'dam-batch@*' -u 'dam-events@*'`。键盘依靠 /dev/input 变化触发，并每 15 分钟核对。维护脚本不会修改同步过滤、BIOS、图形驱动或电源模式。
 - 应用目录和 Flatpak 变更由 dam-events@scan 等待文件与包管理器稳定后启动 dam-scan，保留 unite-app-icons 的安装后步骤。运行期间再次变化会补扫。定时保底只在两分钟内已成功扫描且输入未变时跳过，手动扫描始终可执行。Colloid 维护器集中补缺和重建缓存，主题策略只在没有该维护器时补缺。
 - QQ、腾讯会议和微信由 dam/app_fonts.py 生成各自的字体配置。安装时渲染模板，保留微信独立的数字与 Emoji 规则。Fcitx 行为和 Caps 热键共享文件锁，各自暂停时保留对应设置。
 - Wi-Fi 刷新补丁随 cosmic-tabler-icons 的 adapt.py 编译，使用原有校验和回退机制。只合并连续的接入点变化事件，保留连接事件及独立认证路径。
+
+### 动态电源模式
+
+[动态电源服务](dynamic-power/README.md) 独立于 DAM，需单独安装。接电时按 CPU 持续负载在平衡和性能模式间切换，尊重手动选择。屏幕亮度超过 40% 或键盘背光超过 50% 时暂缓自动切换，避免系统切换模式时调暗背光。
 
 ### 顶栏弹窗和中文输入
 

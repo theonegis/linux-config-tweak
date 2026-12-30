@@ -1,4 +1,7 @@
 {
+    (modifiers: [Super]): Disable,
+    (modifiers: [Super], key: "slash"): Disable,
+    (modifiers: [Alt], key: "space"): System(Launcher),
     (modifiers: [Alt], key: "Tab"): Spawn("/usr/bin/systemctl --user kill --kill-whom=main --signal=USR1 dam-window.service"),
     (modifiers: [Super], key: "h"): Minimize,
     (modifiers: [Super], key: "e"): Spawn("cosmic-files"),
@@ -6,7 +9,7 @@
     (modifiers: [Super], key: "b"): Spawn("google-chrome-stable"),
     (modifiers: [Super], key: "Return"): Spawn("@HOME@/.local/bin/warp-terminal"),
     (modifiers: [Super], key: "i"): Spawn("cosmic-settings"),
-    (modifiers: [Super], key: "space"): System(Launcher),
+    (modifiers: [Super], key: "space"): System(AppLibrary),
     (modifiers: [Super], key: "s"): System(Screenshot),
     (modifiers: [Super, Ctrl], key: "s"): Spawn("@HOME@/.local/bin/cosmic-quickshot screen"),
     (modifiers: [Super, Alt], key: "s"): Spawn("@HOME@/.local/bin/cosmic-quickshot window"),
