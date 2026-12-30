@@ -1,6 +1,7 @@
 """One dpkg snapshot per quiet period. Existing .path units own the switches."""
 import fcntl
 import json
+import os
 from pathlib import Path
 import subprocess
 import time
@@ -57,15 +58,37 @@ def generation():
     return st.st_ino, st.st_size, st.st_mtime_ns
 
 
+def installing():
+    # Observe dpkg/apt advisory locks without ever acquiring a system lock.
+    try:
+        locks = {parts[5] for line in Path('/proc/locks').read_text().splitlines()
+                 if len(parts := line.split()) >= 6}
+        for name in ('lock','lock-frontend'):
+            try:
+                st = (STATUS.parent/name).stat()
+            except FileNotFoundError:
+                continue
+            if f'{os.major(st.st_dev):02x}:{os.minor(st.st_dev):02x}:{st.st_ino}' in locks:
+                return True
+    except OSError:
+        pass
+    return False
+
+
 def publish(packages, stamp, root):
     # A removal is a change too. Never notify a builder while unpacking.
     changed = []
+    # Shared dependencies use one .list stat per snapshot, even on reinstall.
+    stamps = {}
     for target, names in (INPUTS | POLICIES).items():
         values = {n: packages.get(n) for n in names}
         if any(v and v.split('\t')[0] in ('unpacked', 'half-installed', 'half-configured')
                for v in values.values()):
             continue
-        data = {n:installed_stamp(n,v) for n,v in values.items()}
+        for n,v in values.items():
+            if n not in stamps:
+                stamps[n] = installed_stamp(n,v)
+        data = {n:stamps[n] for n in names}
         if put(root/target, json.dumps(data, sort_keys=True).encode()) and target in INPUTS:
             changed.append(target)
     return changed
@@ -78,12 +101,12 @@ def schedule():
         while True:
             start = generation()
             time.sleep(4)
-            if start != generation():
+            if start != generation() or installing():
                 continue
             versions = snapshot()
-            if start != generation():
+            if start != generation() or installing():
                 continue
             targets = publish(versions, start, STATE)
             print('软件包输入变化', ', '.join(targets) or '无')
-            if start == generation():
+            if start == generation() and not installing():
                 return

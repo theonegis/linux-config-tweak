@@ -28,10 +28,29 @@ class TestDispatch(TestCase):
     def test_quiet_snapshot(self):
         with tempfile.TemporaryDirectory() as tmp, mock.patch.object(p,'STATE',Path(tmp)), \
                 mock.patch.object(p,'generation',side_effect=[1,2,2,2,3,3,3,3,3]), \
+                mock.patch.object(p,'installing',return_value=False), \
                 mock.patch.object(p.time,'sleep'), mock.patch.object(p,'snapshot',return_value={}), \
                 mock.patch.object(p,'publish',return_value=[]) as update:
             p.schedule()
             update.assert_called_once_with({},3,Path(tmp))
+
+    def test_never_publish_during_install(self):
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(p,'STATE',Path(tmp)), \
+                mock.patch.object(p,'generation',return_value=1), \
+                mock.patch.object(p,'installing',side_effect=[True,False,True,False,False,False]), \
+                mock.patch.object(p.time,'sleep'), mock.patch.object(p,'snapshot',side_effect=[
+                    {'pkg':'partial'}, {'pkg':'complete'}]), mock.patch.object(p,'publish',return_value=[]) as update:
+            p.schedule()
+            update.assert_called_once_with({'pkg':'complete'},1,Path(tmp))
+
+    def test_shared_package_stamp_is_local_to_snapshot(self):
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(p,'INFO',Path(tmp)), \
+                mock.patch.object(p,'installed_stamp',wraps=p.installed_stamp) as stamp:
+            package = {'cosmic-comp':'installed\t1'}
+            p.publish(package,1,Path(tmp))
+            (Path(tmp)/'cosmic-comp.list').touch()
+            self.assertEqual(set(p.publish(package,1,Path(tmp))),{'comp','drag','terminal'})
+            self.assertEqual(stamp.call_args_list.count(mock.call('cosmic-comp','installed\t1')),2)
 
     def test_single_user_package_watcher(self):
         base = Path(__file__).resolve().parents[1]

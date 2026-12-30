@@ -86,6 +86,57 @@ class TestEfficiency(TestCase):
             d.dispatch('scan')
             self.assertEqual(scans,['second','last'])
 
+    def test_batch_timer_and_path_coalesce_per_policy(self):
+        from dam import dispatch as d
+        state = {'fonts':'a', 'theme':'b'}
+        with mock.patch.object(d.health,'STATE',self.root), \
+                mock.patch.object(d,'inputs',side_effect=lambda _: dict(state)), \
+                mock.patch.object(d.time,'sleep'), mock.patch.object(d.time,'time',return_value=1000) as now, \
+                mock.patch.object(d,'enabled',return_value={'fonts'}), \
+                mock.patch.object(performance,'active_timers',return_value=set(state)) as active, \
+                mock.patch('dam.policy.maintain') as run:
+            d.remember('theme','b')  # Seeding is not a successful check.
+            d.dispatch('theme')
+            d.dispatch('theme', periodic=True)
+            self.assertEqual(run.call_args_list,[mock.call('fonts'), mock.call('theme')])
+            run.reset_mock()
+            state.update(fonts='new',theme='paused')
+            active.return_value={'fonts'}
+            d.dispatch('theme', periodic=True)
+            d.dispatch('theme')
+            run.assert_called_once_with('fonts')
+            self.assertEqual((self.root/'events/theme').read_text(),'b')
+            now.return_value += 120
+            d.dispatch('theme', periodic=True)
+            self.assertEqual(run.call_count,2)
+
+    def test_batch_rechecks_after_failure_and_concurrent_edit(self):
+        from dam import dispatch as d
+        state = {'fonts':'a','theme':'b'}
+        def edit(key):
+            state[key] = 'edited'
+        with mock.patch.object(d.health,'STATE',self.root), \
+                mock.patch.object(d,'inputs',side_effect=lambda _: dict(state)), \
+                mock.patch.object(d.time,'sleep'), mock.patch.object(d,'enabled',return_value={'fonts'}), \
+                mock.patch.object(performance,'active_timers',return_value={'fonts'}), \
+                mock.patch('dam.policy.maintain',side_effect=ValueError('retry')) as run:
+            with self.assertRaises(ValueError):
+                d.dispatch('theme', periodic=True)
+            self.assertFalse((self.root/'events/fonts').exists())
+            run.side_effect=edit
+            d.dispatch('theme', periodic=True)
+            d.dispatch('theme')
+            self.assertEqual(run.call_count,3)
+            self.assertEqual((self.root/'events/fonts').read_text(),'edited')
+
+    def test_timer_survives_missing_path_unit(self):
+        from dam import dispatch as d
+        with mock.patch.object(d.health,'STATE',self.root), mock.patch.object(performance,'UNITS',self.root), \
+                mock.patch.object(performance,'active_timers',return_value={'fonts'}), \
+                mock.patch('dam.policy.maintain') as run:
+            d.dispatch('theme',periodic=True)
+            run.assert_called_once_with('fonts')
+
     def test_failed_scan_not_marked_complete(self):
         from dam import dispatch as d
         with mock.patch.object(d.health,'STATE',self.root), mock.patch.object(
@@ -111,6 +162,22 @@ class TestEfficiency(TestCase):
             self.assertNotEqual(a,b)
             file.unlink()
             self.assertNotEqual(b,d.inputs('scan'))
+
+    def test_symlink_and_target_are_both_watched(self):
+        from dam import dispatch as d
+        target=self.root/'real'
+        link=self.root/'launcher.desktop'
+        target.write_text('1')
+        link.symlink_to(target)
+        original=d.metadata(link)
+        target.write_text('two')
+        edited=d.metadata(link)
+        self.assertEqual(original[0],edited[0])
+        self.assertNotEqual(original[1],edited[1])
+        other=self.root/'replacement'
+        other.symlink_to(target)
+        other.replace(link)
+        self.assertNotEqual(edited,d.metadata(link))
 
     def test_report_archive_once_and_late_result(self):
         from dam import dispatch as d

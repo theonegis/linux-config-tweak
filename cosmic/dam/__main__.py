@@ -90,11 +90,8 @@ def main():
     if a in ('maintain-performance','inspect-performance','batch'):
         from . import performance
         if a=='batch':
-            from . import health
-            if args.group not in performance.BATCH:
-                raise ValueError('未知策略组')
-            with health.locked('batch-'+args.group+'.lock'):
-                performance.run_batch(args.group)
+            from . import dispatch
+            dispatch.dispatch(args.group, periodic=True)
         elif a=='maintain-performance':performance.maintain()
         else:performance.inspect()
         return

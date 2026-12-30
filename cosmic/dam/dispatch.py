@@ -1,8 +1,8 @@
 """On-demand, trailing-edge dispatch. No polling process between events."""
 import hashlib
 import json
-import os
 from pathlib import Path
+import stat
 import time
 
 from . import packages, performance, health
@@ -12,8 +12,9 @@ from .shared import stamp
 
 def metadata(path):
     try:
-        link = stamp(path.lstat())
-        return (link, stamp(path.stat())) if path.is_symlink() else link
+        info = path.lstat()
+        link = stamp(info)
+        return (link, stamp(path.stat())) if stat.S_ISLNK(info.st_mode) else link
     except FileNotFoundError:
         return None
 
@@ -25,7 +26,7 @@ def fingerprint(unit):
             continue
         path = Path(line.partition('=')[2].replace('%h', str(Path.home())))
         # In-place edits leave directory timestamps unchanged.
-        if path.is_dir() and path.name == 'applications':
+        if path.name == 'applications' and path.is_dir():
             # Ignore cache/index churn. Do not skip edits with an unchanged count.
             for child in path.glob('*.desktop'):
                 watched[str(child)] = metadata(child)
@@ -61,34 +62,39 @@ def enabled(group):
 
 
 def installing():
-    # Observe dpkg/apt advisory locks without ever acquiring a system lock.
-    try:
-        locks = {line.split()[5] for line in Path('/proc/locks').read_text().splitlines()
-                 if len(line.split()) >= 6}
-        for name in ('lock','lock-frontend'):
-            st = (packages.STATUS.parent/name).stat()
-            if f'{os.major(st.st_dev):02x}:{os.minor(st.st_dev):02x}:{st.st_ino}' in locks:
-                return True
-    except OSError:
-        pass
-    return False
+    return packages.installing()
 
 
-def dispatch(group):
-    if group in ('scan','catchup'):
+def dispatch(group, periodic=False):
+    if not periodic and group in ('scan','catchup'):
         with health.locked('scan-events.lock'):
             _dispatch('scan', catchup=group=='catchup')
         return
     if group not in performance.BATCH:
         raise ValueError('未知策略组')
-    _dispatch(group)
+    # Select inputs and publish successes under the same lock as the repair.
+    with health.locked('batch-'+group+'.lock'):
+        _dispatch(group, periodic=periodic)
 
 
-def _dispatch(group, catchup=False):
+def recent(result, value):
+    return (isinstance(result, dict) and result.get('value') == value
+            and isinstance(result.get('time'), (int, float))
+            and 0 <= time.time() - result['time'] < 120)
+
+
+def _dispatch(group, catchup=False, periodic=False):
     scan = group == 'scan'
     completed = health.STATE/'events/last-scan'
+    history = health.STATE/'events'/('batch-'+group)
     while True:
-        current = inputs(group)
+        try:
+            current = inputs(group)
+        except OSError:
+            # A missing path unit must not disable the independent timer.
+            if not periodic:
+                raise
+            return performance.run_batch(group)
         changed = set()
         for k,v in current.items():
             saved = health.STATE/'events'/k
@@ -98,27 +104,48 @@ def _dispatch(group, catchup=False):
             # The login timer can land directly after a directory event.
             if not completed.exists() or not 0 <= time.time()-completed.stat().st_mtime < 120:
                 changed.add('scan')
-        if not changed:
+        if periodic:
+            timers = performance.active_timers(group)
+            changed &= timers
+        elif not changed:
             return
-        status = packages.generation() if scan else None
-        time.sleep(4 if scan else 2)
-        if scan and (status != packages.generation() or installing()):
-            continue
-        if current != inputs(group):
-            continue
-        selected = changed if catchup else changed & enabled(group)
+        if changed:
+            status = packages.generation() if scan else None
+            time.sleep(4 if scan else 2)
+            if scan and (status != packages.generation() or installing()):
+                continue
+            after = inputs(group)
+            if periodic:
+                # A paused sibling must not keep an active timer waiting.
+                if timers != performance.active_timers(group) or any(
+                        current[k] != after[k] for k in timers):
+                    continue
+            elif current != after:
+                continue
+        if not scan:
+            results = health.read(history)
+        if periodic:
+            selected = {k for k in timers
+                        if k in changed or not recent(results.get(k), current[k])}
+        else:
+            selected = changed if catchup else changed & enabled(group)
         if not selected:
             return
         if scan:
             # The service owns the icon extension too. Wait for its final result.
             performance.ctl('start','dam-scan.service')
         else:
-            with health.locked('batch-'+group+'.lock'):
-                performance.run_batch(group, selected)
+            performance.run_batch(group, selected)
+            for key in selected:
+                results[key] = {'value': current[key], 'time': time.time()}
+            put(history, health.encode(results))
         for key in selected:
             remember(key,current[key])
         if scan:
             completed.touch()
+        # Follow-up changes belong to the enabled file watchers.
+        if periodic:
+            return
         # Repeat for changes during a scan or repair, including in-place edits.
         if current == inputs(group):
             return

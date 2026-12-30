@@ -31,14 +31,18 @@ def ctl(*args):
     return subprocess.run(['systemctl','--user',*args],capture_output=True,text=True,
                           timeout=35,check=True).stdout
 
+def active_timers(group):
+    keys=BATCH[group]
+    timers = ['dam-policy@'+key+'.timer' for key in keys]
+    active = set(line.split()[0] for line in ctl('list-units','--state=active','--plain',
+                 '--no-legend','--no-pager',*timers).splitlines() if line.split())
+    return {k for k,t in zip(keys,timers) if t in active}
+
 def run_batch(group, selected=None):
     from . import policy
     keys=BATCH[group]
     if selected is None:
-        timers = ['dam-policy@'+key+'.timer' for key in keys]
-        active = set(line.split()[0] for line in ctl('list-units','--state=active','--plain',
-                     '--no-legend','--no-pager',*timers).splitlines() if line.split())
-        selected = [k for k,t in zip(keys,timers) if t in active]
+        selected = active_timers(group)
     errors=[]
     for key in keys:
         if key not in selected:
