@@ -138,17 +138,29 @@ install -m644 units/cosmic-local-build@bennu.{path,service} "$units/"
 # and a previously paused build task.
 tray_unit=cosmic-local-build@fcitx-tray
 new_tray=false
+wps_unit=cosmic-local-build@fcitx-wps
+new_wps=false
 tray="$HOME/.local/lib/cosmic-wowtype-settings"
 launcher="$HOME/.local/lib/wps-fcitx5/fcitx5-wps"
-if [[ -x "$tray/maintain" && -x "$launcher" && ! -L "$launcher" ]] &&
+if [[ -x "$launcher" && ! -L "$launcher" ]] &&
    { cmp -s "$launcher" ../wps-office/ime/fcitx5-wps ||
-     [[ $(sha256sum "$launcher" | cut -d' ' -f1) == 00693bba4220824b2683fd0d7361c25bbd5216149513b01f5f9631485db071c8 ]]; }; then
- if [[ ! -e "$units/$tray_unit.service" ]]; then new_tray=true; fi
+     [[ $(sha256sum "$launcher" | cut -d' ' -f1) =~ ^(7e7c294b412213990448f1b47f5ff7428119c735af8f2faf8859b75ce1d6cc86|00693bba4220824b2683fd0d7361c25bbd5216149513b01f5f9631485db071c8)$ ]]; }; then
  install -m755 ../wps-office/ime/fcitx5-wps "$launcher.new"
  mv "$launcher.new" "$launcher"
- install -m644 maintenance/scripts/cosmic-wowtype-settings/{tray.patch,tray-icon.h} "$tray/"
- install -m755 maintenance/scripts/cosmic-wowtype-settings/build-tray "$tray/"
- install -m644 units/"$tray_unit".{path,service} "$units/"
+ if [[ -x "$tray/maintain" ]]; then
+   if [[ ! -e "$units/$tray_unit.service" ]]; then new_tray=true; fi
+   install -m644 maintenance/scripts/cosmic-wowtype-settings/{tray.patch,tray-icon.h} "$tray/"
+   install -m755 maintenance/scripts/cosmic-wowtype-settings/build-tray "$tray/"
+   install -m644 units/"$tray_unit".{path,service} "$units/"
+   old="$base/dam/fcitx_tray.py"
+   if [[ -f $old && ! -L $old && $(sha256sum "$old" | cut -d' ' -f1) == 66d5271e2c912f014d7eabe2be43f01a82d014423377acb1a13c30bff7260320 ]]; then
+     rm "$old"
+   fi
+ fi
+ if [[ ! -e "$units/$wps_unit.service" ]]; then new_wps=true; fi
+ install -m644 ../wps-office/ime/classicui.patch "${launcher%/*}/"
+ install -m755 ../wps-office/ime/build-classicui "${launcher%/*}/"
+ install -m644 units/"$wps_unit".{path,service} "$units/"
 fi
 if [[ ! -e "$units/cosmic-local-build@.timer" ]]; then
  install -m644 maintenance/systemd/cosmic-local-build@.timer "$units/"
@@ -180,6 +192,10 @@ done
 if "$new_bennu" && [[ -x /usr/bin/bennu ]]; then
  systemctl --user enable --now cosmic-local-build@bennu.{path,timer}
  systemctl --user start --no-block cosmic-local-build@bennu.service
+fi
+if "$new_wps"; then
+ systemctl --user enable --now "$wps_unit".{path,timer}
+ systemctl --user start --no-block "$wps_unit.service"
 fi
 if "$new_tray"; then
  systemctl --user enable --now "$tray_unit".{path,timer}

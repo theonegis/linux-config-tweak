@@ -1,0 +1,54 @@
+#!/bin/bash
+# Build only Classic UI and its private Wayland and Yoga objects.
+set -euo pipefail
+base=$(dirname "$(realpath "$0")")
+src=$(realpath "${1:?pass the fcitx5 source directory}")
+out=$(realpath -m "${2:?pass the output .so path}")
+version=$(dpkg-query -W -f='${source:Version}' fcitx5-modules)
+test "$(dpkg-parsechangelog -l"$src/debian/changelog" -S Version)" = "$version"
+api=$(pkg-config --modversion Fcitx5Core)
+grep -Fxq "project(fcitx VERSION $api)" "$src/CMakeLists.txt"
+grep -Fxq "Version=$api" /usr/share/fcitx5/addon/classicui.conf
+
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+cd "$tmp"
+mkdir -p src/ui
+cp -r "$src/src/ui/classic" src/ui/
+patch -s -p1 --fuzz=0 < "$base/classicui.patch"
+cat > config.h <<'EOF'
+#define ENABLE_X11 1
+#define WAYLAND_FOUND 1
+#define ENABLE_DBUS 1
+#define HAVE_PIPE2 1
+EOF
+wl="$src/src/lib/fcitx-wayland"
+protocols=$(pkg-config --variable=pkgdatadir wayland-protocols)
+for xml in "$wl"/{blur,cursor-shape,fractional-scale-v1,input-method-v2}/*.xml \
+    "$protocols"/{unstable/input-method/input-method-unstable-v1,unstable/tablet/tablet-unstable-v2,stable/viewporter/viewporter}.xml; do
+    name=$(basename "$xml" .xml)
+    wayland-scanner client-header "$xml" "wayland-$name-client-protocol.h"
+    wayland-scanner private-code "$xml" "wayland-$name.c"
+done
+deps=(Fcitx5Core cairo-xcb pangocairo gdk-pixbuf-2.0 gio-unix-2.0 wayland-client
+      wayland-cursor xcb-aux xcb-keysyms xcb-ewmh xcb-icccm xcb-randr xcb-xinerama)
+pkg-config --exists --print-errors "${deps[@]}"
+dirs=("$wl"/{core,input-method,input-method-v2,blur,cursor-shape,fractional-scale-v1,tablet-v2,viewporter})
+includes=(. /usr/include/xcb "$src/third_party/yoga" "$src/src/lib" "$wl" "${dirs[@]}"
+          "$src"/src/modules/{dbus,wayland,notificationitem,xcb} "$src/src/frontend/waylandim")
+export CPPFLAGS="-DFCITX_XCB_EWMH -DNDEBUG ${includes[*]/#/-I} $(pkg-config --cflags "${deps[@]}")"
+export CXXFLAGS="-std=c++20 -O2 -fPIC -fvisibility=hidden -ffunction-sections -fdata-sections"
+export CFLAGS="-O2 -fPIC"
+export LDLIBS="$(pkg-config --libs "${deps[@]}")"
+# Keep all intermediate files out of the supplied source directory.
+export VPATH="${dirs[*]} $(find "$src/third_party/yoga/yoga" -type d -print | paste -sd' ')"
+export SOURCES="$(find "${dirs[@]}" "$src/third_party/yoga/yoga" -name '*.cpp' -printf '%f ')"
+make --no-print-directory -s -j"${JOBS:-3}" -f - <<'EOF'
+objects = $(SOURCES:.cpp=.o) $(patsubst %.cpp,%.o,$(wildcard src/ui/classic/*.cpp)) $(patsubst %.c,%.o,$(wildcard wayland-*.c))
+libclassicui.so: $(objects)
+	$(CXX) -shared -Wl,-z,defs,--gc-sections -o $@ $^ $(LDLIBS)
+EOF
+nm -D --defined-only libclassicui.so | grep -E ' T fcitx_addon_factory_instance_classicui$' >/dev/null
+test "$(dpkg-query -W -f='${source:Version}' fcitx5-modules)" = "$version"
+install -m644 libclassicui.so "$out.new"
+mv -f "$out.new" "$out"

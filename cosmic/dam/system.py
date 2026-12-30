@@ -28,6 +28,7 @@ TASKS = {
     'icons': ('Colloid 图标', 'cosmic-colloid-icons', '面板、Dock、通知区及 Status Hub 图标'),
     'wowtype': ('WowType 输入法', 'cosmic-wowtype-settings', '候选窗、7 个候选词及顶栏中、A、US 线框图标'),
     'fcitx-tray': ('Fcitx 5 托盘补丁', 'cosmic-local-build@fcitx-tray', '按系统版本重建 SVG 图标模块，下次启动输入法时加载'),
+    'fcitx-wps': ('WPS 输入法候选窗', 'cosmic-local-build@fcitx-wps', '按 Fcitx 版本重建 XWayland 候选窗缩放和鼠标选词补丁'),
     'warp': ('Warp 动态圆角', 'desktop-repair@warp', '原生 Wayland，按最大化与全屏状态切换'),
     'wechat': ('微信数字与表情', 'desktop-repair@wechat', '修复 ASCII 数字，保留 Emoji 和键帽符号'),
     'notifications': ('通知弹窗', 'desktop-repair@notifications', 'OPPO Sans 中英文正文及主题圆角'),

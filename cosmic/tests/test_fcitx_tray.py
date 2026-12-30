@@ -3,7 +3,7 @@ import subprocess
 from tempfile import TemporaryDirectory
 from unittest import TestCase, mock
 
-from dam import fcitx_tray as tray, packages, performance, system
+from dam import fcitx_modules as tray, packages, performance, system
 
 WRAPPER = Path(__file__).resolve().parents[2]/'wps-office/ime/fcitx5-wps'
 
@@ -13,7 +13,7 @@ class TrayTests(TestCase):
         tmp = TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.home = Path(tmp.name)
-        self.task = tray.Task(self.home)
+        self.task = tray.Task(self.home, 'fcitx-tray')
         self.task.root.mkdir(parents=True)
         self.task.wrapper.parent.mkdir(parents=True)
         # Run the real launch decision without starting an input method.
@@ -22,12 +22,12 @@ class TrayTests(TestCase):
         self.task.wrapper.chmod(0o755)
         (self.home/'dpkg-query').write_text('#!/bin/sh\necho "installed $VERSION"\n')
         (self.home/'dpkg-query').chmod(0o755)
-        for name in tray.ASSETS:
+        for name in self.task.addon.assets:
             (self.task.root/name).write_text('recipe')
         self.version = '5.1.19-1'
         for target, kwargs in [
-            ('dam.fcitx_tray.installed', dict(side_effect=self.versions)),
-            ('dam.fcitx_tray.packages.installing', dict(return_value=False)),
+            ('dam.fcitx_modules.installed', dict(side_effect=self.versions)),
+            ('dam.fcitx_modules.packages.installing', dict(return_value=False)),
         ]:
             patch = mock.patch(target, **kwargs)
             patch.start()
@@ -36,8 +36,8 @@ class TrayTests(TestCase):
         self.build = build.start()
         self.addCleanup(build.stop)
 
-    def versions(self):
-        return {n.split(':')[0]:[self.version, self.version] for n in packages.INPUTS['fcitx-tray']}
+    def versions(self, key):
+        return {n.split(':')[0]:[self.version, self.version] for n in packages.INPUTS[key]}
 
     def launcher(self):
         return subprocess.check_output([self.task.wrapper], text=True, env={
@@ -50,7 +50,7 @@ class TrayTests(TestCase):
         rows['fcitx5-modules:amd64'] = 'unpacked\t5.1.20-1'
         self.assertEqual(packages.publish(rows, 2, self.home), [])
         rows['fcitx5-modules:amd64'] = 'installed\t5.1.20-1'
-        self.assertEqual(packages.publish(rows, 3, self.home), ['fcitx-tray'])
+        self.assertEqual(packages.publish(rows, 3, self.home), ['fcitx-tray', 'fcitx-wps'])
         self.assertEqual(packages.publish(rows, 4, self.home), [])
         unit = 'cosmic-local-build@fcitx-tray'
         self.assertEqual(system.triggers('fcitx-tray'), [unit+'.timer', unit+'.path'])
@@ -63,7 +63,7 @@ class TrayTests(TestCase):
         self.task.maintain()
         self.task.maintain()
         self.build.assert_called_once()
-        self.assertIn(str(self.task.wrapper.parent), self.launcher())
+        self.assertNotIn(str(self.task.wrapper.parent), self.launcher())
         self.assertTrue(self.task.component()['valid'])
         self.version = '1:5.1.20-2'
         self.assertFalse(self.task.component()['valid'])
@@ -73,6 +73,24 @@ class TrayTests(TestCase):
         self.assertEqual(self.launcher()[0], str(self.task.path(self.version).parent))
         self.assertNotIn(str(self.task.wrapper.parent), self.launcher())
         self.assertEqual((self.task.wrapper.parent/'libclassicui.so').read_bytes(), b'wps')
+
+    def test_wps_and_tray_load_independently(self):
+        wps = tray.Task(self.home, 'fcitx-wps')
+        for name in wps.addon.assets:
+            (wps.root/name).write_text('recipe')
+        for task in (self.task, wps):
+            task.maintain()
+            task.maintain()
+            self.assertIn(str(task.path(self.version).parent), self.launcher())
+        self.assertEqual(self.build.call_count, 2)
+        wps.path(self.version).write_bytes(b'bad')
+        self.assertFalse(wps.component()['valid'])
+        self.assertEqual(self.launcher()[0], str(self.task.path(self.version).parent))
+        self.version = '1:5.1.20-2'
+        self.assertEqual(self.launcher(), [''])
+        wps.maintain()
+        self.assertEqual(self.launcher()[0], str(wps.path(self.version).parent))
+        self.assertTrue(wps.component()['valid'])
 
     def test_corruption_and_recipe_change(self):
         self.task.maintain()
@@ -103,7 +121,7 @@ class TrayTests(TestCase):
         self.assertEqual(previous.read_bytes(), b'release')
 
     def test_custom_module_is_preserved(self):
-        legacy = self.task.wrapper.parent/tray.MODULE
+        legacy = self.task.wrapper.parent/self.task.addon.module
         legacy.write_bytes(b'custom')
         with self.assertRaises(ValueError):
             self.task.maintain()

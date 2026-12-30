@@ -1,4 +1,6 @@
 """Ordered builder definitions. Keep independent service switches and locks."""
+FCITX = ('fcitx5', 'fcitx5-modules:amd64', 'libfcitx5core7:amd64',
+         'libfcitx5config6:amd64', 'libfcitx5utils2:amd64')
 RECIPES = {
     'dam-policy@terminal': (('cosmic-term', 'fcitx5', 'cosmic-comp'),
         '%h/.local/bin/dam maintain-policy terminal'),
@@ -20,9 +22,13 @@ RECIPES = {
         '/usr/bin/python3 -B %h/.local/lib/cosmic-auto-build/maintain.py panel'),
     'cosmic-local-build@bennu': (('bennu',),
         '/usr/bin/python3 -B -m dam.bennu'),
-    'cosmic-local-build@fcitx-tray': (('fcitx5', 'fcitx5-modules:amd64', 'libfcitx5core7:amd64',
-        'libfcitx5config6:amd64', 'libfcitx5utils2:amd64', 'librsvg2-2:amd64'),
-        '/usr/bin/python3 -B -m dam.fcitx_tray'),
+    'cosmic-local-build@fcitx-tray': (FCITX + ('librsvg2-2:amd64',),
+        '/usr/bin/python3 -B -m dam.fcitx_modules fcitx-tray'),
+    'cosmic-local-build@fcitx-wps': (FCITX + (
+        'libxcb-util1:amd64', 'libxcb-ewmh2:amd64', 'libxcb-icccm4:amd64',
+        'libxcb-keysyms1:amd64', 'libxcb-randr0:amd64', 'libxcb-xinerama0:amd64',
+        'libwayland-client0:amd64', 'libwayland-cursor0:amd64', 'libpango-1.0-0:amd64'),
+        '/usr/bin/python3 -B -m dam.fcitx_modules fcitx-wps'),
 }
 
 BUILD = {unit: command for unit, (_, command) in RECIPES.items()}

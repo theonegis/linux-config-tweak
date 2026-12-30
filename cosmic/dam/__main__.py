@@ -88,10 +88,11 @@ def main():
             else:
                 patched = info['valid'] and not info['flags']
                 print('Bennu',info['version'],'下次启动使用 .hidden 补丁' if patched else '下次启动使用系统版')
-        from . import fcitx_tray
-        tray = fcitx_tray.Task(Path.home()).component()
-        if tray:
-            print(tray['target'], tray['version'], '下次启动使用 SVG 补丁' if tray['valid'] else '下次启动使用系统版')
+        from . import fcitx_modules
+        for key in fcitx_modules.ADDONS:
+            addon = fcitx_modules.Task(Path.home(), key).component()
+            if addon:
+                print(addon['target'], addon['version'], '下次启动使用补丁' if addon['valid'] else '下次启动使用系统版')
         return
     if a in ('maintain-performance','inspect-performance','batch'):
         from . import performance

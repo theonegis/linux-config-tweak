@@ -59,13 +59,15 @@ dam tasks
 
 `maintenance/scripts` 与 `maintenance/systemd` 保存本机维护源码和服务快照，部分路径以 `@HOME@` 表示。用户安装脚本会部署管理器、用户策略、巡检、快捷键与窗口切换，不覆盖这些独立构建任务。迁移到新机器还需另行准备原服务、补丁构建环境、字体、主题资源及依赖。
 
-### 顶栏输入法图标
+### 顶栏输入法图标和 WPS 候选窗
 
 Fcitx 5 的[用户级托盘补丁](maintenance/scripts/cosmic-wowtype-settings/)为 WowType 中文、英文和美式键盘显示「中」「A」「US」。切换面板明暗后，WowType 维护任务更新三枚 SVG 并刷新托盘缓存。可用 `dam run wowtype` 重新发布图标。图标不可用时沿用输入法原来的文字标识。
 
-维护页的「Fcitx 5 托盘补丁」独立负责模块构建。软件包安装完成后，DAM 按本机版本从 APT 获取源码和缺少的开发文件，编译、校验并安装用户插件。每 6 小时补查一次。已有模块校验通过且构建输入未变化时跳过下载和编译。更新不会打断当前输入，下次登录通过启动器加载匹配版本。WPS 候选窗缩放单独检查版本。
+维护页的「Fcitx 5 托盘补丁」和「WPS 输入法候选窗」分别维护两个模块。软件包安装完成后，DAM 按本机版本从 APT 获取源码和缺少的开发文件，编译、校验并安装用户插件。每 6 小时补查一次。已有模块校验通过且构建输入未变化时跳过下载和编译。更新不会打断当前输入，下次登录通过启动器加载匹配版本。两个模块独立校验，某项缺失或校验失败时，该项使用系统版本。
 
 用 `dam patches` 查看下次启动将使用的模块，`dam logs fcitx-tray` 查看构建日志，`dam run fcitx-tray` 手动补查。可通过 `dam disable fcitx-tray` 暂停自动构建，`dam enable fcitx-tray` 恢复。重新安装 DAM 会保留已暂停的开关。
+
+已使用 [WPS 候选窗启动器](../wps-office/README.md#wowtype-候选窗缩放) 的用户运行 `./install.sh` 后，DAM 会将旧版模块迁移到用户目录中的版本子目录。首次成功构建后才清理已知的旧版模块。用 `dam logs fcitx-wps` 查看日志，`dam run fcitx-wps` 手动检查。用 `dam disable fcitx-wps` 暂停，`dam enable fcitx-wps` 恢复。需要启用对应发行版的 APT 源码仓库。
 
 ## 软件包更新与补丁状态
 

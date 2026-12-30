@@ -110,20 +110,17 @@ WPS 启动器按 192 DPI 运行，Fcitx 5 的 X11 候选窗独立读取 DPI。
 
 检查候选窗圆角时，请截取 [COSMIC 合成后的画面](docs/wowtype-cosmic.png)。直接在没有合成器的 Xvfb 中截图，透明的四角可能显示为黑色。测试时可在白色文档上输入 `wo`，检查候选窗四角是否自然透出底色和阴影，再分别验证退格、Esc 取消和空格上屏。
 
-本项独立安装。使用安装了构建依赖的 Debian/Ubuntu amd64 环境和解包的
-fcitx5 5.1.19-1 源码，在 wps-office 下执行以下命令（SRC 指向干净源码目录）。
+**已有本项目启动器**时，在仓库的 `cosmic` 目录运行 `./install.sh` 即可接入 DAM。维护页的「WPS 输入法候选窗」监听软件包、补丁和构建脚本的变化，并每 6 小时补查。构建需要 Debian/Ubuntu amd64 的 APT 源码索引、C++20 编译器、make、patch、pkg-config、Wayland 协议及开发工具、Pango、Cairo 和 GdkPixbuf 开发文件。DAM 在临时目录取得与运行库匹配的 Fcitx 和 XCB 开发文件，仅编译 Classic UI 及所需对象。
+
+- `dam patches` 查看下次启动时的加载状态，`dam logs fcitx-wps` 查看日志，`dam run fcitx-wps` 手动重试。
+- `dam disable fcitx-wps` 暂停自动维护，`dam enable fcitx-wps` 恢复。暂停保留已构建模块。
+- 模块安装在 `~/.local/lib/wps-fcitx5/modules/<版本>/`。入口只加载版本和校验值都匹配的模块。上游源码变化导致构建失败时，未适配的新版本使用系统组件。托盘图标单独校验。构建完成后不打断输入，下次启动 Fcitx 5 或重新登录时生效。
+
+**首次安装**需要已有用户自启动项 `org.fcitx.Fcitx5.desktop`。在安装了上述依赖及对应 Fcitx 5、XCB 开发包的环境中，从 `wps-office` 目录运行以下命令，`SRC` 指向与已安装的 fcitx5-modules 匹配、带 debian/changelog 的干净源码目录。
 
 ```bash
-patch -d "$SRC" -p1 < ime/classicui.patch
-tmp=$(mktemp -d)
-cmake -S "$SRC" -B "$tmp/build" -G Ninja -DCMAKE_INSTALL_PREFIX=/usr \
-  -DCMAKE_INSTALL_LIBDIR=lib/x86_64-linux-gnu -DCMAKE_BUILD_TYPE=Release \
-  -DENABLE_TEST=OFF -DENABLE_TESTING_ADDONS=OFF -DENABLE_ENCHANT=OFF
-ninja -C "$tmp/build" classicui src/ui/classic/classicui.conf
-DESTDIR="$tmp/stage" cmake -DCMAKE_INSTALL_LOCAL_ONLY=1 -P "$tmp/build/src/ui/classic/cmake_install.cmake"
-./ime/install.sh "$tmp/stage/usr/lib/x86_64-linux-gnu/fcitx5/libclassicui.so"
+./ime/install.sh "$SRC"
+(cd ../cosmic && ./install.sh)
 ```
 
-安装脚本适用于已有 org.fcitx.Fcitx5.desktop 用户自启动项的 COSMIC 环境。
-它备份该启动项，调整用户自启动和 D-Bus 激活入口，仅为 Fcitx 进程设置插件搜索路径。
-fcitx5-modules 版本变化后，WPS 候选窗缩放模块自动回退到系统组件。启动器也会单独校验 [DAM 维护的托盘图标模块](../cosmic/maintenance/scripts/cosmic-wowtype-settings/)，仅加载与系统版本匹配的文件。卸载共享启动器会同时停用这两项定制。回退运行 `./ime/install.sh --remove`。安装或回退后重新登录生效。
+首次安装会备份自启动项，调整用户自启动和 D-Bus 激活入口，仅为 Fcitx 进程设置插件搜索路径。卸载共享启动器会同时停用候选窗和[托盘图标模块](../cosmic/maintenance/scripts/cosmic-wowtype-settings/)。这两个自动维护任务也会暂停。需要完整回退时运行 `./ime/install.sh --remove` 后重新登录。

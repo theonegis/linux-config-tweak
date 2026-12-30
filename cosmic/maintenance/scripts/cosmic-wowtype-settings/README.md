@@ -17,7 +17,7 @@
 - DAM 统一监听 dpkg。Fcitx 5、模块或相关运行库变化后触发检查，登录后和每 6 小时补查。补丁、构建脚本及图标渲染头文件的已安装副本也受监听。
 - 需要启用匹配的 APT 源码源和二进制源，具备 C++20、binutils、dpkg-dev、patch、pkg-config 以及 Cairo 和 GLib 开发环境。DAM 临时解包匹配的 Fcitx 及 librsvg 开发包，不执行系统安装。只缓存一份上游源码压缩包。
 - 构建使用 `-O2 -DNDEBUG`。确认软件包版本、补丁、模块入口和动态链接后，将模块发布到 `~/.local/lib/cosmic-wowtype-settings/modules/<版本>/`。每次启动由启动器核对版本和 SHA-256。若新版本缺少源码、补丁无法应用或校验失败，保留系统模块可用，后续巡检重试。上游接口有改动时可能需要调整补丁。
-- 为避免丢失正在输入的内容，构建完成后不强制重启 Fcitx。下次登录时加载。WPS 候选窗的 `libclassicui.so` 沿用独立的版本限制。
+- 为避免丢失正在输入的内容，构建完成后不强制重启 Fcitx。下次登录时加载。WPS 候选窗的 `libclassicui.so` 由 [DAM 的 fcitx-wps 任务](../../../../wps-office/README.md#wowtype-候选窗缩放) 独立构建和校验。
 
 ## 查看与恢复
 
