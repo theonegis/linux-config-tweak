@@ -2,13 +2,11 @@
 
 **[从 COSMIC 迁移到 GNOME 50](docs/gnome-migration.md)**　针对 Pop!_OS 26.04 的双桌面安装、中文输入、快捷键、悬浮顶栏与 Dock、桌面小组件、扩展选择、验收和回退。优先使用发行版原生设置和用户级扩展，不修改系统源码，不迁移五指手势和自定义隐私监测。
 
-**[Colloid Tabler 图标主题](colloid-tabler-icons/README.md)**　沿用 Colloid 彩色图标，补充 31 枚手绘图标和 211 个 Tabler 单色图标名。四款自研应用及补充图标统一按 56/64 比例居中，支持重装后检查、安装和撤销启动项修正。
+**[Colloid Tabler 图标主题](colloid-tabler-icons/README.md)**　沿用 Colloid 彩色图标，补充 31 枚手绘图标和 212 个 Tabler 单色图标名。四款自研应用及补充图标统一按 56/64 比例居中，支持重装后检查、安装和撤销启动项修正。
 
-我目前使用Fedora系统，默认安装的是GNOME，我自己安装了Umbriel窗口合成器。Umbriel窗口合成器的登录和桌面主题使用Noctalia。
+当前桌面使用 COSMIC 和 Colloid-Tabler。定制优先用公开接口与用户扩展，复用已有服务，运行时代码优先选 Rust 或 C++。常规更新只保留验证通过的版本。仓库也保留 GNOME 迁移参考和 Fedora 上的 Umbriel、Noctalia 配置。
 
-我希望尽可能地减少去折腾Linux，而把它当成生产力工具去使用，所以能用现成的就用现成的。
-
-但是我使用的系统希望整体设计是和谐美观的，简单优雅，能高效工作就行。
+[DAM](cosmic/README.md) 的合成器任务只维护最大化转分屏的尺寸重试和工作区 Cube。窗口最大化记忆由切换器处理，面板磨砂由客户端请求，隐私活动使用媒体和桌面门户接口。具体限制见 [COSMIC 扩展](https://github.com/theonegis/cosmic-extensions)。
 
 ## 常用配置
 Umbriel 中的文件管理器使用 Luciole，终端使用 Kitty，编辑器常用 Vim 和 VS Code
@@ -55,9 +53,8 @@ Umbriel 中的文件管理器使用 Luciole，终端使用 Kitty，编辑器常�
 - [浅色“选项”主题](wps-office/theme/)统一了文字、表格和演示的控件间距、圆角和焦点提示，分别使用蓝、绿、橙三种强调色。[查找命令](wps-office/docs/controls.png)的输入区和放大镜共用一个边框，路径框、密码框和数值框按字体行高预留空间。
 - 已逐页检查文字 15 页、[表格](wps-office/docs/spreadsheets.png) 15 页和[演示](wps-office/docs/presentation.png) 10 页。更新后完整退出 WPS 再打开即可生效。字体、段落对话框和自绘色板沿用 WPS 原有样式。
 - [WowType 候选窗补丁](wps-office/README.md#wowtype-候选窗缩放)在 X11 报告的 DPI 不超过 96 时，将 WPS 的候选窗放大两倍，同时调整鼠标选词区域。DAM 的 `fcitx-wps` 任务在 Fcitx 5 或相关运行库升级后自动编译、校验并安装匹配版本，下次启动输入法时生效。
-- [COSMIC 外框补丁](wps-office/README.md#cosmic-外框补丁)为 WPS 主窗口保留系统描边，避免弹窗和启动闪屏出现多余外框。其他应用明确声明为模态的浮动窗口也跳过系统描边。
 
-运行 `wps-office/verify.sh` 可在临时用户目录中验证安装和回退。基础适配由 `wps-office/install.py` 安装，候选窗首次安装和合成器外框补丁见各自说明。
+运行 `wps-office/verify.sh` 可在临时用户目录中验证安装和回退。基础适配由 `wps-office/install.py` 安装，候选窗首次安装见模块说明。
 
 ## 键盘映射
 

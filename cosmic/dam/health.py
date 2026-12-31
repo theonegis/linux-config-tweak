@@ -60,7 +60,7 @@ def core():
     spec.loader.exec_module(module)
     components = {}
     for key in FLAGS:
-        task = module.Task(key,launch=True)
+        task = module.Task(key)
         flags = [f for f in ['cosmic-stock-core', *FLAGS[key]] if (HOME/'.config'/f).exists()]
         record = read(task.ready)
         native = task.native()
@@ -74,9 +74,6 @@ def core():
             row['patches'][path.name] = dict(category=category, purpose=purpose,
                 decision=choice if choice in LABELS else 'unknown',
                 sha256=record['inputs'][2][path.name] if valid else None)
-        if key=='comp' and 'panel-blur.patch' not in row['patches']:
-            category, purpose = module.RULES['panel-blur']
-            row['patches']['panel-blur.patch'] = dict(category=category,purpose=purpose,decision='off')
         components[key] = row
     from . import bennu
     info = bennu.Task(HOME).component()
@@ -158,7 +155,6 @@ def visual_state(components):
         if not row.get('binary') or row['binary']!=binaries.get(row['target']):
             return '程序有变动，需重新测试'
     for key,path in [('cosmic-overlays','.local/lib/cosmic-search-light/cosmic-overlays'),
-                     ('blur-app-shell','.local/bin/blur-app-shell'),
                      ('cosmic-switcher','.local/bin/cosmic-switcher')]:
         if not (HOME/path).is_file() or binaries.get(key)!=digest(HOME/path):
             return '浮层组件变动，需重新测试'

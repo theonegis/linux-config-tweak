@@ -1,6 +1,6 @@
 # WPS Office 在 COSMIC 下的适配
 
-适用于本机 Linux x86-64、WPS Office `12.1.2.30327.AK.preread.sw` 和 200% 缩放屏幕。启动器、光标、选项样式和 COSMIC 外框补丁可以分别维护。安装脚本不改系统 Qt、WPS 安装目录、默认文件关联、桌面全局缩放或输入法配置。
+适用于本机 Linux x86-64、WPS Office `12.1.2.30327.AK.preread.sw` 和 200% 缩放屏幕。启动器、光标、选项样式和输入法模块可以分别维护。安装脚本不改系统 Qt、WPS 安装目录、默认文件关联、桌面全局缩放或输入法配置。
 
 ![WPS 文字的浅色选项窗口](docs/preview.png)
 
@@ -85,19 +85,7 @@ rm -f ~/.local/lib/wps-xwayland/options.so.disabled
 
 要撤销一次安装，运行 `./install.py --restore <安装时打印的备份目录>`。回退只处理该次写入的文件，检测到后续修改会停止。多次安装请从最近一次开始依次回退。既有手动安装的备份没有 manifest.json，不能用该命令恢复。
 
-## COSMIC 外框补丁
-
-[cosmic/wps-dialogs.patch](cosmic/wps-dialogs.patch) 是针对 **cosmic-extensions 仓库** 的增量补丁，包含 blur-app-shell 现有补丁的修改和对应 XWayland 回归测试。基准版本见 [base-commit](cosmic/base-commit)。对已识别的 WPS XWayland 窗口，先排除闪屏、模态对话框、临时子窗口和固定尺寸弹窗，再按中英文标题识别 WPS Office 首页及文档主窗体。只有主窗体保留 COSMIC 外框。输出为 PDF、无对话框标记的辅助窗口和独立异常窗口 transerr 跳过系统描边。其他语言或特殊标题的主窗体可能无法识别。
-
-该补丁还覆盖所有应用明确声明模态的浮动窗口。Wayland 依据 xdg-dialog-v1，XWayland 依据 _NET_WM_STATE_MODAL。其他应用只声明父子关系时仍按原策略处理。
-
-此部分由合成器绘制，不由选项样式库控制。当前机器已经包含该改动，安装器不会重复应用、编译或重启合成器。在需要移植的机器上，先在本目录执行检查。
-
-```sh
-git -C ../../cosmic-extensions apply --check "$PWD/cosmic/wps-dialogs.patch"
-```
-
-仅在检查通过且目标仓库未包含该修改时，去掉 `--check` 应用补丁。按目标仓库的 cosmic-auto-build 说明同步并重建合成器。使用新编译的合成器运行 blur-app-shell/tests/client-frames.sh，确认主窗体保留边框，欢迎页、弹窗、临时窗口和异常窗口均无额外边框。合成器更新后重新登录生效。
+窗口焦点描边和阴影由 COSMIC 与 WPS 处理，选项样式库只负责应用内部控件。
 
 ## WowType 候选窗缩放
 

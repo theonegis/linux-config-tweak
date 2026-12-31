@@ -71,7 +71,7 @@ dam tasks
 
 DAM 跟踪面板、PipeWire、WirePlumber、Portal、systemd 和 Flatpak 的版本。软件包变化后自动检查，每 6 小时补查一次。构建任务使用已安装的源码及本地 Cargo 缓存，测试 Release 版并检查动态库，通过后才替换程序。维护过程中保留顶栏布局。
 
-用 `dam run privacy` 手动检查，`dam logs privacy` 查看结果。`dam disable privacy` 和 `dam enable privacy` 只控制自动维护。画面捕获和模拟输入补丁随 `comp` 任务维护，可用 `dam patches` 查看状态，更新合成器后重新登录生效。
+用 `dam run privacy` 手动检查，`dam logs privacy` 查看结果。`dam disable privacy` 和 `dam enable privacy` 只控制自动维护。隐私组件通过 PipeWire、V4L2 和 Portal 识别活动。绕过这些接口的截图和模拟输入可能无法检测。
 
 ### 顶栏输入法图标和 WPS 候选窗
 
@@ -265,13 +265,13 @@ DAM 维护页的 `switcher` 管理已有的 `cosmic-switcher.service`，`window`
 
 `cosmic-local-build@panel` 维护 COSMIC 面板的 Wayland 中文输入和弹窗首帧。先安装相邻仓库的 [COSMIC Panel IME](https://github.com/theonegis/cosmic-extensions/tree/main/cosmic-panel-ime)，再按 [COSMIC Auto Build](https://github.com/theonegis/cosmic-extensions/tree/main/cosmic-auto-build) 的说明同步补丁。系统包变更会触发检查，另有登录后的错峰检查和每六小时的补查。用 `dam run panel` 立即检查，`dam logs panel` 查看结果。成功后在面板下次启动时加载，维护不会主动重载面板或清空通知。失败时下次启动使用系统面板并等待重试。
 
-### 主窗口圆角、描边和弹窗阴影
+### 合成器与用户扩展
 
-`cosmic-local-build@comp` 由 DAM 维护。合成器按窗口类型、父子关系、模态标记、尺寸限制和内容边界识别普通主窗口，无需添加应用 ID 或重新编译。标题栏遵循 Wayland 装饰协商和 XWayland 的 Motif 提示，自绘窗口不重复添加标题栏，传统应用仍可使用系统控件。浮动和平铺主窗口使用主题圆角和描边。遇到边界不明确的透明主窗口时，合成器从根纹理的横纵两条采样线检查透明度，估算实际窗体边缘并缓存，不保存像素。测量失败时回退到应用声明的区域或原始窗口几何，仍保留主窗口外框。保留微信和 WPS 的特殊判断。缺少弹窗标记的独立辅助窗或固定尺寸主窗口可能误判。
+`dam patches` 中的 `cosmic-comp` 只维护 `snap-size.patch` 和 `workspace-cube.patch`，分别处理最大化转分屏尺寸重试和横向工作区立体切换。更新 [cosmic-auto-build](https://github.com/theonegis/cosmic-extensions/tree/main/cosmic-auto-build) 后执行 `dam run comp`，核验成功再重新登录。日常更新不额外复制旧程序。构建失败时系统原版仍然可用。
 
-优先保留应用自绘的圆角。直角主窗和独立弹窗用 COSMIC 原生裁剪，按本机主题分别取 16 和 12 个逻辑像素。普通主窗保留描边与焦点框，弹窗不额外加框。应用菜单、桌面右键菜单和 XWayland 菜单共用绘制路径。只在没有外部阴影或原阴影被一并裁掉时补一层系统阴影。背景模糊、阴影和裁剪使用同一组边界。启动欢迎页、最大化和全屏主窗不补圆角或阴影，平铺沿用系统偏好。应用内部绘制的弹层无法单独处理。
+应用网格、搜索和切换器通过客户端接口请求磨砂，强度跟随系统主题。切换器复用窗口事件恢复最大化。Wayland 客户端不能任意改变其他窗口的透明度、坐标和尺寸。自绘阴影、窗口描边和标题栏沿用系统与应用协商的效果，取消微信和 WPS 的合成器特例。
 
-规则位于 `cosmic-extensions/blur-app-shell/client-frames.patch`，安装副本在 `~/.local/lib/cosmic-auto-build/`。包变更监听和定时任务核对合成器版本、补丁和构建结果。重建成功后重新登录加载。失败时启动器回退到系统版，后续维护会重试。可用 `dam run comp` 触发检查，或用 `dam logs comp` 查看日志。
+先安装 [Colloid-Tabler](../colloid-tabler-icons/)，新装 DAM 时自动选择已安装的主题。已有安装在 `~/.config/desktop-appearance-manager/profile.toml` 的 `[appearance]` 下设置 `icons = "Colloid-Tabler"`，再执行 `dam maintain-policy theme`。保留 Colloid 作为父主题。
 
 ### 官方支持后的补丁管理
 
