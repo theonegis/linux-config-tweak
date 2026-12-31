@@ -38,7 +38,7 @@ TASKS = {
     'panel': ('COSMIC 面板', 'cosmic-local-build@panel', '升级后重建顶栏弹窗首帧和 Wayland 中文输入补丁，下次登录生效，失败时使用原版'),
     'bennu': ('Bennu 隐藏名单', 'cosmic-local-build@bennu', '先实测官方版的 .hidden 支持，通过时暂停补丁，失去支持时自动重建'),
     'files': ('COSMIC 文件管理器', 'cosmic-local-build@files', '升级后重建 Magnetar Peek 空格预览，失败时使用原版'),
-    'drag': ('触控板手势', 'cosmic-local-build@drag', '三指拖动，四指横滑换工作区、上滑预览、下滑最小化，五指捏合预览、张开显示桌面'),
+    'drag': ('触控板手势', 'cosmic-local-build@drag', '三指拖动，四指横滑换工作区、上滑预览、下滑最小化，五指捏合打开应用网格、张开显示桌面'),
     'memory': ('输入法状态记忆', 'cosmic-input-memory', '新应用默认英文，切回时恢复上次输入法，同一应用的窗口共享状态'),
 }
 

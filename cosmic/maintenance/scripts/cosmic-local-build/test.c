@@ -17,7 +17,7 @@ int main(void){
  a.active=1; update(&a,2,59);assert(!finish(&a,0));
  a.active=1; update(&a,0,-80);update(&a,0,75);assert(!finish(&a,0));
  update(&a,2,80);assert(!finish(&a,0));
- assert(!strcmp(five_action(5,0.8,0),"cosmic-workspaces"));
+ assert(!strcmp(five_action(5,0.8,0),"cosmic-app-grid"));
  assert(!strcmp(five_action(5,1.2,0),"cosmic-show-desktop"));
  assert(!five_action(5,0.81,0) && !five_action(5,1.19,0));
  assert(!five_action(4,1.6,0) && !five_action(3,0.5,0) && !five_action(2,0.6,0));

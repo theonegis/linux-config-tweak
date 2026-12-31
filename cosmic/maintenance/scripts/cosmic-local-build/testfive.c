@@ -91,12 +91,12 @@ int main(int argc, char **argv) {
         if (!failed) puts("5 real slots: simultaneous and staggered press/release OK");
         return !!failed;
     }
-    int failed=run(0.60,0,0,0,"cosmic-workspaces");
+    int failed=run(0.60,0,0,0,"cosmic-app-grid");
     failed |= run(1.40,0,0,0,"cosmic-show-desktop");
     failed |= run(1,0,0,0,NULL);
     failed |= run(1,1,0,0,NULL);
     failed |= run(1.10,0,0,0,NULL);
     failed |= run(0.60,0,1,0,NULL);
-    failed |= run(0.65,0,0,1,"cosmic-workspaces");
+    failed |= run(0.65,0,0,1,"cosmic-app-grid");
     return !!failed;
 }

@@ -10,7 +10,7 @@
 
 四指上滑打开工作区总览（Super+A），下滑通过 `dam-window.service` 的 `RTMIN+2` 信号调用 COSMIC 的最小化接口。没有焦点窗口时不操作其他窗口。沿用 COSMIC 首次移动的方向判定，纵向累计位移至少 60 个 libinput 单位且超过横向位移的 1.5 倍，松手时执行一次。取消、短滑、横滑均不会额外触发操作。
 
-本机 GXTP7863:00 27C6:01E0 Touchpad 使用五个有效触点，两两间距的均方根相对起始值缩小至少 20% 时打开工作区预览，增大至少 20% 时显示桌面。松手时执行一次，取消、整手平移、旋转都不触发。直接调用本机 Super+A、Super+D 对应的 `~/.local/bin/cosmic-workspaces` 和 `~/.local/bin/cosmic-show-desktop`，不模拟按键。修改快捷键不会改变手势动作。
+本机 GXTP7863:00 27C6:01E0 Touchpad 使用五个有效触点，两两间距的均方根相对起始值缩小至少 20% 时打开自定义 Launcher（应用网格），增大至少 20% 时显示桌面。松手时执行一次，取消、整手平移、旋转都不触发。直接调用本机 Super+Space、Super+D 对应的 `~/.local/bin/cosmic-app-grid` 和 `~/.local/bin/cosmic-show-desktop`，不模拟按键。修改快捷键不会改变手势动作。
 
 构建前分别测试双指滚动、三指拖动、四指滑动和五指捏合。五指测试从真实协议的模拟按下和松开事件开始，覆盖同时落指和第五指较晚落下。此触控板没有压力或接触尺寸轴，libinput 默认只将 `BTN_TOOL_QUINTTAP` 视为手指数溢出。`contacts.patch` 仅在本机型号上，收到触碰信号且确认有五个真实活动槽时将其计为五指。构建按测试结果分别应用 `drag.patch`、`contacts.patch` 和 `five.patch`，重新验证后才发布。编译或测试进程异常时停止。三项补丁都不需要时直接使用发行版库。
 

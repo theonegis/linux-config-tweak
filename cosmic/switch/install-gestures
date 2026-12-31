@@ -8,7 +8,7 @@ dam="$lib/desktop-appearance-manager"
 base="$lib/cosmic-local-build"
 src=maintenance/scripts/cosmic-local-build
 for path in "$dam/previous-window" "$base/resolve" "$base/build" "$base/key" \
-    "$HOME/.local/bin/"{cosmic-workspaces,cosmic-show-desktop}; do
+    "$HOME/.local/bin/"{cosmic-workspaces,cosmic-app-grid,cosmic-show-desktop}; do
     [[ -x "$path" ]] || { echo "Missing $path" >&2; exit 1; }
 done
 cmp "$src/build" "$base/build"

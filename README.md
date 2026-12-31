@@ -36,7 +36,7 @@ Umbriel 中的文件管理器使用 Luciole，终端使用 Kitty，编辑器常�
 [桌面外观管理器（DAM）](cosmic/README.md) 维护[触控板手势](cosmic/maintenance/scripts/cosmic-local-build/README.md)和 [COSMIC Switcher](https://github.com/theonegis/cosmic-extensions/tree/main/cosmic-switcher)。Alt+Tab 等比预览所有工作区的窗口，Super+Tab 按应用图标切换。
 
 - 保留三指拖动。工作区缩略图在总览顶部横向排列，四指左右滑动切换工作区，上滑打开总览，下滑最小化当前窗口。
-- 五指向内捏合打开工作区预览（Super+A），向外张开显示桌面（Super+D）。五指间距变化至少 20% 时，松手触发一次。
+- 五指向内捏合打开自定义 Launcher（Super+Space），向外张开显示桌面（Super+D）。五指间距变化至少 20% 时，松手触发一次。
 
 本机的 `GXTP7863:00 27C6:01E0 Touchpad` 曾出现第五指落下后仍被识别为四指的问题。[触点识别补丁](cosmic/maintenance/scripts/cosmic-local-build/contacts.patch) 仅在这款触控板报告触碰且恰好有五个真实触点时启用。DAM 的 `drag` 任务分别测试五指同时落下和第五指稍晚落下，再决定是否应用补丁。
 
