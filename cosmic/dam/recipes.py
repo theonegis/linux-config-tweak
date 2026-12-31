@@ -29,6 +29,9 @@ RECIPES = {
         'libxcb-keysyms1:amd64', 'libxcb-randr0:amd64', 'libxcb-xinerama0:amd64',
         'libwayland-client0:amd64', 'libwayland-cursor0:amd64', 'libpango-1.0-0:amd64'),
         '/usr/bin/python3 -B -m dam.fcitx_modules fcitx-wps'),
+    'cosmic-local-build@privacy': (('cosmic-panel', 'pipewire-bin', 'wireplumber',
+        'xdg-desktop-portal', 'xdg-desktop-portal-cosmic', 'systemd', 'flatpak'),
+        '/usr/bin/python3 -B %h/.local/lib/cosmic-privacy/maintain.py'),
 }
 
 BUILD = {unit: command for unit, (_, command) in RECIPES.items()}

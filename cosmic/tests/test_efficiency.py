@@ -66,8 +66,9 @@ class TestEfficiency(TestCase):
     def test_watcher_only(self):
         for k in ('shortcuts','dwt'):
             self.assertEqual(system.triggers(k),['dam-'+k+'.path'])
-        self.assertEqual(len(performance.BUILD),12)
+        self.assertEqual(len(performance.BUILD),13)
         self.assertIn('cosmic-local-build@fcitx-tray', performance.BUILD)
+        self.assertIn('cosmic-local-build@privacy', performance.BUILD)
 
     def test_stamp_reuses_same_read_and_not_replacement(self):
         from dam.shared import Digest

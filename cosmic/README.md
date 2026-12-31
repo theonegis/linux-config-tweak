@@ -59,6 +59,14 @@ dam tasks
 
 `maintenance/scripts` 与 `maintenance/systemd` 保存本机维护源码和服务快照，部分路径以 `@HOME@` 表示。用户安装脚本会部署管理器、用户策略、巡检、快捷键与窗口切换，不覆盖这些独立构建任务。迁移到新机器还需另行准备原服务、补丁构建环境、字体、主题资源及依赖。
 
+### 顶栏隐私指示器
+
+按 [cosmic-privacy 安装说明](https://github.com/theonegis/cosmic-extensions/tree/main/cosmic-privacy) 部署小程序及用户服务。首次安装将图标放在顶栏中央的天气组件之后。空闲时从应用网格打开「隐私活动」可查看最近记录和已有的 Portal 授权。
+
+DAM 跟踪面板、PipeWire、WirePlumber、Portal、systemd 和 Flatpak 的版本。软件包变化后自动检查，每 6 小时补查一次。构建任务使用已安装的源码及本地 Cargo 缓存，测试 Release 版并检查动态库，通过后才替换程序。维护过程中保留顶栏布局。
+
+用 `dam run privacy` 手动检查，`dam logs privacy` 查看结果。`dam disable privacy` 和 `dam enable privacy` 只控制自动维护。画面捕获和模拟输入补丁随 `comp` 任务维护，可用 `dam patches` 查看状态，更新合成器后重新登录生效。
+
 ### 顶栏输入法图标和 WPS 候选窗
 
 Fcitx 5 的[用户级托盘补丁](maintenance/scripts/cosmic-wowtype-settings/)为 WowType 中文、英文和美式键盘显示「中」「A」「US」。切换面板明暗后，WowType 维护任务更新三枚 SVG 并刷新托盘缓存。可用 `dam run wowtype` 重新发布图标。图标不可用时沿用输入法原来的文字标识。

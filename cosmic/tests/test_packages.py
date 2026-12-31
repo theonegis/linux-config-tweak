@@ -6,6 +6,13 @@ from dam import packages as p, performance
 
 
 class TestDispatch(TestCase):
+    def test_privacy_independent_updates(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            p.publish({'pipewire-bin':'installed\t1'}, 1, root)
+            self.assertEqual(p.publish({'pipewire-bin':'installed\t2'}, 2, root), ['privacy'])
+            self.assertEqual(set(p.publish({'pipewire-bin':'installed\t2','cosmic-panel':'installed\t1'},3,root)), {'panel','privacy'})
+
     def test_shared_inputs(self):
         self.assertEqual(set(p.INPUTS), {k.split('@')[1] for k in performance.BUILD})
         with tempfile.TemporaryDirectory() as tmp:
