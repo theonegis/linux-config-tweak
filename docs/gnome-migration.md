@@ -296,7 +296,7 @@ NoDisplay=true
 ### 4.2 显示和应用外观
 
 - 在设置中先选内屏原生分辨率、200% 和实际支持的刷新率，测试外屏不同缩放和拔插。不要照搬 COSMIC 的缩放环境变量或整段覆盖 Mutter 的 `experimental-features`。
-- 用 `fc-match 'OPPO Sans'`、`fc-match 'Maple Mono NF CN'` 核对返回的实际字体。Tweaks 中分别选界面、文档和等宽字体。主题图标选现有 Colloid 变体，光标先试 Bibata-Modern-Ice、逻辑尺寸 24。不要统一强制所有 XWayland 程序使用双倍光标。
+- 用 `fc-match 'OPPO Sans'`、`fc-match 'Maple Mono NF CN'` 核对返回的实际字体。Tweaks 中分别选界面、文档和等宽字体。图标可沿用现有 Colloid 变体，或安装 [Colloid Tabler](../colloid-tabler-icons/README.md)，按需修正旧启动项。光标先试 Bibata-Modern-Ice、逻辑尺寸 24。不要统一强制所有 XWayland 程序使用双倍光标。
 - 保留 [WPS 的原适配说明](../wps-office/README.md) 供对照。先原版测试，再按应用设置缩放、输入法和字体。WPS 内部的 Qt 选项页、自绘光标和自绘文字不受 Shell 主题完整控制。纯扩展方案接受原生差异，不安装额外注入库或重编候选窗模块。
 - 微信分别检查数字、Emoji、输入、发文件弹窗。Kvantum Manager 在 GNOME 先用原程序测试，原有 [COSMIC 专用启动器](../applications/kvantummanager) 只为规避特定协议问题。
 

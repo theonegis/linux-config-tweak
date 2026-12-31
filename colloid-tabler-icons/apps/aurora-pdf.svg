@@ -1,0 +1,89 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="auroraBg" x1="64" y1="54" x2="960" y2="970" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#065F63"/>
+      <stop offset="0.55" stop-color="#17858F"/>
+      <stop offset="1" stop-color="#4EC2C8"/>
+    </linearGradient>
+    <linearGradient id="porcelainCard" x1="160" y1="120" x2="860" y2="900" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset="1" stop-color="#E2F4F4"/>
+    </linearGradient>
+    <linearGradient id="docSheet" x1="204" y1="190" x2="628" y2="746" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset="1" stop-color="#F2FAFA"/>
+    </linearGradient>
+    <linearGradient id="agentBody" x1="496" y1="476" x2="812" y2="748" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#0A6C72"/>
+      <stop offset="0.52" stop-color="#1F9CA5"/>
+      <stop offset="1" stop-color="#48C4CC"/>
+    </linearGradient>
+    <linearGradient id="sparkGrad" x1="600" y1="336" x2="708" y2="444" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#42ECE2"/>
+      <stop offset="1" stop-color="#0D8790"/>
+    </linearGradient>
+    <linearGradient id="neuralArc" x1="552" y1="464" x2="624" y2="438" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#118F98"/>
+      <stop offset="1" stop-color="#3FE2DA"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Outer Aurora Squircle -->
+  <rect x="42" y="42" width="940" height="940" rx="222" fill="url(#auroraBg)"/>
+
+  <!-- Inner Porcelain Card -->
+  <rect x="104" y="104" width="816" height="816" rx="188" fill="url(#porcelainCard)"/>
+  <rect x="104" y="104" width="816" height="816" rx="188" fill="none" stroke="#0C7478" stroke-opacity="0.18" stroke-width="12"/>
+
+  <!-- Document Shadow -->
+  <path d="M248 206 H512 L628 322 V718 A44 44 0 0 1 584 762 H248 A44 44 0 0 1 204 718 V250 A44 44 0 0 1 248 206 Z" fill="#08676B" fill-opacity="0.11"/>
+
+  <!-- Document Sheet (Left-Center) -->
+  <path d="M248 190 H512 L628 306 V702 A44 44 0 0 1 584 746 H248 A44 44 0 0 1 204 702 V234 A44 44 0 0 1 248 190 Z" fill="url(#docSheet)" stroke="#0C7478" stroke-opacity="0.22" stroke-width="10"/>
+
+  <!-- Folded Dog-Ear Corner -->
+  <path d="M512 190 V266 A40 40 0 0 0 552 306 H628 Z" fill="#BBE9EC" stroke="#0C7478" stroke-opacity="0.2" stroke-width="8" stroke-linejoin="round"/>
+
+  <!-- Document Header Pill & Typography Lines -->
+  <rect x="256" y="254" width="136" height="32" rx="16" fill="#13858E"/>
+  <rect x="256" y="324" width="256" height="22" rx="11" fill="#7AB8BD" fill-opacity="0.58"/>
+  <rect x="256" y="368" width="204" height="22" rx="11" fill="#7AB8BD" fill-opacity="0.46"/>
+
+  <!-- Highlighted AI Selection / Capture Zone -->
+  <rect x="248" y="422" width="328" height="148" rx="22" fill="#1EB3BD" fill-opacity="0.13" stroke="#12909A" stroke-width="8"/>
+  <path d="M278 422 H270 A22 22 0 0 0 248 444 V452 M546 422 H554 A22 22 0 0 1 576 444 V452 M248 540 V548 A22 22 0 0 0 270 570 H278" fill="none" stroke="#0C727A" stroke-width="10" stroke-linecap="round"/>
+  <rect x="278" y="458" width="236" height="24" rx="12" fill="#108892"/>
+  <rect x="278" y="504" width="176" height="24" rx="12" fill="#2BB1BB"/>
+
+  <!-- Lower Document Lines -->
+  <rect x="256" y="614" width="194" height="22" rx="11" fill="#7AB8BD" fill-opacity="0.46"/>
+  <rect x="256" y="658" width="142" height="22" rx="11" fill="#7AB8BD" fill-opacity="0.34"/>
+
+  <!-- Neural Stream Arc Connecting Document Selection to AI Agent -->
+  <path d="M554 468 C584 446 610 442 642 446" fill="none" stroke="url(#neuralArc)" stroke-width="10" stroke-linecap="round"/>
+  <circle cx="552" cy="469" r="10" fill="#118D96"/>
+  <circle cx="596" cy="447" r="7.5" fill="#35D5CE"/>
+
+  <!-- AI Agent Crown Spark & Antenna -->
+  <path d="M654 434 V478" stroke="#0C7880" stroke-width="14" stroke-linecap="round"/>
+  <path d="M654 336 Q654 390 708 390 Q654 390 654 444 Q654 390 600 390 Q654 390 654 336 Z" fill="url(#sparkGrad)"/>
+  <circle cx="728" cy="356" r="12" fill="#4BEAE1"/>
+  <circle cx="586" cy="364" r="8.5" fill="#2BC2C6" fill-opacity="0.88"/>
+
+  <!-- AI Agent Body (Right-Bottom Overlapping Document) -->
+  <rect x="496" y="476" width="316" height="272" rx="88" fill="#FFFFFF"/>
+  <rect x="496" y="476" width="316" height="272" rx="88" fill="url(#agentBody)" stroke="#FFFFFF" stroke-width="18"/>
+
+  <!-- Agent Glass Visor -->
+  <rect x="544" y="542" width="220" height="128" rx="52" fill="#072D32"/>
+  <rect x="544" y="542" width="220" height="128" rx="52" fill="none" stroke="#5BF0E8" stroke-opacity="0.32" stroke-width="5"/>
+
+  <!-- Agent Luminous Eyes -->
+  <rect x="588" y="578" width="34" height="52" rx="17" fill="#64F5EB"/>
+  <circle cx="599" cy="593" r="7" fill="#FFFFFF"/>
+  <rect x="686" y="578" width="34" height="52" rx="17" fill="#64F5EB"/>
+  <circle cx="697" cy="593" r="7" fill="#FFFFFF"/>
+
+  <!-- Agent Neural Smile -->
+  <path d="M628 646 Q654 662 680 646" fill="none" stroke="#64F5EB" stroke-width="8" stroke-linecap="round"/>
+</svg>

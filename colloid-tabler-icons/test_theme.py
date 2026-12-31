@@ -1,0 +1,140 @@
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+from xml.etree import ElementTree
+
+import theme
+import normalize
+from PIL import Image
+
+
+class ThemeTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.icons = Path(tmp.name) / 'icons'
+        self.icons.mkdir()
+        self.target = self.icons / theme.NAME
+
+    def test_real_theme_and_variants(self):
+        theme.install(self.target, [])
+        lookup = theme.lookup(theme.NAME, [self.icons])
+        for key in ('aurora-dict', 'aurora-pdf', 'aurora-tex', 'BiliMusic',
+                    'battery-level-30-charging-symbolic', 'edit-find-symbolic',
+                    'network-wireless-signal-excellent-symbolic', 'folder-symbolic'):
+            path = theme.find(lookup, key)
+            self.assertTrue(path and path.is_relative_to(self.target), key)
+        self.assertIn('Inherits=Colloid,Adwaita,hicolor', (self.target/'index.theme').read_text())
+        for section, name, data in theme.symbolic():
+            path = theme.find(lookup, name+'-symbolic')
+            self.assertEqual(path, self.target/section/'symbolic'/(name+'-symbolic.svg'))
+            self.assertTrue(normalize.vector_alpha(normalize.static_svg(data)).getbbox(), name)
+        for f in self.target.rglob('*.svg'):
+            ElementTree.parse(f)
+        self.assertEqual(len({x.read_bytes() for x in self.target.glob('status/symbolic/battery-level-*.svg')}), 33)
+
+    def test_app_size_and_center(self):
+        padded = self.icons/'padded.png'
+        im = Image.new('RGBA', (80, 120))
+        im.paste('red', (4, 6, 44, 86))
+        im.save(padded)
+        theme.install(self.target, [('test-rectangle', padded)])
+        for path in (self.target/'apps/scalable').iterdir():
+            if path.suffix == '.svg':
+                self.assertNotIn(b'<image', path.read_bytes())
+                alpha = normalize.vector_alpha(normalize.static_svg(path.read_bytes()))
+            else:
+                with Image.open(path) as image:
+                    alpha = image.getchannel('A')
+            self.assertEqual(alpha.size, (512, 512))
+            x, y, r, b = alpha.point(lambda v: 255 if v >= 128 else 0).getbbox()
+            self.assertAlmostEqual(max(r-x, b-y), 448, delta=1, msg=path.name)
+            self.assertAlmostEqual((x+r)/2, 256, delta=1, msg=path.name)
+            self.assertAlmostEqual((y+b)/2, 256, delta=1, msg=path.name)
+            if path.stem == 'test-rectangle':
+                self.assertAlmostEqual((r-x)/(b-y), 0.5, places=2)
+
+    def test_drawings_and_unite_aliases(self):
+        keys = theme.artwork()
+        self.assertEqual(len(keys), 31)
+        self.assertTrue({'jp.ne.ibis.ibisOffice', 'input-remapper', 'ai.storyteller.wordcraft'} <= keys.keys())
+        entries = [('jp.ne.ibis.ibisOffice', 'libreoffice'),
+                   ('input-remapper-gtk', 'org.kde.plasma.manage-inputmethod'),
+                   ('ai.storyteller.wordcraft', 'unite-app-icons-example')]
+        extra, report = theme.plan(entries, None, None)
+        self.assertEqual(extra, [('unite-app-icons-example', 'ai.storyteller.wordcraft')])
+        self.assertEqual(sum('建议改用' in status for key, status in report), 2)
+        theme.install(self.target, extra)
+        folder = self.target/'apps/scalable'
+        self.assertEqual((folder/'unite-app-icons-example.svg').read_bytes(), keys['ai.storyteller.wordcraft'])
+        self.assertFalse((folder/'libreoffice.svg').exists())
+        lookup = theme.lookup(theme.NAME, [self.icons])
+        for name in keys:
+            self.assertEqual(theme.find(lookup, name), folder/(name+'.svg'))
+
+    def test_owned_update_and_uninstall(self):
+        missing = theme.SRC / 'apps/aurora-pdf.svg'
+        theme.install(self.target, [('my-app', missing)])
+        self.assertTrue((self.target/'apps/scalable/my-app.svg').exists())
+        theme.install(self.target, [])
+        self.assertFalse((self.target/'apps/scalable/my-app.svg').exists())
+        theme.uninstall(self.target)
+        self.assertFalse(self.target.exists())
+
+    def test_no_overwrite(self):
+        self.target.mkdir()
+        with self.assertRaises(ValueError):
+            theme.install(self.target, [])
+        self.target.rmdir()
+        theme.install(self.target, [])
+        (self.target/'apps/scalable/aurora-dict.svg').write_text('changed')
+        with self.assertRaises(ValueError):
+            theme.uninstall(self.target)
+        with self.assertRaises(ValueError):
+            theme.install(self.target, [])
+
+    def test_bad_names_and_links(self):
+        for s in ('..', '../evil', '/etc/test', 'x/y', 'x\n', '', 'a'*300):
+            self.assertFalse(theme.safe(s))
+        self.target.symlink_to(self.icons)
+        with self.assertRaises(ValueError):
+            theme.install(self.target, [])
+
+    def test_failure_preserves_previous_theme(self):
+        theme.install(self.target, [])
+        with patch.object(theme, 'build', side_effect=RuntimeError):
+            with self.assertRaises(RuntimeError):
+                theme.install(self.target, [])
+        self.assertTrue((self.target/'index.theme').is_file())
+        theme.uninstall(self.target)
+
+    def test_bind_and_restore_user_and_system(self):
+        import launchers
+        state = self.icons/'state'
+        folder = self.icons/'user'
+        folder.mkdir()
+        old = '[Desktop Entry]\r\nName=测试\r\nIcon=libreoffice\r\nExec=example %F\r\n[Desktop Action Foo]\r\nIcon=old'
+        user = folder/'test.desktop'
+        user.write_bytes(old.encode())
+        system = self.icons/'other.desktop'
+        system.write_text('[Desktop Entry]\nName=Example\n')
+        launchers.bind(folder, state, user.name, user, 'jp.ne.ibis.ibisOffice')
+        launchers.bind(folder, state, system.name, system, 'prerex')
+        self.assertEqual(user.read_bytes(), old.replace('libreoffice', 'jp.ne.ibis.ibisOffice').encode())
+        self.assertIn('Icon=prerex', (folder/system.name).read_text())
+        self.assertNotIn('Icon=', system.read_text())
+        launchers.unbind(folder, state)
+        self.assertEqual(user.read_bytes(), old.encode())
+        self.assertFalse((folder/system.name).exists())
+
+    def test_edited_launcher_is_preserved(self):
+        import launchers
+        user = self.icons/'a.desktop'
+        state = self.icons/'state'
+        user.write_text('[Desktop Entry]\nName=A\n')
+        launchers.bind(self.icons, state, user.name, user, 'a')
+        user.write_text('manual edit')
+        with self.assertRaises(ValueError):
+            launchers.unbind(self.icons, state)
+        self.assertEqual(user.read_text(), 'manual edit')

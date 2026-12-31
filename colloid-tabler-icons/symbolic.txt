@@ -1,0 +1,156 @@
+# 目录   Tabler Outline 原名   桌面图标名（省略 -symbolic）
+actions apps view-app-grid view-grid
+actions layout-grid view-grid-large
+actions list view-list view-list-details
+actions columns-3 view-list-columns
+actions layout-sidebar sidebar-show
+actions layout-sidebar-right sidebar-show-right
+actions layout-dashboard view-dashboard
+actions menu open-menu
+actions dots more view-more
+actions dots-vertical view-more-vertical
+actions search edit-find system-search search
+actions replace edit-find-replace
+actions filter funnel view-filter
+actions sort-ascending view-sort-ascending
+actions sort-descending view-sort-descending
+actions refresh view-refresh
+actions zoom-in zoom-in
+actions zoom-out zoom-out
+actions zoom-reset zoom-original
+actions maximize view-fullscreen
+actions minimize view-restore
+actions circle-check emblem-ok
+actions check object-select
+actions plus list-add tab-new
+actions minus list-remove window-minimize
+actions x window-close process-stop
+actions square window-maximize
+actions squares window-restore
+actions arrow-left go-previous
+actions arrow-right go-next
+actions arrow-up go-up
+actions arrow-down go-down
+actions chevron-left pan-start
+actions chevron-right pan-end
+actions chevron-down pan-down
+actions chevron-up pan-up
+actions corner-up-left edit-undo
+actions corner-up-right edit-redo
+actions copy edit-copy
+actions clipboard edit-paste
+actions cut edit-cut
+actions trash edit-delete
+actions backspace edit-clear
+actions pencil document-edit
+actions file-plus document-new
+actions folder-open document-open
+actions folder-plus folder-new
+actions device-floppy document-save
+actions file-export document-send
+actions printer document-print
+actions info-circle dialog-information help-about document-properties
+actions help help-browser
+actions download download
+actions upload upload
+actions share share
+actions star non-starred
+actions bookmark bookmark-new
+actions link insert-link
+actions eye view-reveal
+actions eye-off view-conceal
+actions settings preferences-system
+actions adjustments-horizontal preferences-other
+actions camera camera-photo
+actions screenshot screenshot
+actions player-play media-playback-start
+actions player-pause media-playback-pause
+actions player-stop media-playback-stop
+actions player-skip-back media-skip-backward
+actions player-skip-forward media-skip-forward
+actions player-track-next media-seek-forward
+actions player-track-prev media-seek-backward
+status volume-2 audio-volume-medium
+status volume-4 audio-volume-low
+status volume audio-volume-high
+status volume-3 audio-volume-muted
+actions power system-shutdown
+actions rotate-clockwise system-reboot
+actions logout system-log-out
+actions lock system-lock-screen
+actions moon system-suspend
+actions users system-switch-user
+status bell notification notifications preferences-system-notifications
+status bell-off notifications-disabled
+status bell-ringing notification-new
+status wifi network-wireless-signal-excellent network-wireless-connected
+status wifi-2 network-wireless-signal-good
+status wifi-1 network-wireless-signal-ok
+status wifi-0 network-wireless-signal-weak
+status wifi-off network-wireless-offline network-wireless-disabled network-wireless-signal-none
+status access-point network-wireless-hotspot
+status network network-wired
+status world-off network-offline network-wired-disconnected
+status shield-lock network-vpn
+status bluetooth bluetooth-active
+status bluetooth-connected bluetooth-connected
+status bluetooth-off bluetooth-disabled bluetooth-disconnected
+status microphone microphone-sensitivity-high
+status microphone-off microphone-sensitivity-muted microphone-disabled
+status plug-connected ac-adapter
+status battery-off battery-missing
+status battery-exclamation battery-caution battery-action
+status battery-charging battery-good-charging battery-low-charging battery-full-charging
+status sun-high display-brightness
+status sun-low keyboard-brightness
+status leaf power-profile-power-saver
+status gauge power-profile-performance
+status scale power-profile-balanced
+status alert-triangle dialog-warning
+status alert-circle dialog-error
+status circle-check emblem-default
+status sun weather-clear
+status moon-stars weather-clear-night
+status haze weather-few-clouds
+status haze-moon weather-few-clouds-night
+status cloud weather-overcast
+status cloud-rain weather-showers
+status cloud-snow weather-snow
+status cloud-storm weather-storm
+status haze weather-fog
+status wind weather-windy
+devices headphones audio-headphones
+devices headset audio-headset
+devices microphone-2 audio-input-microphone
+devices device-speaker audio-speakers
+devices keyboard input-keyboard
+devices mouse input-mouse
+devices device-desktop video-display computer
+devices device-laptop computer-laptop
+devices device-mobile phone
+devices bluetooth bluetooth
+devices wifi network-wireless
+devices printer printer
+devices camera camera-web
+devices device-usb drive-removable-media
+devices database drive-harddisk
+places home user-home
+places folder folder
+places folder-open folder-open
+places folder-share folder-publicshare
+places file-text folder-documents
+places photo folder-pictures
+places music folder-music
+places video folder-videos
+places download folder-download
+places device-desktop user-desktop
+places trash user-trash
+places world network-workgroup
+places clock document-open-recent
+apps activity utilities-system-monitor
+apps terminal utilities-terminal
+apps settings system-settings
+apps calendar x-office-calendar
+apps calculator accessories-calculator
+apps mail internet-mail
+apps layout-columns workspace-switcher

@@ -2,6 +2,8 @@
 
 **[从 COSMIC 迁移到 GNOME 50](docs/gnome-migration.md)**　针对 Pop!_OS 26.04 的双桌面安装、中文输入、快捷键、悬浮顶栏与 Dock、桌面小组件、扩展选择、验收和回退。优先使用发行版原生设置和用户级扩展，不修改系统源码，不迁移五指手势和自定义隐私监测。
 
+**[Colloid Tabler 图标主题](colloid-tabler-icons/README.md)**　沿用 Colloid 彩色图标，补充 31 枚手绘图标和 211 个 Tabler 单色图标名。四款自研应用及补充图标统一按 56/64 比例居中，支持重装后检查、安装和撤销启动项修正。
+
 我目前使用Fedora系统，默认安装的是GNOME，我自己安装了Umbriel窗口合成器。Umbriel窗口合成器的登录和桌面主题使用Noctalia。
 
 我希望尽可能地减少去折腾Linux，而把它当成生产力工具去使用，所以能用现成的就用现成的。
