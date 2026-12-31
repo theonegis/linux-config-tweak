@@ -112,3 +112,14 @@ WPS 启动器按 192 DPI 运行，Fcitx 5 的 X11 候选窗独立读取 DPI。
 ```
 
 首次安装会备份自启动项，调整用户自启动和 D-Bus 激活入口，仅为 Fcitx 进程设置插件搜索路径。卸载共享启动器会同时停用候选窗和[托盘图标模块](https://github.com/theonegis/cosmic-extensions/tree/main/cosmic-dam/backend/maintenance/scripts/cosmic-wowtype-settings/)。DAM 将可选的模块目录名和维护单元名登记在 `~/.local/lib/wps-fcitx5/integration.conf`。启动器只加载校验通过的模块，卸载时暂停已登记的任务。没有该文件时可单独使用 WPS 补丁。需要完整回退时运行 `./ime/install.sh --remove` 后重新登录。
+
+### 升级后维护选项主题与光标
+
+已有安装运行 `python3 -B maintain.py --install`，首次安装先执行 `install.py`。维护器只更新本项目的启动器、构建脚本及三个动态库，保留原缩放、输入法和两个独立停用标记。其他桌面的定时任务也可执行以下两条命令。
+
+```sh
+python3 -B ~/.local/lib/wps-xwayland/maintenance/maintain.py
+python3 -B ~/.local/lib/wps-xwayland/maintenance/maintain.py --valid
+```
+
+软件包、WPS 私有 Qt 库或构建输入变化时以 -O2 重建。缺少 Qt 头文件时从已配置的 APT 源下载 qtbase5-dev 到用户缓存，无需安装系统包。校验导出符号、动态库及预加载，发布前复查版本。校验不通过时启动器跳过主题与光标模块，仍保留原缩放与中文输入设置。重新启动 WPS 后生效。接口验证不能保证新版对话框布局和自绘光标形状不变。独立安装且未接入维护器时，沿用原来的版本限制。
