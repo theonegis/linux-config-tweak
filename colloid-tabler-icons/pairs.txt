@@ -1,0 +1,22 @@
+# Symbolic name without suffix, palette, optional plain monochrome aliases
+view-app-grid blue com.system76.CosmicPanelAppButton
+workspace-switcher violet com.system76.CosmicAppletWorkspaces com.system76.CosmicPanelWorkspacesButton
+window-restore blue com.system76.CosmicAppList
+view-restore teal com.system76.CosmicAppletMinimize
+system-search blue com.system76.CosmicPanelLauncherButton
+view-grid-large violet com.system76.CosmicAppletStatusArea
+preferences-other teal io.github.marcelogomes90.cosmic-ext-applet-status-hub
+weather-few-clouds orange
+security-high green
+utilities-system-monitor teal
+input-keyboard blue
+preferences-desktop-accessibility violet
+com.system76.CosmicAppletAudio violet
+com.system76.CosmicAppletBattery green
+com.system76.CosmicAppletBluetooth blue
+com.system76.CosmicAppletInputSources teal
+com.system76.CosmicAppletNetwork blue
+com.system76.CosmicAppletNotifications orange
+com.system76.CosmicAppletPower red
+com.system76.CosmicAppletTiling violet
+com.system76.CosmicAppletTime red

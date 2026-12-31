@@ -6,7 +6,7 @@
 
 **[从 COSMIC 迁移到 GNOME 50](docs/gnome-migration.md)**　针对 Pop!_OS 26.04 的双桌面安装、中文输入、快捷键、悬浮顶栏与 Dock、桌面小组件、扩展选择、验收和回退。优先使用发行版原生设置和用户级扩展，不修改系统源码，不迁移五指手势和自定义隐私监测。
 
-**[Colloid Tabler 图标主题](colloid-tabler-icons/README.md)**　沿用 Colloid 彩色图标，补充 32 枚手绘图标和 212 个 Tabler 单色图标名。四款自研应用及补充图标统一按 56/64 比例居中，支持重装后检查、安装和撤销启动项修正。
+**[Colloid Tabler 图标主题](colloid-tabler-icons/README.md)**　沿用 Colloid 彩色图标，补充 32 枚手绘图标和 222 个 Tabler 单色图标名及 29 个同图形彩色版本。四款自研应用及补充图标统一按 56/64 比例居中，支持重装后检查、安装和撤销启动项修正。
 
 当前桌面使用 COSMIC 和 Colloid-Tabler。定制优先用公开接口与用户扩展，复用已有服务，运行时代码优先选 Rust 或 C++。常规更新只保留验证通过的版本。仓库也保留 GNOME 迁移参考和 Fedora 上的 Umbriel、Noctalia 配置。
 

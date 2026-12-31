@@ -23,6 +23,14 @@ def _api(lib, name, result, *args):
 
 def vector_alpha(data):
     """Render to an A8 mask using librsvg without a filesystem base URI."""
+    return _render(data, False)
+
+
+def vector_rgba(data):
+    return _render(data, True)
+
+
+def _render(data, color):
     r = C.CDLL('librsvg-2.so.2')
     c = C.CDLL('libcairo.so.2')
     ptr, num = C.c_void_p, C.c_int
@@ -30,10 +38,11 @@ def vector_alpha(data):
         data, len(data), None)
     if not handle:
         raise ValueError('无法解析 SVG')
-    buf = C.create_string_buffer(SIZE * SIZE)
+    stride = SIZE * (4 if color else 1)
+    buf = C.create_string_buffer(SIZE * stride)
     # CAIRO_FORMAT_A8 = 2. SIZE is a multiple of the 4-byte stride alignment.
     surface = _api(c, 'cairo_image_surface_create_for_data', ptr, ptr, num, num, num, num)(
-        buf, 2, SIZE, SIZE, SIZE)
+        buf, 0 if color else 2, SIZE, SIZE, stride)
     ctx = _api(c, 'cairo_create', ptr, ptr)(surface)
     try:
         viewport = (C.c_double * 4)(0, 0, SIZE, SIZE)
@@ -42,6 +51,10 @@ def vector_alpha(data):
         _api(c, 'cairo_surface_flush', None, ptr)(surface)
         if not ok:
             raise ValueError('无法渲染 SVG')
+        if color:
+            # Cairo ARGB32 is premultiplied, native byte order.
+            mode = 'BGRa' if sys.byteorder == 'little' else 'aRGB'
+            return Image.frombytes('RGBa', (SIZE, SIZE), buf.raw, 'raw', mode).convert('RGBA')
         return Image.frombytes('L', (SIZE, SIZE), buf.raw)
     finally:
         _api(c, 'cairo_destroy', None, ptr)(ctx)

@@ -154,3 +154,15 @@ apps calendar x-office-calendar
 apps calculator accessories-calculator
 apps mail internet-mail
 apps layout-columns workspace-switcher
+
+# Applet and accessibility aliases
+apps users preferences-desktop-accessibility
+apps volume com.system76.CosmicAppletAudio
+apps battery-charging com.system76.CosmicAppletBattery
+apps bluetooth com.system76.CosmicAppletBluetooth
+apps keyboard com.system76.CosmicAppletInputSources
+apps wifi com.system76.CosmicAppletNetwork
+apps bell com.system76.CosmicAppletNotifications
+apps power com.system76.CosmicAppletPower
+apps layout-dashboard com.system76.CosmicAppletTiling
+apps calendar com.system76.CosmicAppletTime

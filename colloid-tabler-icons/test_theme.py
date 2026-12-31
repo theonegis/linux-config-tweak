@@ -38,6 +38,38 @@ class ThemeTests(unittest.TestCase):
             ElementTree.parse(f)
         self.assertEqual(len({x.read_bytes() for x in self.target.glob('status/symbolic/battery-level-*.svg')}), 33)
 
+    def test_paired_icons(self):
+        theme.install(self.target, [])
+        apps = self.target/'apps'
+        pairs = list((apps/'scalable').glob('colloid-*-color.svg'))
+        self.assertEqual(len(pairs), 29)
+        self.assertEqual(len(list((apps/'symbolic').glob('*.svg'))) -
+                         len(list((apps/'symbolic').glob('*-symbolic.svg'))), 8)
+        for path in pairs:
+            key = path.name.removeprefix('colloid-').removesuffix('-color.svg')
+            svg = path.read_bytes()
+            self.assertIn(b'linearGradient', svg)
+            plain = apps/'symbolic'/f'{key}.svg'
+            if not plain.exists():
+                plain, = self.target.glob(f'*/symbolic/{key}-symbolic.svg')
+            self.assertNotIn(b'linearGradient', plain.read_bytes())
+            self.assertTrue(normalize.vector_alpha(plain.read_bytes()).getbbox())
+
+    def test_only_grayscale_parent_apps_get_color_alternatives(self):
+        folder = self.icons/'Colloid/apps/scalable'
+        folder.mkdir(parents=True)
+        for name in ('gray', 'red'):
+            (folder/f'{name}.svg').write_text(
+                f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">'
+                f'<circle fill="{name}" cx="12" cy="12" r="10"/></svg>')
+        theme.install(self.target, [], ['gray', 'red', 'absent', '../unsafe'])
+        variants = list((self.target/'apps/scalable').glob('*-color.png'))
+        self.assertEqual([p.name for p in variants], ['colloid-gray-color.png'])
+        with Image.open(variants[0]) as image:
+            r, g, b, a = image.getpixel((image.width//2, image.height//2))
+            self.assertTrue(b > r and a == 255)
+            self.assertEqual(image.getpixel((0, 0))[3], 0)
+
     def test_privacy_outlines(self):
         icons = {name: data for _, name, data in theme.symbolic()}
         names = ("microphone-sensitivity-high", "camera-web", "video-display", "screenshot",

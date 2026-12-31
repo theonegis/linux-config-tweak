@@ -2,19 +2,21 @@
 """Install a user icon theme. Launcher corrections are opt-in."""
 import argparse
 import hashlib
+import io
 import json
 import os
 from pathlib import Path
 import re
 import shutil
 import subprocess
-import tempfile
 import sys
+import tempfile
 from xml.etree import ElementTree as ET
+from xml.parsers.expat import ExpatError
 
 import launchers
-from normalize import vector_alpha
-from PIL import Image
+from normalize import MAX_BYTES, normalize, static_svg, vector_alpha, vector_rgba
+from PIL import Image, ImageOps, ImageChops
 import gi
 gi.require_version('Gtk', '4.0')
 from gi.repository import Gio, Gtk
@@ -39,10 +41,21 @@ PRODUCTS = {
 }
 
 
+def surface(tile, colors):
+    ns = 'http://www.w3.org/2000/svg'
+    top, bottom = colors.split()
+    svg = ET.Element(f'{{{ns}}}svg', width='64', height='64', viewBox='0 0 64 64')
+    gradient = ET.SubElement(ET.SubElement(svg, 'defs'), 'linearGradient',
+                             id='surface', x2='0', y2='1')
+    for pos, color in enumerate([top, bottom]):
+        ET.SubElement(gradient, 'stop', {'offset': str(pos), 'stop-color': color})
+    svg.append(tile)
+    return svg
+
+
 def artwork():
     """Compile independent SVGs from the shared tile and per-app vector marks."""
-    ns = 'http://www.w3.org/2000/svg'
-    ET.register_namespace('', ns)
+    ET.register_namespace('', 'http://www.w3.org/2000/svg')
     atlas = ET.parse(SRC/'artwork.svg')
     tile = atlas.find('./{*}defs/{*}g')
     drawings = {}
@@ -50,13 +63,7 @@ def artwork():
         name = mark.attrib['id']
         if not safe(name) or name in drawings:
             raise ValueError(name)
-        top, bottom = mark.get('data-colors', '#f6f6f6 #efefef').split()
-        svg = ET.Element(f'{{{ns}}}svg', width='64', height='64', viewBox='0 0 64 64')
-        gradient = ET.SubElement(ET.SubElement(svg, 'defs'), 'linearGradient',
-                                 id='surface', x2='0', y2='1')
-        for pos, color in enumerate([top, bottom]):
-            ET.SubElement(gradient, 'stop', {'offset': str(pos), 'stop-color': color})
-        svg.append(tile)
+        svg = surface(tile, mark.get('data-colors', '#f6f6f6 #efefef'))
         group = ET.SubElement(svg, 'g', {'stroke-linecap': 'round', 'stroke-linejoin': 'round'})
         group.extend(mark)
         drawings[name] = ET.tostring(svg, encoding='utf-8')
@@ -190,6 +197,72 @@ def symbolic():
             yield 'status', f'battery-level-{level}{suffix}', base.replace('</svg>', bar+'</svg>').encode()
 
 
+def paired_icons(root, symbols):
+    """Reuse the same strokes and Colloid tile at app and widget sizes."""
+    palette = dict(blue='#519ffc #3261db', teal='#32c3c5 #118b9f',
+                   violet='#a58aef #7356ce', orange='#ffbb46 #e87520',
+                   green='#47c686 #169563', red='#ff7971 #e24552')
+    tile = ET.parse(SRC/'artwork.svg').find('./{*}defs/{*}g')
+    for row in (SRC/'pairs.txt').read_text().splitlines():
+        fields = row.partition('#')[0].split()
+        if not fields:
+            continue
+        name, color, *aliases = fields
+        mark = ET.fromstring(symbols[name])
+        svg = surface(tile, palette[color])
+        group = ET.SubElement(svg, 'g', transform='translate(8 8) scale(2)',
+                              fill='none', stroke='white', **{'stroke-width':'2',
+                              'stroke-linecap':'round', 'stroke-linejoin':'round'})
+        group.extend(mark)
+        for key in [name, *aliases]:
+            if not safe(key):
+                raise ValueError(key)
+            path = root/'apps/scalable'/f'colloid-{key}-color.svg'
+            path.write_bytes(ET.tostring(svg, encoding='utf-8'))
+        # Legacy names do not request foreground recoloring. A narrow light
+        # edge keeps the black strokes visible against a dark background.
+        if aliases:
+            outline = ET.Element(mark.tag, dict(mark.attrib, stroke='#161616'))
+            edge = ET.SubElement(outline, 'g', stroke='white', opacity='.75',
+                                 **{'stroke-width':'3.25'})
+            edge.extend(mark)
+            outline.extend(mark)
+            for key in aliases:
+                path = root/'apps/symbolic'/f'{key}.svg'
+                path.write_bytes(ET.tostring(outline, encoding='utf-8'))
+
+
+def color_variants(root, parent, names):
+    """Keep brand silhouettes, generating only missing full-color alternatives."""
+    apps = root/'apps/scalable'
+    for name in sorted(names):
+        if not safe(name) or name.endswith('-symbolic') or (apps/f'colloid-{name}-color.svg').exists():
+            continue
+        src = apps/(name+'.svg')
+        if not src.exists():
+            src = parent/'apps/scalable'/(name+'.svg')
+        try:
+            if not src.is_file() or src.stat().st_size > MAX_BYTES:
+                continue
+            image = vector_rgba(static_svg(src.read_bytes()))
+            small = image.resize((48, 48))
+            red, green, blue, alpha = small.split()
+            light = ImageChops.lighter(ImageChops.lighter(red, green), blue)
+            dark = ImageChops.darker(ImageChops.darker(red, green), blue)
+            if sum(ImageChops.subtract(light, dark).histogram(alpha)[23:]) >= 10:
+                continue
+            gray = image.convert('L')
+            tinted = ImageOps.colorize(gray, '#174674', '#d7f1ff', '#2e9cc1')
+            tinted.putalpha(image.getchannel('A'))
+            photo = io.BytesIO()
+            tinted.save(photo, format='PNG')
+            data = photo.getvalue()
+            result = normalize(data, False) or data
+        except (ValueError, OSError, ExpatError):
+            continue
+        (apps/f'colloid-{name}-color.png').write_bytes(result)
+
+
 def inventory(root):
     result = {}
     for item in root.rglob('*'):
@@ -208,7 +281,7 @@ def validate(root):
         raise ValueError(f'检测到本地修改，请先检查并移走原目录 {root}')
 
 
-def build(root, extra):
+def build(root, extra, variants=(), parent=None):
     folders = {'apps/scalable': 'Applications'}
     folders.update({f'{k}/symbolic': v for k, v in CONTEXTS.items()})
     index = ['[Icon Theme]', f'Name={NAME}', 'Comment=Colloid color apps and Tabler outlines',
@@ -220,7 +293,9 @@ def build(root, extra):
         index.extend(['', f'[{folder}]', f'Size={size}', 'Type=Scalable',
                       'MinSize=8', 'MaxSize=512', f'Context={context}'])
     (root/'index.theme').write_text('\n'.join(index)+'\n')
+    symbols = {}
     for section, name, data in symbolic():
+        symbols[name] = data
         path = root/section/'symbolic'/f'{name}-symbolic.svg'
         path.write_bytes(data)
         # GTK applies a fill to every path in a symbolic SVG, including
@@ -229,6 +304,7 @@ def build(root, extra):
         mask.putalpha(vector_alpha(data).resize(mask.size, Image.Resampling.LANCZOS))
         mask.save(path.with_suffix('.symbolic.png'))
     drawings = artwork()
+    paired_icons(root, symbols)
     for name, data in drawings.items():
         (root/'apps/scalable'/f'{name}.svg').write_bytes(data)
     converted = {}
@@ -253,19 +329,21 @@ def build(root, extra):
     shutil.copyfile(SRC/'apps/FONT-AWESOME-LICENSE.txt', root/'FONT-AWESOME-LICENSE.txt')
     for folder, notice in [('apps', 'NOTICE'), ('tabler', 'LICENSE')]:
         shutil.copyfile(SRC/folder/notice, root/f'{folder}-{notice}')
+    if variants:
+        color_variants(root, parent, variants)
     cache = shutil.which('gtk-update-icon-cache') or shutil.which('gtk4-update-icon-cache')
     if cache:
         subprocess.run([cache, '-q', '-f', str(root)], check=True)
     (root/STATE).write_text(json.dumps(inventory(root), sort_keys=True))
 
 
-def install(target, extra):
+def install(target, extra, variants=()):
     target.parent.mkdir(parents=True, exist_ok=True)
     if target.exists() or target.is_symlink():
         validate(target)
     with tempfile.TemporaryDirectory(dir=target.parent) as work:
         candidate = Path(work)/NAME
-        build(candidate, extra)
+        build(candidate, extra, variants, target.parent/'Colloid')
         validate(candidate)
         previous = Path(work)/'old'
         if target.exists() or target.is_symlink():
@@ -310,7 +388,8 @@ def main():
     count = sum(1 for _ in symbolic())
     print(f'可见启动项 {len(report)}，自研应用 {len(OWN)}，手绘 {len(artwork())}，本机补充及别名 {len(extra)}，单色图标名 {count}')
     if action == 'install':
-        install(TARGET, extra)
+        variants = {a.get_string('Icon') for a in Gio.AppInfo.get_all() if hasattr(a, 'get_string')}
+        install(TARGET, extra, variants - {None})
         print('已安装', TARGET, '，未切换当前主题。')
 
 
