@@ -2,7 +2,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from dam.shortcuts import GROUPS, configure, group_mode, group_policy, ENTRY, PROFILE, QUICKSHOT, check, maintain, merge, parse
+from dam.shortcuts import GROUPS, SCREEN_GROUPS, APP_KEYS, configure, group_mode, group_policy, ENTRY, PROFILE, QUICKSHOT, check, maintain, merge, parse
 
 POLICY = (Path(__file__).resolve().parents[1] / 'shortcuts.ron').read_text()
 COUNT = len(parse(POLICY))
@@ -34,8 +34,15 @@ class ShortcutTests(unittest.TestCase):
         bindings = parse(POLICY)
         for key in ('', 'slash'):
             self.assertEqual(bindings[frozenset(['Super']), key][0], ('Disable',))
-        self.assertIn('AppLibrary', bindings[frozenset(['Super']), 'space'][0])
-        self.assertIn('Launcher', bindings[frozenset(['Alt']), 'space'][0])
+        for mod, key, cmd in [
+            ('Super', 'space', '@HOME@/.local/bin/cosmic-app-grid'),
+            ('Alt', 'space', '@HOME@/.local/bin/cosmic-search-light'),
+            ('Super', 'Return', '@HOME@/.local/bin/warp-terminal'),
+            ('Super', 'e', 'bennu --show'), ('Super', 'b', 'google-chrome-stable'),
+            ('Super', 'i', 'cosmic-settings'),
+        ]:
+            self.assertEqual(bindings[frozenset([mod]), key][0], ('Spawn', '(', f'"{cmd}"', ')'))
+        self.assertNotIn((frozenset(['Ctrl']), 'space'), bindings)
         self.assertIn('WorkspaceOverview', bindings[frozenset(['Super']), 'a'][0])
 
     def test_replace_action_only(self):
@@ -109,7 +116,7 @@ class ShortcutTests(unittest.TestCase):
         before = self.dest.stat().st_mtime_ns
         configure(self.home, 'all', 'recommended')
         self.assertEqual(before, self.dest.stat().st_mtime_ns)
-        for group, (_, _, modes) in GROUPS.items():
+        for group, (_, _, modes) in SCREEN_GROUPS.items():
             for mode in modes:
                 configure(self.home, group, mode)
                 self.assertEqual(group_mode(parse(self.dest.read_text()), group), mode)
@@ -127,3 +134,21 @@ class ShortcutTests(unittest.TestCase):
                 configure(self.home,group,mode)
         self.assertEqual((self.home / PROFILE).read_text(), POLICY)
         self.assertEqual(self.dest.read_text(), old)
+
+    def test_app_overrides_and_screen_presets_are_independent(self):
+        profile = self.home / PROFILE
+        profile.write_text(POLICY.replace('Spawn("bennu --show")', 'Spawn("cosmic-files")')
+                           .replace('Spawn("@HOME@/.local/bin/cosmic-app-grid")', 'System(AppLibrary)')
+                           .replace('Spawn("@HOME@/.local/bin/cosmic-search-light")', 'System(Launcher)'))
+        maintain(self.home)
+        for group, (_, _, mode) in APP_KEYS.items():
+            configure(self.home, group, mode)
+            self.assertEqual(group_mode(parse(self.dest.read_text()), group, self.home), mode)
+        self.assertEqual(profile.read_text(), POLICY)
+        configure(self.home, 'terminal', 'Disable')
+        configure(self.home, 'browser', 'warp')
+        configure(self.home, 'all', 'recommended')
+        self.assertEqual(group_mode(parse(self.dest.read_text()), 'browser', self.home), 'warp')
+        self.assertEqual(group_mode(parse(self.dest.read_text()), 'terminal', self.home), 'Disable')
+        self.assertNotIn('@HOME@', self.dest.read_text())
+        self.assertEqual(check(self.home)[1:], (MATCH,MATCH))

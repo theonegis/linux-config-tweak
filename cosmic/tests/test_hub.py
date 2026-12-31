@@ -109,3 +109,20 @@ class Hub(TestCase):
             with self.assertRaisesRegex(ValueError,'先启动'):
                 hub.main(['card','weather','off'])
             card.assert_not_called()
+
+    def test_trigger_status_is_read_only(self):
+        from dam import shortcuts
+        config=self.home/'.config/fcitx5/config'
+        config.parent.mkdir()
+        config.write_text('[Hotkey]\n[Hotkey/TriggerKeys]\n0=Control+space\n')
+        def binding():
+            return next(r for r in hub.keys(self.home) if r['title']=='Ctrl + Space')
+        self.assertEqual(binding()['status'],'已启用')
+        self.assertEqual(binding()['actions'],[])
+        config.write_text('[Hotkey]\n')
+        self.assertEqual(binding()['status'],'未设置')
+        self.assertEqual(config.read_text(),'[Hotkey]\n')
+        actual=self.home/'.config/cosmic'/shortcuts.ENTRY
+        actual.parent.mkdir(parents=True)
+        actual.write_text('{(modifiers:[Ctrl],key:"space"):Spawn("mine")}')
+        self.assertEqual(binding()['status'],'快捷键冲突')

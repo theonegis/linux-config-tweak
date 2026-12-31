@@ -200,18 +200,34 @@ def keys(home):
     path=home/'.config/cosmic'/shortcuts.ENTRY
     live=shortcuts.parse(path.read_text() if path.exists() else '{}')
     for group,(mods,_,options) in shortcuts.GROUPS.items():
-        digits=group=='digits'
-        title=' + '.join((*mods, '0–9' if digits else '方向键'))
-        mode=shortcuts.group_mode(live,group)
+        section, key = '跨屏移动', '方向键'
+        if group=='digits':
+            section, key = '工作区', '0–9'
+        elif group in shortcuts.APP_KEYS:
+            key=shortcuts.APP_KEYS[group][1]
+            section, key = '应用启动', {'Return':'Enter','space':'Space'}.get(key,key.upper())
+        title=' + '.join((*mods, key))
+        mode=shortcuts.group_mode(live,group,home)
         choices=[action(label,'hub','keys',group,choice,confirm=f'{title} 将改为「{label}」。')
                  for choice,label in options.items() if choice!=mode]
-        item=row('工作区' if digits else '跨屏移动',title,options.get(mode,'未统一设置或使用系统默认'),
+        item=row(section,title,options.get(mode,'未设置或使用其他绑定'),
                  *choices,icon='input-keyboard-symbolic',key=group)
         item['menu']='更改'
         yield item
+    from . import caps
+    trigger=live.get((frozenset(['Ctrl']),'space'))
+    try:
+        data=caps.read(home/caps.FCITX)
+        state='默认配置' if data is None else ('已启用' if caps.trigger(data)==data else '未设置')
+    except (ValueError,OSError):
+        state='需检查'
+    if trigger and trigger[0]!=('Disable',):
+        state='快捷键冲突'
+    yield row('输入法','Ctrl + Space','由 Fcitx 5 切换输入法，Caps 短按也使用此组合。',
+              status=state,icon='input-keyboard-symbolic')
     yield row('组合方案','跨屏与工作区快捷键','设置三组跨屏方向键，工作区数字键从 0 开始。',
               action('应用方案','hub','keys','all','recommended',
-                     confirm='更新以上四组共 22 个快捷键。保留其他自定义命令。'))
+                     confirm='仅更新跨屏和工作区共 22 个快捷键，保留应用启动设置。'))
 
 
 def tools(home):

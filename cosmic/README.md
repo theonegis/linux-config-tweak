@@ -154,7 +154,7 @@ dam enable scan
 
 ## 系统快捷键
 
-打开 DAM → 快捷键，点「更改」按组选择动作或禁用。点「应用方案」可设置下表前四组，也可以执行 `dam hub keys all recommended`。已安装 DAM 的用户先用 `./install.sh --hub-only` 更新接口，再更新图形界面。新安装的初始清单已包含这 22 个绑定。已有个人清单不会在安装时被覆盖。
+打开 DAM → 快捷键，点「更改」按组选择动作或禁用。「应用启动」可逐键更改目标程序，保留其他自定义命令。点「应用方案」只设置下表前四组，也可以执行 `dam hub keys all recommended`。已安装 DAM 的用户先用 `./install.sh --hub-only` 更新接口，再更新图形界面。新安装的初始清单已包含这 22 个绑定。已有个人清单不会在安装时被覆盖。
 
 这些操作直接使用 COSMIC 的原生动作。屏幕按显示设置中的相对位置选择，指定方向没有相邻屏幕则不移动。工作区从数字 0 开始索引，按 9 切到第 10 个工作区。目标不存在时保持原位，不会自动新建或固定工作区。Super+Ctrl+方向键原有的工作区切换仍可通过四指横滑及 Super+Ctrl+H/L 实现。Super+Shift+数字键保持原样。
 
@@ -169,15 +169,18 @@ dam enable scan
 | Ctrl + Alt + 方向键 | 当前窗口和光标一起切到相邻屏幕（MoveToOutput） |
 | Super + 0–9 | 第 1–10 个工作区（Workspace） |
 | 单按 Super、Super + / | 禁用 |
-| Super + Space | 应用程序网格（安装后为 App Grid） |
-| Alt + Space | 搜索（安装后为 Search Light） |
+| Super + Space | 自定义 Launcher（App Grid） |
+| Alt + Space | 自定义 Search Light |
 | Super + Q / H / M | 关闭当前窗口 / 最小化 / 最大化或恢复 |
-| Super + E / A / B | 文件管理器 / 工作区概览 / Chrome |
+| Ctrl + Space | Fcitx 5 切换输入法，保留 Caps 短按映射 |
+| Super + E / A / B | Bennu 文件管理器 / 工作区概览 / Google Chrome |
 | Super + Enter / T | Warp（沿用 Wayland 与动态圆角脚本）/ COSMIC 终端 |
 | Super + I / Tab | 系统设置 / 打开应用切换器 |
 | Alt + Tab | 安装 Switcher 后显示窗口预览，否则按固定顺序切换 |
 | Super + S | 交互式截图 |
 | Super + Ctrl + S / Super + Alt + S | 当前屏幕截图 / 当前窗口截图 |
+
+Super+E 使用 `bennu --show`，未运行时启动，已有窗口时将其带到前台。Super+Enter 沿用个人 Warp 启动器。新系统需单独安装 Bennu、Warp、Chrome、App Grid 和 Search Light。Ctrl+Space 由 Fcitx 5 处理，DAM 在快捷键页只显示状态，不注册同名 COSMIC 动作。
 
 其他快捷键在 COSMIC 设置中管理。安装脚本保留现有的维护开关，不再自动启用或执行恢复。手动运行 `dam run shortcuts` 会把个人清单应用到桌面。维护仅合并清单中的组合键，保留其他绑定。无法识别的格式或重复组合键会停止写入，检查日志后再处理。上次合并前的配置保存在 ~/.local/state/desktop-appearance-manager/backup/shortcuts.previous。Super+Ctrl+S 截取屏幕，Super+Alt+S 截取当前窗口。两者都在图片目录的 Screenshots 下保存 PNG，并用 wl-clipboard 的 wl-copy 复制同一份图像。复制失败时保留文件并提示。安装时只升级已知的旧版截图脚本和它的恢复副本，保留本机已有的截图后端和其他自定义版本。其他程序仍需单独安装。
 

@@ -140,7 +140,7 @@ DIGITS = {
     'classic': '1–9 对应工作区 1–9，0 切到最后一个工作区',
     'Disable': '禁用这组快捷键',
 }
-GROUPS = {
+SCREEN_GROUPS = {
     'super-ctrl': (('Super', 'Ctrl'), 'SwitchOutput', OUTPUT),
     'super-alt': (('Super', 'Alt'), 'SendToOutput', OUTPUT),
     'ctrl-alt': (('Ctrl', 'Alt'), 'MoveToOutput', OUTPUT),
@@ -148,10 +148,39 @@ GROUPS = {
 }
 
 
+# Expose only known launch commands. The screen preset must not reset app choices.
+APP_KEYS = {
+    'files': ('Super', 'e', 'bennu'),
+    'terminal': ('Super', 'Return', 'warp'),
+    'browser': ('Super', 'b', 'chrome'),
+    'settings': ('Super', 'i', 'settings'),
+    'grid': ('Super', 'space', 'grid'),
+    'search': ('Alt', 'space', 'light'),
+}
+LAUNCHERS = {
+    'bennu': ('Bennu 文件管理器', 'bennu --show'),
+    'warp': ('Warp Terminal', '@HOME@/.local/bin/warp-terminal'),
+    'chrome': ('Google Chrome', 'google-chrome-stable'),
+    'settings': ('COSMIC 系统设置', 'cosmic-settings'),
+    'grid': ('Launcher · 应用网格', '@HOME@/.local/bin/cosmic-app-grid'),
+    'light': ('Search Light', '@HOME@/.local/bin/cosmic-search-light'),
+    'files': ('COSMIC 文件管理器', 'cosmic-files'),
+}
+APP_OPTIONS = {name: title for name, (title, _) in LAUNCHERS.items()}
+APP_OPTIONS['Disable'] = '禁用此快捷键'
+GROUPS = {**SCREEN_GROUPS, **{
+    name: ((mod,), mode, APP_OPTIONS) for name, (mod, _, mode) in APP_KEYS.items()
+}}
+
+
 def bindings(group, mode):
     if group not in GROUPS or mode not in GROUPS[group][2]:
         raise ValueError('不支持的快捷键组合或动作')
     mods = GROUPS[group][0]
+    if group in APP_KEYS:
+        action = 'Disable' if mode == 'Disable' else f'Spawn("{LAUNCHERS[mode][1]}")'
+        yield (frozenset(mods), APP_KEYS[group][1]), action
+        return
     for key in ('0123456789' if group == 'digits' else ARROWS):
         if mode == 'Disable':
             action = mode
@@ -166,9 +195,14 @@ def bindings(group, mode):
         yield (frozenset(mods), key), action
 
 
-def group_mode(actual, group):
+def group_mode(actual, group, home=None):
+    def matches(ident, action):
+        if home is not None:
+            action = action.replace('@HOME@', str(home))
+        return ident in actual and ''.join(actual[ident][0]) == action
+
     for mode in GROUPS[group][2]:
-        if all(ident in actual and ''.join(actual[ident][0]) == action
+        if all(matches(ident, action)
                for ident, action in bindings(group, mode)):
             return mode
     return None
@@ -177,7 +211,7 @@ def group_mode(actual, group):
 def group_policy(group, mode):
     selection = [(group, mode)]
     if (group, mode) == ('all', 'recommended'):
-        selection = [(g, spec[1]) for g, spec in GROUPS.items()]
+        selection = [(g, spec[1]) for g, spec in SCREEN_GROUPS.items()]
     lines = []
     for name, choice in selection:
         for (_, key), action in bindings(name, choice):
@@ -189,11 +223,14 @@ def group_policy(group, mode):
 def configure(home, group, mode):
     """Preflight both files. Only touch the requested combinations, even when upkeep is off."""
     wanted = group_policy(group, mode)
-    allowed = {}
+    allowed = {
+        (frozenset(['Super']), 'space'): {'System(AppLibrary)'},
+        (frozenset(['Alt']), 'space'): {'System(Launcher)'},
+    }
     for name, (_, _, options) in GROUPS.items():
         for choice in options:
             for ident, action in bindings(name, choice):
-                allowed.setdefault(ident, set()).add(action)
+                allowed.setdefault(ident, set()).update((action, action.replace('@HOME@', str(home))))
     writes = []
     for path in (home / PROFILE, home / '.config/cosmic' / ENTRY):
         if path.is_symlink() or (path.exists() and not path.is_file()):
@@ -204,7 +241,8 @@ def configure(home, group, mode):
         for ident in parse(wanted).keys() & current.keys():
             if ''.join(current[ident][0]) not in allowed[ident]:
                 raise ValueError(f'{ident[1]} 已有其他自定义动作，保留原快捷键')
-        new, _, changed = merge(text, wanted)
+        policy = wanted if path == home / PROFILE else wanted.replace('@HOME@', str(home))
+        new, _, changed = merge(text, policy)
         if changed:
             writes.append((path, old, new.encode()))
     for path, old, new in writes:

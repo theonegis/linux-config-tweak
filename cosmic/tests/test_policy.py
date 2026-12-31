@@ -146,7 +146,7 @@ class TestPolicy(unittest.TestCase):
             suffix = 'mapped-prev' if key == 'XF86Launch9' else 'reverse'
             self.assertIn(f'"@HOME@/.local/bin/dam-window-picker {suffix}"',
                           entries[frozenset(['Super','Shift']),key][0])
-        self.assertIn('Launcher',entries[frozenset(['Alt']),'space'][0])
+        self.assertIn('"@HOME@/.local/bin/cosmic-search-light"',entries[frozenset(['Alt']),'space'][0])
 
     def test_oppo_family(self):
         from dam.engine import fonts
