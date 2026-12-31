@@ -2,17 +2,13 @@
 
 本仓库维护可跨桌面复用的 Linux 和应用配置，包括字体、图标主题、输入法和应用设置。COSMIC 专用的配置、快捷键、组件和补丁统一在 [cosmic-extensions](https://github.com/theonegis/cosmic-extensions) 维护。详见[仓库分工](AGENTS.md#仓库分工)。
 
-当前 [DAM 图形界面](https://github.com/theonegis/cosmic-extensions/tree/main/cosmic-dam) 仍依赖这里的 [DAM 配置与命令行](cosmic/)。已有安装路径不变。
+[DAM 图形界面与后端](https://github.com/theonegis/cosmic-extensions/tree/main/cosmic-dam) 和 [Kvantum 的 COSMIC 适配](https://github.com/theonegis/cosmic-extensions/tree/main/cosmic-kvantum) 均在扩展仓库维护。已有安装和用户配置路径保持不变。
 
 **[从 COSMIC 迁移到 GNOME 50](docs/gnome-migration.md)**　针对 Pop!_OS 26.04 的双桌面安装、中文输入、快捷键、悬浮顶栏与 Dock、桌面小组件、扩展选择、验收和回退。优先使用发行版原生设置和用户级扩展，不修改系统源码，不迁移五指手势和自定义隐私监测。
 
 **[Colloid Tabler 图标主题](colloid-tabler-icons/README.md)**　沿用 Colloid 彩色图标，补充 32 枚手绘图标和 212 个 Tabler 单色图标名。四款自研应用及补充图标统一按 56/64 比例居中，支持重装后检查、安装和撤销启动项修正。
 
 当前桌面使用 COSMIC 和 Colloid-Tabler。定制优先用公开接口与用户扩展，复用已有服务，运行时代码优先选 Rust 或 C++。常规更新只保留验证通过的版本。仓库也保留 GNOME 迁移参考和 Fedora 上的 Umbriel、Noctalia 配置。
-
-[DAM](cosmic/README.md) 的合成器任务只维护最大化转分屏的尺寸重试和工作区 Cube。窗口最大化记忆由切换器处理，面板磨砂由客户端请求，隐私活动使用媒体和桌面门户接口。具体限制见 [COSMIC 扩展](https://github.com/theonegis/cosmic-extensions)。
-
-[DAM 快捷键](cosmic/README.md#系统快捷键) 支持按组自定义跨屏操作及工作区数字键，也可逐键更改应用启动目标，查看 Fcitx 5 的 Ctrl+Space 状态。使用 Super+Ctrl、Super+Alt、Ctrl+Alt 配合方向键分别移动光标、窗口或两者，Super+0 至 Super+9 对应第 1 至第 10 个已有工作区。
 
 ## 常用配置
 Umbriel 中的文件管理器使用 Luciole，终端使用 Kitty，编辑器常用 Vim 和 VS Code
@@ -28,28 +24,6 @@ Umbriel 中的文件管理器使用 Luciole，终端使用 Kitty，编辑器常�
 - 系统字体配置文件
 - Umbriel下对Fcitx5 SVG主题支持在某些APP下有问题，修改启动环境可以修复
 `Exec=env -u QT_IM_MODULES -u GTK_IM_MODULE QT_QPA_PLATFORM=wayland QT_IM_MODULE=text-input-unstable-v3 /usr/bin/wechat %U`
-
-## COSMIC 桌面外观管理器
-
-[Desktop Appearance Manager（DAM）](cosmic/README.md) 按当前页面加载数据，查看记录时跳过应用扫描和服务查询。定时检查与文件变化检测共用任务清单，仍可分别开关。
-
-- [顶栏隐私指示器](cosmic/README.md#顶栏隐私指示器)在天气组件之后提示录音、摄像头、画面捕获和键鼠控制活动，空闲时隐藏。DAM 在相关软件包升级后校验并按需重建 Release 版。
-- [顶栏输入法图标](cosmic/maintenance/scripts/cosmic-wowtype-settings/)用同一套圆角线框区分 WowType 中文「中」、英文「A」和美式键盘「US」。DAM 随面板明暗切换颜色，并在 Fcitx 5 升级后自动重编译、校验和安装匹配的托盘模块。运行中的输入法保持原样，下次登录加载新模块。
-- 运行 `dam tasks` 查看应用网格、Search Light 和窗口切换器的常驻状态。窗口切换由 [Switcher](https://github.com/theonegis/cosmic-extensions/tree/main/cosmic-switcher) 负责，网络图标和通知历史由 [Tabler](https://github.com/theonegis/cosmic-extensions/tree/main/cosmic-tabler-icons) 一起维护，通知弹窗保持独立。
-- `dam snapshot` 在恢复内容未变化时复用上次手动快照，恢复前的撤销点独立保留。`dam backup` 只导出仍被引用的原始启动项，跳过历史调试备份。
-- [登录界面优化](cosmic/system/greeter-us/README.md#已安装-dam-时升级登录性能)通过优化用户数据解码、缩小登录字体扫描范围和合并开机初期的重复检查，减少密码框出现前的等待。锁屏和桌面继续使用各自的字体配置。可运行 `python3 cosmic/system/greeter-us/boot-times.py` 对比近期各启动阶段的耗时。
-
-## COSMIC 手势和窗口切换
-
-[桌面外观管理器（DAM）](cosmic/README.md) 维护[触控板手势](cosmic/maintenance/scripts/cosmic-local-build/README.md)和 [COSMIC Switcher](https://github.com/theonegis/cosmic-extensions/tree/main/cosmic-switcher)。Alt+Tab 等比预览所有工作区的窗口，Super+Tab 按应用图标切换。
-
-- [工作区总览](https://github.com/theonegis/cosmic-extensions/tree/main/cosmic-icon-fix)的窗口预览统一使用 12 像素圆角，DAM 同时维护应用图标修复。拖到最后一个空白工作区缩略图即可自动增加工作区。
-- 保留三指拖动。工作区缩略图在总览顶部横向排列，四指左右滑动切换工作区，上滑打开总览，下滑最小化当前窗口。
-- 五指向内捏合打开自定义 Launcher（Super+Space），向外张开显示桌面（Super+D）。五指间距变化至少 20% 时，松手触发一次。
-
-本机的 `GXTP7863:00 27C6:01E0 Touchpad` 曾出现第五指落下后仍被识别为四指的问题。[触点识别补丁](cosmic/maintenance/scripts/cosmic-local-build/contacts.patch) 仅在这款触控板报告触碰且恰好有五个真实触点时启用。DAM 的 `drag` 任务分别测试五指同时落下和第五指稍晚落下，再决定是否应用补丁。
-
-已有 DAM 手势服务的机器可在仓库根目录运行 `cosmic/switch/install-gestures` 升级。注销并重新登录后，新手势库生效。用 `dam logs drag` 查看构建和测试记录。
 
 ## WPS Office 在 COSMIC 下的适配
 

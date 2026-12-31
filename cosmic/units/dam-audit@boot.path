@@ -1,8 +1,0 @@
-[Unit]
-Description=Watch boot changes
-[Path]
-PathChanged=%h/.local/state/desktop-appearance-manager/packages/boot
-PathChanged=/sys/firmware/efi/efivars/LoaderConfigTimeout-4a67b082-0a4c-41cf-b6c7-440b29bb8c4f
-PathChanged=/sys/firmware/efi/efivars/LoaderEntryDefault-4a67b082-0a4c-41cf-b6c7-440b29bb8c4f
-[Install]
-WantedBy=default.target

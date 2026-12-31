@@ -1,2 +1,0 @@
-# Unified diff context prefixes precede the original C indentation.
-*.patch whitespace=-space-before-tab

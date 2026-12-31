@@ -1,6 +1,0 @@
-#!/bin/bash
-set -euo pipefail
-pkg=$(dpkg-query -W -f='${source:Package}=${source:Version}' "$1")
-echo "Fetching $pkg"
-apt-get -o Acquire::Retries=2 -o Acquire::http::Timeout=40 source --only-source "$pkg"
-test "$(dpkg-parsechangelog -l "${pkg%=*}"-*/debian/changelog -S Version)" = "${pkg#*=}"

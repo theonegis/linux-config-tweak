@@ -1,8 +1,0 @@
-[Unit]
-Description=Recheck Caps-WowType keyboard mapping after login
-[Timer]
-OnStartupSec=45s
-OnUnitInactiveSec=5min
-AccuracySec=15s
-[Install]
-WantedBy=timers.target

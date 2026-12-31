@@ -257,7 +257,7 @@ grep -H -E '^(OnlyShowIn|NotShowIn|Exec)=' "$HOME/.config/autostart/org.fcitx.Fc
 - Warp 的 `~/.local/bin/warp-terminal` 可能加载私有 `libwayland-client`。GNOME 先从 `/usr/bin/warp-terminal` 验证原版，再用圆角扩展。不要把旧库加入 GNOME 环境。
 - COSMIC 的 `~/.local/bin/cosmic-comp` 曾为手势加载额外库。GNOME 启动入口保持发行版原样，不给 `gnome-shell`、GDM 或全局环境设置 `LD_PRELOAD`。
 - 检查 `~/.config/input-remapper-2` 的当前预设和自动加载。原方案把 Alt+Tab、Super+Tab 及松键变成 F17、F18、F16，可能令 GNOME 收不到原组合键。先保存旧预设，在 Input Remapper 中停用对应映射并确认已停止注入。检查 `dam-keyboards`、`dam-caps` 是否又切回旧预设。需要时只保留 Caps 短按/长按，内置及 USB、蓝牙键盘分别测一遍。
-- 本机曾为 input-remapper 配置首次登录触发。预设可能跨图形会话残留，详见[登录加载说明](../cosmic/system/input-remapper-login/README.md)。换用户并不一定能清除正在执行的硬件映射。
+- 本机曾为 input-remapper 配置首次登录触发。预设可能跨图形会话残留，详见[登录加载说明](https://github.com/theonegis/cosmic-extensions/tree/main/cosmic-dam/backend/system/input-remapper-login/README.md)。换用户并不一定能清除正在执行的硬件映射。
 - 不把 `~/.config/cosmic`、历史桌面环境变量或整个 `~/.local/bin` 复制到新账户。对出现冲突的启动项逐个备份和恢复，保留原有 MIME 关联。
 
 <a id="input"></a>
@@ -298,7 +298,7 @@ NoDisplay=true
 - 在设置中先选内屏原生分辨率、200% 和实际支持的刷新率，测试外屏不同缩放和拔插。不要照搬 COSMIC 的缩放环境变量或整段覆盖 Mutter 的 `experimental-features`。
 - 用 `fc-match 'OPPO Sans'`、`fc-match 'Maple Mono NF CN'` 核对返回的实际字体。Tweaks 中分别选界面、文档和等宽字体。图标可沿用现有 Colloid 变体，或安装 [Colloid Tabler](../colloid-tabler-icons/README.md)，按需修正旧启动项。光标先试 Bibata-Modern-Ice、逻辑尺寸 24。不要统一强制所有 XWayland 程序使用双倍光标。
 - 保留 [WPS 的原适配说明](../wps-office/README.md) 供对照。先原版测试，再按应用设置缩放、输入法和字体。WPS 内部的 Qt 选项页、自绘光标和自绘文字不受 Shell 主题完整控制。纯扩展方案接受原生差异，不安装额外注入库或重编候选窗模块。
-- 微信分别检查数字、Emoji、输入、发文件弹窗。Kvantum Manager 在 GNOME 先用原程序测试，原有 [COSMIC 专用启动器](../applications/kvantummanager) 只为规避特定协议问题。
+- 微信分别检查数字、Emoji、输入、发文件弹窗。Kvantum Manager 在 GNOME 先用原程序测试，原有 [COSMIC 专用启动器](https://github.com/theonegis/cosmic-extensions/tree/main/cosmic-kvantum/) 只为规避特定协议问题。
 
 <a id="keys"></a>
 

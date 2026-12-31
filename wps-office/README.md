@@ -98,7 +98,7 @@ WPS 启动器按 192 DPI 运行，Fcitx 5 的 X11 候选窗独立读取 DPI。
 
 检查候选窗圆角时，请截取 [COSMIC 合成后的画面](docs/wowtype-cosmic.png)。直接在没有合成器的 Xvfb 中截图，透明的四角可能显示为黑色。测试时可在白色文档上输入 `wo`，检查候选窗四角是否自然透出底色和阴影，再分别验证退格、Esc 取消和空格上屏。
 
-**已有本项目启动器**时，在仓库的 `cosmic` 目录运行 `./install.sh` 即可接入 DAM。维护页的「WPS 输入法候选窗」监听软件包、补丁和构建脚本的变化，并每 6 小时补查。构建需要 Debian/Ubuntu amd64 的 APT 源码索引、C++20 编译器、make、patch、pkg-config、Wayland 协议及开发工具、Pango、Cairo 和 GdkPixbuf 开发文件。DAM 在临时目录取得与运行库匹配的 Fcitx 和 XCB 开发文件，仅编译 Classic UI 及所需对象。
+**已有本项目启动器**时，在 [DAM 后端](https://github.com/theonegis/cosmic-extensions/tree/main/cosmic-dam/backend) 目录运行 `./install.sh` 即可接入 DAM。维护页的「WPS 输入法候选窗」监听软件包、补丁和构建脚本的变化，并每 6 小时补查。构建需要 Debian/Ubuntu amd64 的 APT 源码索引、C++20 编译器、make、patch、pkg-config、Wayland 协议及开发工具、Pango、Cairo 和 GdkPixbuf 开发文件。DAM 在临时目录取得与运行库匹配的 Fcitx 和 XCB 开发文件，仅编译 Classic UI 及所需对象。
 
 - `dam patches` 查看下次启动时的加载状态，`dam logs fcitx-wps` 查看日志，`dam run fcitx-wps` 手动重试。
 - `dam disable fcitx-wps` 暂停自动维护，`dam enable fcitx-wps` 恢复。暂停保留已构建模块。
@@ -108,7 +108,7 @@ WPS 启动器按 192 DPI 运行，Fcitx 5 的 X11 候选窗独立读取 DPI。
 
 ```bash
 ./ime/install.sh "$SRC"
-(cd ../cosmic && ./install.sh)
+(cd ../../cosmic-extensions/cosmic-dam/backend && ./install.sh)
 ```
 
-首次安装会备份自启动项，调整用户自启动和 D-Bus 激活入口，仅为 Fcitx 进程设置插件搜索路径。卸载共享启动器会同时停用候选窗和[托盘图标模块](../cosmic/maintenance/scripts/cosmic-wowtype-settings/)。这两个自动维护任务也会暂停。需要完整回退时运行 `./ime/install.sh --remove` 后重新登录。
+首次安装会备份自启动项，调整用户自启动和 D-Bus 激活入口，仅为 Fcitx 进程设置插件搜索路径。卸载共享启动器会同时停用候选窗和[托盘图标模块](https://github.com/theonegis/cosmic-extensions/tree/main/cosmic-dam/backend/maintenance/scripts/cosmic-wowtype-settings/)。这两个自动维护任务也会暂停。需要完整回退时运行 `./ime/install.sh --remove` 后重新登录。
