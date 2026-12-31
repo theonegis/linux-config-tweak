@@ -65,7 +65,9 @@ class ThemeTests(unittest.TestCase):
 
     def test_drawings_and_unite_aliases(self):
         keys = theme.artwork()
-        self.assertEqual(len(keys), 31)
+        self.assertEqual(len(keys), 32)
+        self.assertNotIn(b'<image', keys['view-app-grid'])
+        self.assertIn(('actions', 'view-app-grid'), [(a,b) for a,b,_ in theme.symbolic()])
         self.assertTrue({'jp.ne.ibis.ibisOffice', 'input-remapper', 'ai.storyteller.wordcraft'} <= keys.keys())
         entries = [('jp.ne.ibis.ibisOffice', 'libreoffice'),
                    ('input-remapper-gtk', 'org.kde.plasma.manage-inputmethod'),

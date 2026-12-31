@@ -45,7 +45,7 @@
 ## 图标和尺寸
 
 - Aurora Dict、AuroraPDF、AuroraTex、BiliMusic 保留原品牌图案。安装时按不透明度至少 50% 的可见主体测量，忽略透明留白和浅阴影。按比例缩放并居中，长边占画布 87.5%，即 64 像素画布上 56 像素。非正方形图案保留宽高比。
-- [手绘 SVG](artwork.svg) 中 31 个图标共用 56 × 56 的圆角底板和轻阴影。包括 WordCraft、ibisOffice、Input Remapper、FlClash、Flectar Mail、Skykeep 系列、COSMIC 工具等。ImageMagick 简化为星星与魔法帽。Prerex 和 TeXdoctk 原启动项没有图标名，分别使用关系图和排版字形。
+- [手绘 SVG](artwork.svg) 中 32 个图标共用 56 × 56 的圆角底板和轻阴影。包括 WordCraft、ibisOffice、Input Remapper、FlClash、Flectar Mail、Skykeep 系列、COSMIC 工具等。ImageMagick 简化为星星与魔法帽。Prerex 和 TeXdoctk 原启动项没有图标名，分别使用关系图和排版字形。
 - [单色名称表](symbolic.txt) 配合 145 个 Tabler 源图形，生成 212 个 `-symbolic` 名称，包含 33 个电池状态。前景色由支持 symbolic 的界面决定。应用内嵌资源、直接读取的图片和某些托盘图标可能不随主题变化。
 - 对其他可见应用，优先使用 Colloid，缺失时尝试从本机的 GTK 图标搜索路径获取静态 SVG 或 PNG 并校准。找不到源图或文件不合要求时保留主题回退。新增应用或更新图标后重新执行 `install`。本机第三方图标、生成目录和缓存都不入库。
 
@@ -69,3 +69,5 @@
 - [Tabler Icons 3.63.0](https://github.com/tabler/tabler-icons) 的选用线框图标遵循 [MIT 许可](tabler/LICENSE)，电池电量和充电标记在此基础上扩展。
 - 自研应用素材来自 Aurora-Dict、Aurora-PDF、Aurora-Tex 和 BiliMusic 的 Linux 图标，见 [原始声明](apps/NOTICE) 与 [Font Awesome 许可](apps/FONT-AWESOME-LICENSE.txt)。
 - 尺寸校准逻辑改自 [Unite App Icons](https://github.com/theonegis/cosmic-extensions/blob/709ce57/unite-app-icons/normalize.py)。应用名称和商标归各自权利人所有，手绘图标为个人主题适配。
+
+Dock 的「应用程序」入口是隐藏启动项。主题直接提供纯矢量的 `view-app-grid`，不依赖父主题中内嵌位图的 SVG。顶栏继续使用 Tabler 的 `view-app-grid-symbolic`。

@@ -9,6 +9,17 @@
       <rect x="4.5" y="4.5" width="55" height="55" rx="12.5" stroke="white" stroke-opacity=".13" fill="none" />
     </g>
   </defs>
+  <symbol id="view-app-grid" data-colors="#ffffff #f2f3f5">
+    <rect x="13" y="13" width="11" height="11" rx="2.5" fill="#9cda6b" />
+    <rect x="26.5" y="13" width="11" height="11" rx="2.5" fill="#f5b942" />
+    <rect x="40" y="13" width="11" height="11" rx="2.5" fill="#f56a62" />
+    <rect x="13" y="26.5" width="11" height="11" rx="2.5" fill="#52bfad" />
+    <rect x="26.5" y="26.5" width="11" height="11" rx="2.5" fill="#b4bdc3" />
+    <rect x="40" y="26.5" width="11" height="11" rx="2.5" fill="#4eabe6" />
+    <rect x="13" y="40" width="11" height="11" rx="2.5" fill="#a37bdb" />
+    <rect x="26.5" y="40" width="11" height="11" rx="2.5" fill="#5e85e8" />
+    <rect x="40" y="40" width="11" height="11" rx="2.5" fill="#e779ac" />
+  </symbol>
   <symbol id="ai.storyteller.wordcraft" data-colors="#587cf6 #3856ce">
     <g transform="translate(-2 -1)">
       <path fill="#223b99" d="M18 21q0-4 4-4h13l9 9v21q0 4-4 4H22q-4 0-4-4z" />
