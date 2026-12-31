@@ -11,12 +11,15 @@ if [[ ${1:-} == --remove ]]; then
     if grep -Fxq "Exec=$dir/fcitx5-wps" "$desktop"; then
         sed -i "s|^Exec=$dir/fcitx5-wps$|Exec=/usr/bin/fcitx5|" "$desktop"
     fi
-    for unit in cosmic-local-build@fcitx-{wps,tray}; do
-        if systemctl --user cat "$unit.service" >/dev/null 2>&1; then
-            systemctl --user disable --now "$unit".{path,timer}
-            systemctl --user stop "$unit.service"
-        fi
-    done
+    if [[ -f "$dir/integration.conf" ]]; then
+        while IFS='=' read -r kind unit; do
+            [[ $kind == unit && $unit =~ ^[a-zA-Z0-9][a-zA-Z0-9@_-]+$ ]] || continue
+            if systemctl --user cat "$unit.service" >/dev/null 2>&1; then
+                systemctl --user disable --now "$unit".{path,timer}
+                systemctl --user stop "$unit.service"
+            fi
+        done < "$dir/integration.conf"
+    fi
     for subdir in "$dir"/modules/*; do
         [[ -d "$subdir" && ! -L "$subdir" ]] || continue
         rm -f "$subdir/libclassicui.so" "$subdir/sha256"

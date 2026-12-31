@@ -5,12 +5,21 @@ case "$version" in
     "installed "*)
         # An epoch contains a colon, which separates entries in FCITX_ADDON_DIRS.
         key=$(printf %s "${version#installed }" | tr : _)
-        for addon in "$HOME/.local/lib/wps-fcitx5/modules/$key" \
-                     "$HOME/.local/lib/cosmic-wowtype-settings/modules/$key"; do
+        lib="$HOME/.local/lib"
+        load_addon() {
+            addon="$lib/$1/modules/$key"
             if [ -f "$addon/sha256" ] && (cd "$addon" && sha256sum --status -c sha256); then
                 export FCITX_ADDON_DIRS="$addon:${FCITX_ADDON_DIRS:-/usr/lib/x86_64-linux-gnu/fcitx5}"
             fi
-        done
+        }
+        load_addon wps-fcitx5
+        config="$lib/wps-fcitx5/integration.conf"
+        if [ -f "$config" ]; then
+            while IFS='=' read -r kind folder; do
+                case "$folder" in ''|*[!a-zA-Z0-9_-]*) continue ;; esac
+                if [ "$kind" = addon ]; then load_addon "$folder"; fi
+            done < "$config"
+        fi
         ;;
 esac
 exec /usr/bin/fcitx5 "$@"

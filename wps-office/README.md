@@ -111,4 +111,4 @@ WPS 启动器按 192 DPI 运行，Fcitx 5 的 X11 候选窗独立读取 DPI。
 (cd ../../cosmic-extensions/cosmic-dam/backend && ./install.sh)
 ```
 
-首次安装会备份自启动项，调整用户自启动和 D-Bus 激活入口，仅为 Fcitx 进程设置插件搜索路径。卸载共享启动器会同时停用候选窗和[托盘图标模块](https://github.com/theonegis/cosmic-extensions/tree/main/cosmic-dam/backend/maintenance/scripts/cosmic-wowtype-settings/)。这两个自动维护任务也会暂停。需要完整回退时运行 `./ime/install.sh --remove` 后重新登录。
+首次安装会备份自启动项，调整用户自启动和 D-Bus 激活入口，仅为 Fcitx 进程设置插件搜索路径。卸载共享启动器会同时停用候选窗和[托盘图标模块](https://github.com/theonegis/cosmic-extensions/tree/main/cosmic-dam/backend/maintenance/scripts/cosmic-wowtype-settings/)。DAM 将可选的模块目录名和维护单元名登记在 `~/.local/lib/wps-fcitx5/integration.conf`。启动器只加载校验通过的模块，卸载时暂停已登记的任务。没有该文件时可单独使用 WPS 补丁。需要完整回退时运行 `./ime/install.sh --remove` 后重新登录。
