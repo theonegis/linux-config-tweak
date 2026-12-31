@@ -17,7 +17,7 @@ VARIANTS += ['CosmicThemeBundle.cosmic-light.' + v for v in ('Theme','Builder')]
 USER = {
     'fonts': ('字体与回退','中英文统一 OPPO Sans，等宽 Maple Mono NF CN'),
     'cursor': ('光标与手势入口','Bibata、光标尺寸及三指拖动加载脚本'),
-    'theme': ('COSMIC 主题','明暗图标、原有圆角和 Colloid 资源'),
+    'theme': ('COSMIC 主题','Colloid Tabler 图标、系统圆角和父主题资源'),
     'flatpak': ('Flatpak 外观','字体、图标及 Status Hub 兼容配置'),
     'app-profiles': ('应用专项配置','QQ、腾讯会议、ChatGPT、Aurora PDF 和 WordCraft'),
     'terminal': ('COSMIC Terminal','Wayland 菜单补丁和版本适配'),
@@ -102,7 +102,8 @@ class Policy:
             permissions = p.stat().st_mode & 0o777
             if old == data and (not mode or permissions == mode):
                 return
-            put(self.store/'backup/policy'/rel, old)
+            if p.name not in ('icon_theme', 'corner_radii'):
+                put(self.store/'backup/policy'/rel, old)
             if p.read_bytes() != old:
                 raise ValueError('配置正在编辑 '+str(rel))
             if old == data:
@@ -165,7 +166,7 @@ class Policy:
             self.link(self.h/'.local/share/icons'/name/'cursors','/usr/share/icons/'+a['cursor']+'/cursors')
         launcher = self.bin/'cosmic-comp'
         script = template('cosmic-comp', self.h)
-        # Keep the version-checked compositor installed by blur-app-shell.
+        # Preserve the DAM snap/cube launcher when updating gesture settings.
         block = re.search(r'(?ms)^# BEGIN blur-app-shell\n.*?^# END blur-app-shell\n', self.text(launcher))
         if block:
             fallback = 'exec /usr/bin/cosmic-comp "$@"'

@@ -51,7 +51,12 @@ mv "$memory/focus.new" "$memory/focus"
 install -m755 maintenance/scripts/cosmic-input-memory/remember.py "$memory/"
 install -m644 maintenance/systemd/cosmic-input-memory.service "$units/"
 install -m644 units/dam-window.service units/dam-policy@*.{path,timer,service} units/dam-audit@* "$units/"
-if [[ ! -e "$cfg/profile.toml" ]]; then install -m600 profile.toml "$cfg/"; fi
+if [[ ! -e "$cfg/profile.toml" ]]; then
+    install -m600 profile.toml "$cfg/"
+    if [[ -f "$HOME/.local/share/icons/Colloid-Tabler/index.theme" ]]; then
+        sed -i 's/^icons = "Colloid"$/icons = "Colloid-Tabler"/' "$cfg/profile.toml"
+    fi
+fi
 if [[ ! -e "$cfg/shortcuts.ron" ]]; then install -m600 shortcuts.ron "$cfg/"; fi
 # Leave any existing monitor launcher (including a user symlink) intact.
 if [[ -x /usr/bin/cosmic-monitor && ! -e "$bin/cosmic-monitor" && ! -L "$bin/cosmic-monitor" ]]; then

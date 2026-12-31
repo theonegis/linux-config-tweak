@@ -34,6 +34,14 @@ class ThemeTests(unittest.TestCase):
             ElementTree.parse(f)
         self.assertEqual(len({x.read_bytes() for x in self.target.glob('status/symbolic/battery-level-*.svg')}), 33)
 
+    def test_privacy_outlines(self):
+        icons = {name: data for _, name, data in theme.symbolic()}
+        names = ("microphone-sensitivity-high", "camera-web", "video-display", "screenshot",
+                 "input-mouse", "audio-speakers", "security-high")
+        self.assertEqual(len({icons[name] for name in names}), len(names))
+        for name in names:
+            self.assertIn(b'stroke="currentColor"', icons[name])
+
     def test_app_size_and_center(self):
         padded = self.icons/'padded.png'
         im = Image.new('RGBA', (80, 120))

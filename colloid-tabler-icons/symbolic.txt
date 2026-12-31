@@ -91,7 +91,7 @@ status wifi-off network-wireless-offline network-wireless-disabled network-wirel
 status access-point network-wireless-hotspot
 status network network-wired
 status world-off network-offline network-wired-disconnected
-status shield-lock network-vpn
+status shield-lock network-vpn security-high
 status bluetooth bluetooth-active
 status bluetooth-connected bluetooth-connected
 status bluetooth-off bluetooth-disabled bluetooth-disconnected
