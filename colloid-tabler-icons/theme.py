@@ -273,11 +273,14 @@ def inventory(root):
     return result
 
 
-def validate(root):
+def validate(root, *, missing_ok=False):
     if root.is_symlink() or not root.is_dir() or not (root/STATE).is_file():
         raise ValueError(f'不是本工具安装的主题，拒绝覆盖 {root}')
     files = inventory(root)
-    if not files or json.loads((root/STATE).read_text()) != files:
+    saved = json.loads((root/STATE).read_text())
+    if missing_ok and isinstance(saved, dict) and files.items() <= saved.items():
+        return files == saved
+    if not files or saved != files:
         raise ValueError(f'检测到本地修改，请先检查并移走原目录 {root}')
 
 
@@ -337,17 +340,29 @@ def build(root, extra, variants=(), parent=None):
     (root/STATE).write_text(json.dumps(inventory(root), sort_keys=True))
 
 
-def install(target, extra, variants=()):
+def install(target, extra, variants=(), *, repair=False):
     target.parent.mkdir(parents=True, exist_ok=True)
     if target.exists() or target.is_symlink():
-        validate(target)
+        validate(target, missing_ok=repair)
     with tempfile.TemporaryDirectory(dir=target.parent) as work:
         candidate = Path(work)/NAME
         build(candidate, extra, variants, target.parent/'Colloid')
+        if repair:
+            # A temporarily absent app must not lose an existing Unite alias.
+            validate(target, missing_ok=True)
+            for item in inventory(target):
+                dest = candidate/item
+                if not dest.exists():
+                    dest.parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copyfile(target/item, dest)
+            cache = shutil.which('gtk-update-icon-cache') or shutil.which('gtk4-update-icon-cache')
+            if cache:
+                subprocess.run([cache, '-q', '-f', str(candidate)], check=True)
+            (candidate/STATE).write_text(json.dumps(inventory(candidate), sort_keys=True))
         validate(candidate)
         previous = Path(work)/'old'
         if target.exists() or target.is_symlink():
-            validate(target)
+            validate(target, missing_ok=repair)
             target.rename(previous)
         try:
             candidate.rename(target)
@@ -357,6 +372,40 @@ def install(target, extra, variants=()):
             raise
 
 
+def refresh(target, extra, variants, stamp):
+    """Repair missing managed icons. Never adopt a third-party theme or edit launchers."""
+    if not (target/STATE).is_file():
+        print('未安装受管子主题，跳过')
+        return
+    complete = validate(target, missing_ok=True)
+    sources = {SRC/name for name in ('artwork.svg','symbolic.txt','pairs.txt','theme.py','normalize.py')}
+    sources.update(OWN.values())
+    sources.update((SRC/'tabler').glob('*.svg'))
+    sources.update(path for _, path in extra if isinstance(path, Path))
+    parent = target.parent/'Colloid/apps/scalable'
+    sources.update(parent/(name+'.svg') for name in variants if safe(name))
+    def fingerprint():
+        marks = []
+        for path in sorted(sources):
+            if path.is_file():
+                st = path.stat()
+                marks.append((str(path), st.st_size, st.st_mtime_ns))
+        data = [sorted(variants), [(k,str(v)) for k,v in extra], marks]
+        return hashlib.sha256(json.dumps(data).encode()).hexdigest()
+    key = fingerprint()
+    if complete and stamp.is_file() and stamp.read_text() == key:
+        print('子主题完整，图标输入无变化')
+        return
+    install(target, extra, variants, repair=True)
+    if fingerprint() != key:
+        raise ValueError('图标来源已变，下次检查重试')
+    stamp.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile(dir=stamp.parent, delete=False) as out:
+        out.write(key.encode())
+    Path(out.name).replace(stamp)
+    print('已更新子主题', target)
+
+
 def uninstall(target):
     validate(target)
     shutil.rmtree(target)
@@ -364,7 +413,7 @@ def uninstall(target):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('action', choices=['audit', 'install', 'bind', 'unbind', 'uninstall'])
+    parser.add_argument('action', choices=['audit', 'install', 'refresh', 'bind', 'unbind', 'uninstall'])
     action = parser.parse_args().action
     if action == 'unbind':
         launchers.unbind(APPS, BACKUPS)
@@ -387,8 +436,11 @@ def main():
             print(name, status)
     count = sum(1 for _ in symbolic())
     print(f'可见启动项 {len(report)}，自研应用 {len(OWN)}，手绘 {len(artwork())}，本机补充及别名 {len(extra)}，单色图标名 {count}')
-    if action == 'install':
+    if action in ('install','refresh'):
         variants = {a.get_string('Icon') for a in Gio.AppInfo.get_all() if hasattr(a, 'get_string')}
+        if action == 'refresh':
+            refresh(TARGET, extra, variants - {None}, BACKUPS.parent/'refresh.sha256')
+            return
         install(TARGET, extra, variants - {None})
         print('已安装', TARGET, '，未切换当前主题。')
 

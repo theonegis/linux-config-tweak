@@ -17,6 +17,24 @@ class ThemeTests(unittest.TestCase):
         self.icons.mkdir()
         self.target = self.icons / theme.NAME
 
+    def test_refresh_restores_only_owned_theme(self):
+        stamp = self.icons/'inputs'
+        theme.refresh(self.target, [], set(), stamp)
+        self.assertFalse(self.target.exists())
+        theme.install(self.target, [])
+        theme.refresh(self.target, [], set(), stamp)
+        path = self.target/'index.theme'
+        with patch.object(theme,'build') as build:
+            theme.refresh(self.target, [], set(), stamp)
+            build.assert_not_called()
+        path.unlink()
+        theme.refresh(self.target, [], set(), stamp)
+        theme.validate(self.target)
+        path.write_text('custom')
+        with self.assertRaises(ValueError):
+            theme.refresh(self.target, [], {'new'}, stamp)
+        self.assertEqual(path.read_text(), 'custom')
+
     def test_real_theme_and_variants(self):
         theme.install(self.target, [])
         lookup = theme.lookup(theme.NAME, [self.icons])

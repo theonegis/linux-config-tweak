@@ -47,7 +47,7 @@
 - Aurora Dict、AuroraPDF、AuroraTex、BiliMusic 保留原品牌图案。安装时按不透明度至少 50% 的可见主体测量，忽略透明留白和浅阴影。按比例缩放并居中，长边占画布 87.5%，即 64 像素画布上 56 像素。非正方形图案保留宽高比。
 - [手绘 SVG](artwork.svg) 中 32 个图标共用 56 × 56 的圆角底板和轻阴影。包括 WordCraft、ibisOffice、Input Remapper、FlClash、Flectar Mail、Skykeep 系列、COSMIC 工具等。ImageMagick 简化为星星与魔法帽。Prerex 和 TeXdoctk 原启动项没有图标名，分别使用关系图和排版字形。
 - [单色名称表](symbolic.txt) 配合 145 个 Tabler 源图形，生成 222 个 `-symbolic` 名称，包含 33 个电池状态。安装时还生成 GTK 原生的 `.symbolic.png` 透明蒙版，让 DAM 等 GTK 应用按前景色绘制线框，避免将透明占位路径填成方块。其他桌面仍可读取 SVG。已有用户重新运行 `theme.py install` 并重开应用即可。应用内嵌资源、直接读取的图片和某些托盘图标可能不随主题变化。
-- [成对图标](pairs.txt) 用同一份线稿生成 29 个带 Colloid 圆角底板的彩色图标，命名为 `colloid-<原名去掉 -symbolic>-color`。安装时还会检查已安装应用在当前主题和 Colloid 父主题中的灰度 SVG，保留原图，另存带蓝色调的版本供需要彩色图标的应用选用。新增应用后可重新运行 `python3 -B theme.py install` 补充。8 个不使用 `-symbolic` 后缀的小部件名提供黑色线框和浅色轮廓。系统设置使用单色版本，监视器由 [DAM 启动脚本](https://github.com/theonegis/cosmic-extensions/tree/main/cosmic-dam/backend) 单独选择彩色版本。
+- [成对图标](pairs.txt) 用同一份线稿生成 29 个带 Colloid 圆角底板的彩色图标，命名为 `colloid-<原名去掉 -symbolic>-color`。安装时还会检查已安装应用在当前主题和 Colloid 父主题中的灰度 SVG，保留原图，另存带蓝色调的版本供需要彩色图标的应用选用。新增应用后可运行 `python3 -B theme.py refresh` 补充。8 个不使用 `-symbolic` 后缀的小部件名提供黑色线框和浅色轮廓。系统设置使用单色版本，监视器由 [DAM 启动脚本](https://github.com/theonegis/cosmic-extensions/tree/main/cosmic-dam/backend) 单独选择彩色版本。
 - 对其他可见应用，优先使用 Colloid，缺失时尝试从本机的 GTK 图标搜索路径获取静态 SVG 或 PNG 并校准。找不到源图或文件不合要求时保留主题回退。新增应用或更新图标后重新执行 `install`。本机第三方图标、生成目录和缓存都不入库。
 
 ## 验证和移除
@@ -72,3 +72,7 @@
 - 尺寸校准逻辑改自 [Unite App Icons](https://github.com/theonegis/cosmic-extensions/blob/709ce57/unite-app-icons/normalize.py)。应用名称和商标归各自权利人所有，手绘图标为个人主题适配。
 
 Dock 的「应用程序」入口是隐藏启动项。主题直接提供纯矢量的 `view-app-grid`，不依赖父主题中内嵌位图的 SVG。顶栏继续使用 Tabler 的 `view-app-grid-symbolic`。
+
+### 自动补全
+
+安装后运行 `python3 -B theme.py refresh` 可检查子主题清单，补齐缺少的受管文件并生成新应用的彩色备选图标。应用、图标来源和主题资源未变化时跳过生成。保留已存在的 Unite 别名，遇到本地改绘、未知文件或符号链接时停止，不改桌面启动命令。仅在首次安装或主动清理旧别名时使用 `install`。自动补全不切换当前主题。
