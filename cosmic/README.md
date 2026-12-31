@@ -210,9 +210,9 @@ Super+Tab 在屏幕中央显示应用图标。以 COSMIC 提供的应用名称�
 
 单按 Super 和 Super+/ 已禁用。Super+Space 打开应用网格，Alt+Space 打开搜索。模板使用系统自带的应用库和搜索器，安装 App Grid 和 Search Light 后由各自的安装器写入个人清单和桌面映射。Ctrl+Tab 留给应用。接入 [COSMIC Switcher](https://github.com/theonegis/cosmic-extensions/tree/main/cosmic-switcher) 后，Alt+Tab 跨工作区预览窗口，画面等比居中放入统一的 16∶9 圆角底板，四边至少留 8 个逻辑像素。Super+Tab 按应用图标分组。
 
-DAM 维护页的 `switcher` 管理已有的 `cosmic-switcher.service`，`window` 管理四指横滑的 `dam-window.service`，`drag` 负责触控板手势补丁的构建和核验。用 `dam tasks` 查看状态，用 `dam logs switcher`、`dam logs window` 或 `dam logs drag` 分别查看日志。暂停 Switcher 的登录自启后，按快捷键仍可按需启动该服务。
+DAM 维护页的 `switcher` 管理已有的 `cosmic-switcher.service`，`window` 管理四指下滑最小化窗口的 `dam-window.service`，`drag` 负责触控板手势补丁的构建和核验。用 `dam tasks` 查看状态，用 `dam logs switcher`、`dam logs window` 或 `dam logs drag` 分别查看日志。暂停 Switcher 的登录自启后，按快捷键仍可按需启动该服务。
 
-本机触控板保留三指拖动。四指左滑、右滑由 `dam-window.service` 在当前工作区的窗口间正向、反向循环，只有一个窗口时保持原状。四指上下滑仍由 COSMIC 切换工作区。五指向内捏合打开工作区预览（Super+A），向外张开显示桌面（Super+D）。五指间距变化至少 20% 时，松手触发一次。更新手势库后注销再登录生效。已有 DAM 安装可按[手势维护说明](maintenance/scripts/cosmic-local-build/README.md)单独升级。
+本机触控板保留三指拖动。在「设置 → 桌面 → 工作区 → 工作区方向」选择「水平」，总览缩略图位于顶部。四指左右滑动由 COSMIC 切换工作区，上滑打开总览，下滑通过 `dam-window.service` 最小化焦点窗口。五指向内捏合打开工作区预览（Super+A），向外张开显示桌面（Super+D）。五指间距变化至少 20% 时，松手触发一次。更新手势库后注销再登录生效。已有 DAM 安装可按[手势维护说明](maintenance/scripts/cosmic-local-build/README.md)单独升级。
 
 内置键盘的左 Alt+Tab 和左 Super+Tab 经 input-remapper 转为 F17、F18。本机 XKB 分别将这两个键解析为 XF86Launch8、XF86Launch9。左 Super 单独按下仍传递原键。使用过组合键后，input-remapper 会在实际松开左 Super 时发出 F16（XF86Launch7）确认，避免输入法焦点变更时提前确认。单按 Tab 和 Ctrl+Tab 不映射。安装新版 Switcher 后，左 Alt 松开时使用 F15（XF86Launch6）提交窗口选择。移除时先暂停 caps 和 keyboards 维护，恢复 Caps-WowType.json 里原来的映射并重新加载预设，再移除快捷键清单和 COSMIC custom 中相应的 XF86Launch 内部绑定。
 
@@ -278,7 +278,7 @@ DAM 维护页的 `switcher` 管理已有的 `cosmic-switcher.service`，`window`
 | COSMIC Terminal | 在临时 HOME、私有 D-Bus、Xvfb 和 Wayland 下启动原版与 Fcitx。确认键盘已由输入法接管，点击文件菜单新建标签，核实第二个 shell。识别不到菜单会留待重试，保留字体和启动参数 |
 | 微信 | HarfBuzz 验证独立数字、十个键帽和 Emoji 组合。只有官方字体满足要求且 Fontconfig 匹配通过，才停止引用私有 Emoji 字体。保留中文、英文和输入法配置。此项不推测闭源编辑器内部行为 |
 | 通知和通知历史 | 对照同版本源码逐项处理正文、富文本、中文字体与圆角。所有目标已满足时独立组件直接使用发行版。Tabler 仍构建其他图标。遇到无法匹配的结构停止发布 |
-| 触控板手势 | `drag` 分别验证三指拖动和五指捏合，仅应用仍需要的补丁。四指横滑只切换当前工作区的窗口 |
+| 触控板手势 | `drag` 分别验证三指拖动和五指捏合，仅应用仍需要的补丁。四指横滑切换工作区，上滑打开总览，下滑最小化当前窗口 |
 | 登录及锁屏 | 系统维护器独立安装。重建前检查两个界面的调用位置，编译测试 US、美式变体和其他布局。详见 [登录组件说明](system/greeter-us/README.md) |
 
 Warp 圆角、主题、图标、字体偏好、快捷键等继续按用户选择维护。缺少可验证的等效行为时不自动撤销。仅升级已识别的 desktop-repair 脚本，发现本地编辑会保留并提示。单独关闭的任务保持关闭。

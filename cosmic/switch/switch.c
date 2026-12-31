@@ -35,7 +35,7 @@ struct window {
     struct zcosmic_toplevel_handle_v1 *cosmic;
 };
 static struct wl_list windows;
-static int can_activate;
+static int can_activate, can_minimize;
 static struct window *focused;
 
 // Toplevel v3 can announce more than one workspace for the same window.
@@ -91,6 +91,11 @@ static struct window *cycle_window(int reverse) {
     }
 }
 
+// A swipe down must never fall back to another window, even on an empty workspace.
+static struct window *minimize_target(void) {
+    return can_minimize ? focused : NULL;
+}
+
 static int check_cycle(void) {
     static struct window w[5]={0};
     static struct space a={.active=1},b={0};
@@ -104,6 +109,12 @@ static int check_cycle(void) {
         wl_list_insert(windows.prev,&w[i].link);
         if (i<4) enter(&w[i],i==1 ? b.handle : a.handle);
     }
+    focused=&w[0];
+    if (minimize_target()) return 1;
+    can_minimize=1;
+    if (minimize_target()!=focused) return 1;
+    focused=NULL;
+    if (minimize_target()) return 1;
     focused=&w[0];
     if (cycle_window(0)!=&w[2] || cycle_window(1)!=&w[3]) return 1;
     focused=&w[3];
@@ -169,9 +180,11 @@ static int event(const void *ctx, void *target, uint32_t op,
         watch(w->cosmic,w);
     } else if (target==manager && !strcmp(msg->name,"capabilities")) {
         uint32_t *value;
-        can_activate=0;
-        wl_array_for_each(value,args[0].a)
+        can_activate=can_minimize=0;
+        wl_array_for_each(value,args[0].a) {
             if (*value==ZCOSMIC_TOPLEVEL_MANAGER_V1_ZCOSMIC_TOPLELEVEL_MANAGEMENT_CAPABILITIES_V1_ACTIVATE) can_activate=1;
+            if (*value==ZCOSMIC_TOPLEVEL_MANAGER_V1_ZCOSMIC_TOPLELEVEL_MANAGEMENT_CAPABILITIES_V1_MINIMIZE) can_minimize=1;
+        }
     } else if (w && !strcmp(msg->name,"ext_workspace_enter")) {
         enter(w,(void *)args[0].o);
     } else if (w && !strcmp(msg->name,"ext_workspace_leave")) {
@@ -213,6 +226,7 @@ int main(int argc,char **argv) {
     sigaddset(&mask,SIGUSR1);
     sigaddset(&mask,SIGUSR2);
     sigaddset(&mask,SIGRTMIN+1);
+    sigaddset(&mask,SIGRTMIN+2);
     if (sigprocmask(SIG_BLOCK,&mask,NULL)<0) return 1;
     int fd=signalfd(-1,&mask,SFD_CLOEXEC);
     wl_list_init(&windows);
@@ -237,6 +251,7 @@ int main(int argc,char **argv) {
     }
     if (!can_activate) {fprintf(stderr,"COSMIC activation unavailable\n");return 2;}
     if (argc==2 && !strcmp(argv[1],"--check")) {
+        printf("Minimize supported: %s, focused: %s\n", can_minimize?"yes":"no", focused?"yes":"no");
         struct space *s=current_space();
         struct window *w;
         int count=0;
@@ -253,6 +268,11 @@ int main(int argc,char **argv) {
             struct signalfd_siginfo sig;
             if (read(fd,&sig,sizeof(sig))!=sizeof(sig)) break;
             if (wl_display_roundtrip(d)<0 || wl_display_roundtrip(d)<0) break;
+            if (sig.ssi_signo==(unsigned)(SIGRTMIN+2)) {
+                struct window *target=minimize_target();
+                if (target) zcosmic_toplevel_manager_v1_set_minimized(manager,target->cosmic);
+                continue;
+            }
             struct window *w=cycle_window(sig.ssi_signo==(unsigned)(SIGRTMIN+1));
             if (!w) continue;
             if (sig.ssi_signo==SIGUSR2)

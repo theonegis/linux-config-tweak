@@ -1,15 +1,17 @@
 #include <stddef.h>
 #include <math.h>
-struct swipe { int active, first, horizontal; double x,y; };
+struct swipe { int active, first, vertical; double x,y; };
 static void update(struct swipe *s, double x, double y) {
-    if (!s->first) { s->first=1; s->horizontal=fabs(x)>fabs(y); }
+    // Use COSMIC's first-frame axis choice so one swipe cannot run both actions.
+    if (!s->first) { s->first=1; s->vertical=fabs(y)>=fabs(x); }
     s->x+=x; s->y+=y;
 }
-static int finish(struct swipe *s,int cancelled) {
-    int ok=s->active && !cancelled && s->horizontal && fabs(s->x)>=60 && fabs(s->x)>1.5*fabs(s->y);
-    int direction=ok ? (s->x<0 ? -1 : 1) : 0;
+static const char *finish(struct swipe *s,int cancelled) {
+    const char *action=NULL;
+    if (s->active && !cancelled && s->vertical && fabs(s->y)>=60 && fabs(s->y)>1.5*fabs(s->x))
+        action=s->y<0 ? "cosmic-workspaces" : "--signal=RTMIN+2";
     *s=(struct swipe){0};
-    return direction;
+    return action;
 }
 
 // libinput reports the absolute ratio to the initial spread at PINCH_END.

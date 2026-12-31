@@ -77,8 +77,7 @@ struct libinput_event *libinput_get_event(struct libinput *ctx) {
     else if (state.active && type==LIBINPUT_EVENT_GESTURE_SWIPE_UPDATE)
         update(&state,libinput_event_gesture_get_dx(g),libinput_event_gesture_get_dy(g));
     else if (state.active && type==LIBINPUT_EVENT_GESTURE_SWIPE_END) {
-        int dir=finish(&state,libinput_event_gesture_get_cancelled(g));
-        if (dir) dispatch(dir<0?"--signal=USR1":"--signal=RTMIN+1");
+        dispatch(finish(&state,libinput_event_gesture_get_cancelled(g)));
     }
     return event;
 }
