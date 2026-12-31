@@ -28,6 +28,7 @@ TASKS = {
     'icons': ('Colloid 图标', 'cosmic-colloid-icons', '面板、Dock、通知区及 Status Hub 图标'),
     'wowtype': ('WowType 输入法', 'cosmic-wowtype-settings', '候选窗、7 个候选词及顶栏中、A、US 线框图标'),
     'fcitx-tray': ('Fcitx 5 托盘补丁', 'cosmic-local-build@fcitx-tray', '按系统版本重建 SVG 图标模块，下次启动输入法时加载'),
+    'workspaces': ('工作区总览', 'cosmic-local-build@workspaces', '更新工作区预览图标与 12px 窗口圆角，保留动态工作区'),
     'privacy': ('顶栏隐私指示器', 'cosmic-local-build@privacy', '面板、音视频和权限服务升级后重建隐私组件，画面捕获及模拟输入补丁由合成器维护'),
     'fcitx-wps': ('WPS 输入法候选窗', 'cosmic-local-build@fcitx-wps', '按 Fcitx 版本重建 XWayland 候选窗缩放和鼠标选词补丁'),
     'warp': ('Warp 动态圆角', 'desktop-repair@warp', '原生 Wayland，按最大化与全屏状态切换'),

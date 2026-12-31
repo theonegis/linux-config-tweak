@@ -59,6 +59,12 @@ dam tasks
 
 `maintenance/scripts` 与 `maintenance/systemd` 保存本机维护源码和服务快照，部分路径以 `@HOME@` 表示。用户安装脚本会部署管理器、用户策略、巡检、快捷键与窗口切换，不覆盖这些独立构建任务。迁移到新机器还需另行准备原服务、补丁构建环境、字体、主题资源及依赖。
 
+### 工作区总览
+
+按 [工作区预览补丁说明](https://github.com/theonegis/cosmic-extensions/tree/main/cosmic-icon-fix) 安装图标和 12 像素圆角修复。把窗口拖到顶部最后一张空白缩略图，COSMIC 会补充新的空白工作区。图钉仍用于保留空工作区。
+
+工作区预览包更新后，DAM 的 `workspaces` 任务校验发行版源包、测试和安装 Release 版。每 6 小时补查一次。可用 `dam run workspaces` 手动检查、`dam logs workspaces` 查看日志，或用 `dam disable workspaces` 暂停维护。系统版本不匹配时启动器回退原版。重建不会修改工作区配置，下次启动总览进程时加载新版本。
+
 ### 顶栏隐私指示器
 
 按 [cosmic-privacy 安装说明](https://github.com/theonegis/cosmic-extensions/tree/main/cosmic-privacy) 部署小程序及用户服务。首次安装将图标放在顶栏中央的天气组件之后。空闲时从应用网格打开「隐私活动」可查看最近记录和已有的 Portal 授权。

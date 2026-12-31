@@ -66,7 +66,7 @@ class TestEfficiency(TestCase):
     def test_watcher_only(self):
         for k in ('shortcuts','dwt'):
             self.assertEqual(system.triggers(k),['dam-'+k+'.path'])
-        self.assertEqual(len(performance.BUILD),13)
+        self.assertEqual(len(performance.BUILD),14)
         self.assertIn('cosmic-local-build@fcitx-tray', performance.BUILD)
         self.assertIn('cosmic-local-build@privacy', performance.BUILD)
 

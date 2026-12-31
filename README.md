@@ -35,6 +35,7 @@ Umbriel 中的文件管理器使用 Luciole，终端使用 Kitty，编辑器常�
 
 [桌面外观管理器（DAM）](cosmic/README.md) 维护[触控板手势](cosmic/maintenance/scripts/cosmic-local-build/README.md)和 [COSMIC Switcher](https://github.com/theonegis/cosmic-extensions/tree/main/cosmic-switcher)。Alt+Tab 等比预览所有工作区的窗口，Super+Tab 按应用图标切换。
 
+- [工作区总览](https://github.com/theonegis/cosmic-extensions/tree/main/cosmic-icon-fix)的窗口预览统一使用 12 像素圆角，DAM 同时维护应用图标修复。拖到最后一个空白工作区缩略图即可自动增加工作区。
 - 保留三指拖动。工作区缩略图在总览顶部横向排列，四指左右滑动切换工作区，上滑打开总览，下滑最小化当前窗口。
 - 五指向内捏合打开自定义 Launcher（Super+Space），向外张开显示桌面（Super+D）。五指间距变化至少 20% 时，松手触发一次。
 

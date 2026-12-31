@@ -111,6 +111,17 @@ def summary(home):
                 rows['通知历史'] = features(data.get('history'))+'，保留顶栏图标'
         except (OSError,sp.SubprocessError):
             pass
+    overview = lib/'cosmic-icon-fix/maintenance/maintain.py'
+    if overview.is_file():
+        label = '工作区总览'
+        rows[label] = pending
+        try:
+            if (home/'.config/disable-cosmic-icon-fix').exists() or not (home/'.local/bin/cosmic-workspaces').is_file():
+                rows[label] = '已停用，使用系统版本'
+            elif sp.run(['/usr/bin/python3', '-B', overview, 'status'], capture_output=True, timeout=5).returncode == 0:
+                rows[label] = '已校验，保留预览图标与 12px 窗口圆角'
+        except (OSError, sp.SubprocessError):
+            pass
     resolve = lib/'cosmic-local-build/resolve'
     if resolve.is_file():
         rows['触控板手势'] = pending

@@ -32,6 +32,8 @@ RECIPES = {
     'cosmic-local-build@privacy': (('cosmic-panel', 'pipewire-bin', 'wireplumber',
         'xdg-desktop-portal', 'xdg-desktop-portal-cosmic', 'systemd', 'flatpak'),
         '/usr/bin/python3 -B %h/.local/lib/cosmic-privacy/maintain.py'),
+    'cosmic-local-build@workspaces': (('cosmic-workspaces',),
+        '/usr/bin/python3 -B %h/.local/lib/cosmic-icon-fix/maintenance/maintain.py'),
 }
 
 BUILD = {unit: command for unit, (_, command) in RECIPES.items()}
