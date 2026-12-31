@@ -34,10 +34,7 @@ if [[ ! -d "$out" ]]; then
     mv -T "$tmp/releases/drag/$key" "$out"
 fi
 (cd "$out" && sha256sum -c ready)
-state="$HOME/.local/state/desktop-appearance-manager"
-mkdir -p "$state"
-backup=$(mktemp -d "$state/gestures-$(date +%Y%m%d-%H%M%S).XXXXXX")
-echo "Backup: $backup"
+backup="$tmp/rollback"
 targets=()
 replace() {
     local source=$1 target=$2 mode=$3 rel="${2#"$lib"/}"

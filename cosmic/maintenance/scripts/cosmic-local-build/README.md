@@ -14,7 +14,7 @@
 
 构建前分别测试双指滚动、三指拖动、四指滑动和五指捏合。五指测试从真实协议的模拟按下和松开事件开始，覆盖同时落指和第五指较晚落下。此触控板没有压力或接触尺寸轴，libinput 默认只将 `BTN_TOOL_QUINTTAP` 视为手指数溢出。`contacts.patch` 仅在本机型号上，收到触碰信号且确认有五个真实活动槽时将其计为五指。构建按测试结果分别应用 `drag.patch`、`contacts.patch` 和 `five.patch`，重新验证后才发布。编译或测试进程异常时停止。三项补丁都不需要时直接使用发行版库。
 
-已有 DAM 手势服务及启动入口的本机，在仓库根目录运行 `cosmic/switch/install-gestures` 单独升级。脚本保留旧文件备份，只重启切换窗口服务。注销再登录后合成器才会载入新手势库。执行 `dam run drag` 重新核验，`dam logs drag` 查看日志，`~/.local/lib/desktop-appearance-manager/previous-window --check` 只读查看最小化支持、焦点和工作区窗口数量。
+已有 DAM 手势服务及启动入口的本机，在仓库根目录运行 `cosmic/switch/install-gestures` 单独升级。脚本仅在安装期间临时保留待替换文件，成功后清理，只重启切换窗口服务。注销再登录后合成器才会载入新手势库。执行 `dam run drag` 重新核验，`dam logs drag` 查看日志，`~/.local/lib/desktop-appearance-manager/previous-window --check` 只读查看最小化支持、焦点和工作区窗口数量。
 
 ## 查看状态
 
