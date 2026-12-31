@@ -124,3 +124,93 @@ def maintain(home):
             put(path, saved.read_bytes(), 0o755)
             print('已恢复截图工具', path.name)
     return f'系统快捷键共 {total} 组，已恢复 {changed} 组'
+
+
+# The compositor handles output geometry and focus; no helper is spawned on keypress.
+ARROWS = ('Left', 'Right', 'Up', 'Down')
+OUTPUT = {
+    'SwitchOutput': '光标和焦点移到相邻屏幕，窗口留在原屏',
+    'SendToOutput': '仅把当前窗口移到相邻屏幕，光标留在原屏',
+    'MoveToOutput': '当前窗口和光标一起移到相邻屏幕',
+    'workspace': '向左或向上切到上一工作区，向右或向下切到下一工作区',
+    'Disable': '禁用这组快捷键',
+}
+DIGITS = {
+    'zero': '0 → 工作区 1，1 → 工作区 2，依次到 9 → 工作区 10',
+    'classic': '1–9 对应工作区 1–9，0 切到最后一个工作区',
+    'Disable': '禁用这组快捷键',
+}
+GROUPS = {
+    'super-ctrl': (('Super', 'Ctrl'), 'SwitchOutput', OUTPUT),
+    'super-alt': (('Super', 'Alt'), 'SendToOutput', OUTPUT),
+    'ctrl-alt': (('Ctrl', 'Alt'), 'MoveToOutput', OUTPUT),
+    'digits': (('Super',), 'zero', DIGITS),
+}
+
+
+def bindings(group, mode):
+    if group not in GROUPS or mode not in GROUPS[group][2]:
+        raise ValueError('不支持的快捷键组合或动作')
+    mods = GROUPS[group][0]
+    for key in ('0123456789' if group == 'digits' else ARROWS):
+        if mode == 'Disable':
+            action = mode
+        elif mode == 'zero':
+            action = f'Workspace({int(key)+1})'
+        elif mode == 'classic':
+            action = f'Workspace({key})' if key != '0' else 'LastWorkspace'
+        elif mode == 'workspace':
+            action = 'PreviousWorkspace' if key in ('Left', 'Up') else 'NextWorkspace'
+        else:
+            action = f'{mode}({key})'
+        yield (frozenset(mods), key), action
+
+
+def group_mode(actual, group):
+    for mode in GROUPS[group][2]:
+        if all(ident in actual and ''.join(actual[ident][0]) == action
+               for ident, action in bindings(group, mode)):
+            return mode
+    return None
+
+
+def group_policy(group, mode):
+    selection = [(group, mode)]
+    if (group, mode) == ('all', 'recommended'):
+        selection = [(g, spec[1]) for g, spec in GROUPS.items()]
+    lines = []
+    for name, choice in selection:
+        for (_, key), action in bindings(name, choice):
+            mods = ', '.join(GROUPS[name][0])
+            lines.append(f'    (modifiers: [{mods}], key: "{key}"): {action},\n')
+    return '{\n' + ''.join(lines) + '}\n'
+
+
+def configure(home, group, mode):
+    """Preflight both files. Only touch the requested combinations, even when upkeep is off."""
+    wanted = group_policy(group, mode)
+    allowed = {}
+    for name, (_, _, options) in GROUPS.items():
+        for choice in options:
+            for ident, action in bindings(name, choice):
+                allowed.setdefault(ident, set()).add(action)
+    writes = []
+    for path in (home / PROFILE, home / '.config/cosmic' / ENTRY):
+        if path.is_symlink() or (path.exists() and not path.is_file()):
+            raise ValueError('仅处理普通快捷键文件')
+        old = path.read_bytes() if path.exists() else None
+        text = old.decode() if old is not None else '{}\n'
+        current = parse(text)
+        for ident in parse(wanted).keys() & current.keys():
+            if ''.join(current[ident][0]) not in allowed[ident]:
+                raise ValueError(f'{ident[1]} 已有其他自定义动作，保留原快捷键')
+        new, _, changed = merge(text, wanted)
+        if changed:
+            writes.append((path, old, new.encode()))
+    for path, old, new in writes:
+        current = path.read_bytes() if path.exists() else None
+        if current == new:  # The path watcher may already have applied the profile.
+            continue
+        if current != old:
+            raise ValueError('快捷键已被其他程序修改，请刷新核对')
+        put(path, new, stat.S_IMODE(path.stat().st_mode) & 0o777 if old is not None else 0o600)

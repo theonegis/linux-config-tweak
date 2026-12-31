@@ -2,7 +2,7 @@
 import json
 import subprocess
 from pathlib import Path
-from . import system, policy, widgets
+from . import system, policy, widgets, shortcuts
 from .engine import Manager, FAMILIES, put
 
 PATCHES = {'comp','files','panel','workspaces','drag','tabler','bennu','fcitx-wps',
@@ -196,6 +196,24 @@ def panel(home):
         yield row(group,title,key,*actions,key=key,icon='list-add-symbolic')
 
 
+def keys(home):
+    path=home/'.config/cosmic'/shortcuts.ENTRY
+    live=shortcuts.parse(path.read_text() if path.exists() else '{}')
+    for group,(mods,_,options) in shortcuts.GROUPS.items():
+        digits=group=='digits'
+        title=' + '.join((*mods, '0–9' if digits else '方向键'))
+        mode=shortcuts.group_mode(live,group)
+        choices=[action(label,'hub','keys',group,choice,confirm=f'{title} 将改为「{label}」。')
+                 for choice,label in options.items() if choice!=mode]
+        item=row('工作区' if digits else '跨屏移动',title,options.get(mode,'未统一设置或使用系统默认'),
+                 *choices,icon='input-keyboard-symbolic',key=group)
+        item['menu']='更改'
+        yield item
+    yield row('组合方案','跨屏与工作区快捷键','设置三组跨屏方向键，工作区数字键从 0 开始。',
+              action('应用方案','hub','keys','all','recommended',
+                     confirm='更新以上四组共 22 个快捷键。保留其他自定义命令。'))
+
+
 def tools(home):
     yield row('应用与外观','统一应用图标尺寸','按 Colloid 标准检查并补齐应用图标',
               action('立即统一','hub','icons','sync'),action('预检','hub','icons','check',kind='view'),
@@ -218,11 +236,14 @@ def tools(home):
 def main(args):
     home=Path.home()
     match args:
-        case [page] if page in ('apps','desktop','panel','tools','live','auto','patches'):
-            makers={'apps':apps,'desktop':desktop,'panel':panel,'tools':tools}
+        case [page] if page in ('apps','desktop','panel','tools','live','auto','patches','keys'):
+            makers={'apps':apps,'desktop':desktop,'panel':panel,'tools':tools,'keys':keys}
             rows=makers[page](home) if page in makers else tasks(home,page)
             print(json.dumps(list(rows),ensure_ascii=False))
             return
+        case ['keys',group,mode]:
+            with Manager(home).locked():
+                shortcuts.configure(home,group,mode)
         case ['panel',key,zone]:
             with Manager(home).locked():
                 widgets.Panel(home).edit(key,int(zone))

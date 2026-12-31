@@ -10,6 +10,8 @@
 
 [DAM](cosmic/README.md) 的合成器任务只维护最大化转分屏的尺寸重试和工作区 Cube。窗口最大化记忆由切换器处理，面板磨砂由客户端请求，隐私活动使用媒体和桌面门户接口。具体限制见 [COSMIC 扩展](https://github.com/theonegis/cosmic-extensions)。
 
+[DAM 快捷键](cosmic/README.md#系统快捷键) 支持按组自定义跨屏操作及工作区数字键。使用 Super+Ctrl、Super+Alt、Ctrl+Alt 配合方向键分别移动光标、窗口或两者，Super+0 至 Super+9 对应第 1 至第 10 个已有工作区。
+
 ## 常用配置
 Umbriel 中的文件管理器使用 Luciole，终端使用 Kitty，编辑器常用 Vim 和 VS Code
 

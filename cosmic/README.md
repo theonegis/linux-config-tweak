@@ -154,10 +154,20 @@ dam enable scan
 
 ## 系统快捷键
 
+打开 DAM → 快捷键，点「更改」按组选择动作或禁用。点「应用方案」可设置下表前四组，也可以执行 `dam hub keys all recommended`。已安装 DAM 的用户先用 `./install.sh --hub-only` 更新接口，再更新图形界面。新安装的初始清单已包含这 22 个绑定。已有个人清单不会在安装时被覆盖。
+
+这些操作直接使用 COSMIC 的原生动作。屏幕按显示设置中的相对位置选择，指定方向没有相邻屏幕则不移动。工作区从数字 0 开始索引，按 9 切到第 10 个工作区。目标不存在时保持原位，不会自动新建或固定工作区。Super+Ctrl+方向键原有的工作区切换仍可通过四指横滑及 Super+Ctrl+H/L 实现。Super+Shift+数字键保持原样。
+
+设置会同时更新个人清单与 COSMIC 的用户快捷键。仅编辑选定的组合，遇到不属于可选动作的自定义命令时停止。更新不会改变自动维护开关。
+
 在维护页选择「系统快捷键」，或使用 `dam run shortcuts` 和 `dam logs shortcuts`。总览按个人清单显示匹配数量。Super+Q、Super+M 和 Super+T 沿用系统默认值。检查不会模拟按键、截图或启动应用。
 
 | 快捷键 | 功能 |
 | --- | --- |
+| Super + Ctrl + 方向键 | 光标和焦点切到相邻屏幕，窗口不动（SwitchOutput） |
+| Super + Alt + 方向键 | 仅将当前窗口送到相邻屏幕（SendToOutput） |
+| Ctrl + Alt + 方向键 | 当前窗口和光标一起切到相邻屏幕（MoveToOutput） |
+| Super + 0–9 | 第 1–10 个工作区（Workspace） |
 | 单按 Super、Super + / | 禁用 |
 | Super + Space | 应用程序网格（安装后为 App Grid） |
 | Alt + Space | 搜索（安装后为 Search Light） |
@@ -169,13 +179,13 @@ dam enable scan
 | Super + S | 交互式截图 |
 | Super + Ctrl + S / Super + Alt + S | 当前屏幕截图 / 当前窗口截图 |
 
-默认在 COSMIC 设置中管理快捷键。安装脚本保留现有的维护开关，不再自动启用或执行恢复。手动运行 `dam run shortcuts` 会把个人清单应用到桌面。维护仅合并清单中的组合键，保留其他绑定。无法识别的格式或重复组合键会停止写入，检查日志后再处理。上次合并前的配置保存在 ~/.local/state/desktop-appearance-manager/backup/shortcuts.previous。Super+Ctrl+S 截取屏幕，Super+Alt+S 截取当前窗口。两者都在图片目录的 Screenshots 下保存 PNG，并用 wl-clipboard 的 wl-copy 复制同一份图像。复制失败时保留文件并提示。安装时只升级已知的旧版截图脚本和它的恢复副本，保留本机已有的截图后端和其他自定义版本。其他程序仍需单独安装。
+其他快捷键在 COSMIC 设置中管理。安装脚本保留现有的维护开关，不再自动启用或执行恢复。手动运行 `dam run shortcuts` 会把个人清单应用到桌面。维护仅合并清单中的组合键，保留其他绑定。无法识别的格式或重复组合键会停止写入，检查日志后再处理。上次合并前的配置保存在 ~/.local/state/desktop-appearance-manager/backup/shortcuts.previous。Super+Ctrl+S 截取屏幕，Super+Alt+S 截取当前窗口。两者都在图片目录的 Screenshots 下保存 PNG，并用 wl-clipboard 的 wl-copy 复制同一份图像。复制失败时保留文件并提示。安装时只升级已知的旧版截图脚本和它的恢复副本，保留本机已有的截图后端和其他自定义版本。其他程序仍需单独安装。
 
 仓库中的 shortcuts.ron 是初始清单，@HOME@ 在合并时替换为个人目录。要调整托管组合键，请编辑 ~/.config/desktop-appearance-manager/shortcuts.ron。若曾开启维护，先用 `dam disable shortcuts` 暂停，再修改 COSMIC 设置。需要长期自动恢复时，再同步清单并执行 `dam enable shortcuts`。从清单移除某一项只停止维护它，不删除 COSMIC 中的现有绑定。Caps 长短按、输入法内部键位和触摸板手势不属于 COSMIC 的系统快捷键文件。
 
 ## Caps 短按与长按
 
-维护页的「Caps 输入法切换」独立于 16 组 COSMIC 系统快捷键。沿用本机 input-remapper 2 的 Caps-WowType 预设，内置 AT Translated Set 2 keyboard 短按 Caps 发送 Ctrl+Space，长按达到 300 毫秒触发 Caps Lock。安装程序在已配置此预设的设备上启用维护。
+维护页的「Caps 输入法切换」独立于 COSMIC 系统快捷键。沿用本机 input-remapper 2 的 Caps-WowType 预设，内置 AT Translated Set 2 keyboard 短按 Caps 发送 Ctrl+Space，长按达到 300 毫秒触发 Caps Lock。安装程序在已配置此预设的设备上启用维护。
 
 - 登录后、配置或相关程序变更时，以及每 5 分钟检查。只在本账户的活动 COSMIC 桌面执行修复。维护 Caps 和两组窗口切换映射、该键盘的自动加载条目和 Fcitx 的 Ctrl+Space 触发键，保留其他映射。遇到重复 Caps 条目或无法解析的配置会停止写入。
 - 通过 input-remapper 的 D-Bus 状态接口确认内置键盘映射运行。仅在预设或自动加载配置修复、映射未运行时，通过 D-Bus 调用 set_config_dir 和 start_injecting 加载这一个键盘的预设。加载失败会标记待重试。已运行的映射不会因定时检查而重启。接口只能报告键盘映射进程状态，不能读取当前注入的预设名称。
