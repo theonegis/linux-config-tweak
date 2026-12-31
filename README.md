@@ -1,6 +1,8 @@
 # 自用的Linux系统及APP优化美化
 
-本仓库侧重 Linux 和应用的配置、适配规则及自动维护。[DAM 配置与命令行](cosmic/) 为桌面外观管理器提供操作接口。COSMIC 专用的 [DAM 图形界面](https://github.com/theonegis/cosmic-extensions/tree/main/cosmic-dam) 和各扩展在 cosmic-extensions 维护。安装后搜索「DAM」或运行 `dam gui`。
+本仓库维护可跨桌面复用的 Linux 和应用配置，包括字体、图标主题、输入法和应用设置。COSMIC 专用的配置、快捷键、组件和补丁统一在 [cosmic-extensions](https://github.com/theonegis/cosmic-extensions) 维护。详见[仓库分工](AGENTS.md#仓库分工)。
+
+当前 [DAM 图形界面](https://github.com/theonegis/cosmic-extensions/tree/main/cosmic-dam) 仍依赖这里的 [DAM 配置与命令行](cosmic/)。已有安装路径不变。
 
 **[从 COSMIC 迁移到 GNOME 50](docs/gnome-migration.md)**　针对 Pop!_OS 26.04 的双桌面安装、中文输入、快捷键、悬浮顶栏与 Dock、桌面小组件、扩展选择、验收和回退。优先使用发行版原生设置和用户级扩展，不修改系统源码，不迁移五指手势和自定义隐私监测。
 

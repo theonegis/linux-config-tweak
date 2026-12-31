@@ -1,6 +1,8 @@
 # Desktop Appearance Manager · COSMIC 桌面外观管理器
 
-这里维护 DAM 的配置、策略、命令行和任务清单。Rust + GTK 4 的 [图形界面与安装步骤](https://github.com/theonegis/cosmic-extensions/tree/main/cosmic-dam) 在 COSMIC 扩展仓库。已完整安装 DAM 时可先在本目录执行 `./install.sh --hub-only` 更新接口，再安装图形界面。首次部署请用 `./install.sh`。
+本目录保留现有 DAM 配置、策略、命令行和任务清单，供已部署的组件使用。后续 COSMIC 专用功能统一在 [cosmic-extensions](https://github.com/theonegis/cosmic-extensions) 维护，通用配置留在本仓库。详见[仓库分工](../AGENTS.md#仓库分工)。
+
+Rust + GTK 4 [图形界面与安装步骤](https://github.com/theonegis/cosmic-extensions/tree/main/cosmic-dam) 位于扩展仓库。已完整安装 DAM 时可先在本目录执行 `./install.sh --hub-only` 更新接口，再安装图形界面。首次部署请用 `./install.sh`。
 
 在应用网格搜索「DAM」或运行 `dam gui`。按需工具、常驻功能、自动维护和源码补丁共用原有命令，按页查询。桌面组件保留卡片布局。顶栏组件只更新目标分区，遇到无法识别的配置会停止。应用适配页按应用显示支持的操作。WPS 各组件共用选项主题和光标开关，完全退出 WPS 再启动生效。暂停专项维护会保留已有设置。
 
