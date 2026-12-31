@@ -9,7 +9,11 @@ import time
 from . import touchpad, shortcuts, caps, keyboards, audit, policy
 
 ROOT_TASKS = ('goodixtp','greeter','greeter-us')
+RESIDENT = ('grid','light','switcher','window','memory','cards','monitor','power-mode')
 TASKS = {
+    'cards': ('桌面小组件服务', 'cosmic-desktop-widgets', '登录后显示所选卡片，停用时保留布局和选择'),
+    'monitor': ('隐私监测服务', 'cosmic-privacy', '监测媒体和门户活动。停止后无法提示录音、摄像头及共享'),
+    'power-mode': ('动态电源模式', 'cosmic-dynamic-power', '连接电源并持续高负载时临时切换性能模式'),
     'performance': ('后台效率与性能巡检','dam-performance','编译排队、维护错峰和键盘热插拔。同步目录、ACPI、启动、图形与电源只读检查'),
     **{k:(v[0],'dam-policy@'+k,v[1]) for k,v in policy.USER.items()},
     'greeter': ('登录外观与头像','dam-greeter','系统级 · 登录主题、账户头像、共享字体和光标资源'),
@@ -56,26 +60,27 @@ def triggers(k):
     base = TASKS[k][1]
     if k in ('shortcuts','dwt'):
         return [base+'.path']
-    return [base+'.service'] if k in ('memory','window','switcher','grid','light') else [base+'.timer',base+'.path']
+    return [base+'.service'] if k in RESIDENT else [base+'.timer',base+'.path']
 
 
 def panel_installed():
     return (Path.home()/'.config/systemd/user/cosmic-local-build@panel.service.d/auto.conf').is_file()
 
 
-def status(faults=None):
-    units = {unit for k,(_,base,_) in TASKS.items() for unit in [*triggers(k),base+'.service']}
+def status(faults=None,keys=None):
+    tasks=TASKS if keys is None else {k:v for k,v in TASKS.items() if k in keys}
+    units = {unit for k,(_,base,_) in tasks.items() for unit in [*triggers(k),base+'.service']}
     props = ['show','-p','Id,ActiveState,LoadState,Result,UnitFileState']
     root = {u for k in ROOT_TASKS for u in triggers(k)+[TASKS[k][1]+'.service']}
-    info = output('systemctl','--user',*props,*sorted(units-root))
-    root_info = output('systemctl','--system',*props,*sorted(root))
+    info = output('systemctl','--user',*props,*sorted(units-root)) if units-root else ''
+    root_info = output('systemctl','--system',*props,*sorted(root&units)) if root&units else ''
     states = {}
     for section in (info+'\n\n'+root_info).split('\n\n'):
         values = dict(line.split('=',1) for line in section.splitlines() if '=' in line)
         if 'Id' in values:
             states[values['Id']] = values
     result = {}
-    for key,(_,base,_) in TASKS.items():
+    for key,(_,base,_) in tasks.items():
         service = states.get(base+'.service',{})
         if not (root_info if key in ROOT_TASKS else info):
             value = '无法连接'

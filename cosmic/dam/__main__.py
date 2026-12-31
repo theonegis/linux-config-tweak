@@ -19,6 +19,7 @@ def main():
     sub.add_parser('seed-events')
     sub.add_parser('pending-report')
     sub.add_parser('schedule-packages')
+    sub.add_parser('hub').add_argument('params',nargs='+')
     sub.add_parser('patches')
     for action in ('inventory','snapshot','snapshots','report','archive'):
         sub.add_parser(action)
@@ -43,6 +44,10 @@ def main():
         sub.add_parser(action).add_argument('key',choices=list(policy.P2))
     args=p.parse_args()
     a=args.action or ('tui' if sys.stdin.isatty() and sys.stdout.isatty() else 'status')
+    if a=='hub':
+        from . import hub
+        hub.main(args.params)
+        return
     if a in ('inventory','snapshot','snapshots','restore'):
         from . import recovery
         recovery.run(a,args)

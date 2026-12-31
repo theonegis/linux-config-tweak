@@ -1,6 +1,10 @@
 # Desktop Appearance Manager · COSMIC 桌面外观管理器
 
-在终端运行 `dam`，或在启动器搜索「桌面外观管理器」。关闭 TUI 后，用户级 systemd 仍会处理新应用。无需常驻窗口。
+这里维护 DAM 的配置、策略、命令行和任务清单。Rust + GTK 4 的 [图形界面与安装步骤](https://github.com/theonegis/cosmic-extensions/tree/main/cosmic-dam) 在 COSMIC 扩展仓库。已完整安装 DAM 时可先在本目录执行 `./install.sh --hub-only` 更新接口，再安装图形界面。首次部署请用 `./install.sh`。
+
+在应用网格搜索「DAM」或运行 `dam gui`。按需工具、常驻功能、自动维护和源码补丁共用原有命令，按页查询。桌面组件保留卡片布局。顶栏组件只更新目标分区，遇到无法识别的配置会停止。应用适配页按应用显示支持的操作。WPS 各组件共用选项主题和光标开关，完全退出 WPS 再启动生效。暂停专项维护会保留已有设置。
+
+关闭管理器后，原有用户服务继续运行。运行 `dam tui` 可使用终端界面。
 
 总览页检查外观与输入配置，应用页扫描程序，维护页查询任务状态，记录页只读取已有记录。按 R 刷新当前页。维护页复用当次巡检结果，确认修复前重新检查。定时检查与文件变化检测共用任务清单，保留各自的开关。
 
@@ -8,7 +12,7 @@
 
 `dam tasks` 同时列出 `grid`（应用网格）、`light`（Search Light）和 `switcher`。例如 `dam logs grid` 可以查看网格的启动日志。直接管理已有的用户服务，保留各自的快捷键和配置。新图形界面使用 Rust，安装和自动维护统一使用 Release 构建。开发测试可以单独使用调试版。
 
-## 日常操作
+## 终端操作
 
 | 页面 | 操作 |
 | --- | --- |
@@ -67,7 +71,7 @@ dam tasks
 
 ### 顶栏隐私指示器
 
-按 [cosmic-privacy 安装说明](https://github.com/theonegis/cosmic-extensions/tree/main/cosmic-privacy) 部署小程序及用户服务。首次安装将图标放在顶栏中央的天气组件之后。空闲时从应用网格打开「隐私活动」可查看最近记录和已有的 Portal 授权。
+按 [cosmic-privacy 安装说明](https://github.com/theonegis/cosmic-extensions/tree/main/cosmic-privacy) 部署小程序及用户服务。首次安装将图标放在顶栏中央的天气组件之后。空闲时从 DAM 的「常驻功能 → 隐私活动」打开设置可查看最近记录和已有的 Portal 授权。
 
 DAM 跟踪面板、PipeWire、WirePlumber、Portal、systemd 和 Flatpak 的版本。软件包变化后自动检查，每 6 小时补查一次。构建任务使用已安装的源码及本地 Cargo 缓存，测试 Release 版并检查动态库，通过后才替换程序。维护过程中保留顶栏布局。
 

@@ -217,9 +217,16 @@ class Policy:
             current=base
         self.write(path,field(current,'Desktop Entry','Exec',command))
 
-    def app_profiles(self):
+    def app_profiles(self, only=None):
+        def selected(name):
+            if only is not None:
+                return name == only
+            return not (self.cfg/'desktop-appearance-manager/paused'/name).exists()
+
         for name,binary in [('qq','/opt/QQ/qq'),('wemeetapp','/opt/wemeet/wemeetapp.sh'),
                             ('chatgpt','/usr/bin/chatgpt'),('aurora-pdf','/usr/bin/aurora-pdf')]:
+            if not selected(name):
+                continue
             if not Path(binary).is_file():
                 print('未安装，跳过',name)
                 continue
@@ -231,7 +238,7 @@ class Policy:
             elif name=='wemeetapp':
                 self.write(self.bin/'wemeet-wayland',template('wemeet-wayland',self.h),0o755)
             self.launcher(name)
-        if Path('/usr/bin/wordcraft').exists():
+        if selected('wordcraft') and Path('/usr/bin/wordcraft').exists():
             path=self.cfg/'wordcraft/config.toml'
             text=self.text(path)
             if tomllib.loads(text).get('displayServer')!='wayland':

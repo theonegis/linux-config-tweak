@@ -8,6 +8,13 @@ base="$HOME/.local/lib/desktop-appearance-manager"
 cfg="$HOME/.config/desktop-appearance-manager"
 units="$HOME/.config/systemd/user"
 apps="$HOME/.local/share/applications"
+if [[ ${1:-} == --hub-only ]]; then
+    [[ -x "$base/desktop-appearance-manager" && -f "$base/dam/engine.py" ]] || { echo "请先安装 DAM"; exit 1; }
+    install -m644 dam/{__main__,policy,system,widgets,hub}.py "$base/dam/"
+    install -m755 desktop-appearance-manager "$base/"
+    "$bin/dam" hub tools >/dev/null
+    exit
+fi
 mkdir -p "$base/dam" "$cfg" "$bin" "$units" "$apps"
 for cmd in dam desktop-appearance-manager; do
  if [[ -e "$bin/$cmd" || -L "$bin/$cmd" ]]; then
@@ -126,7 +133,9 @@ for rel in .local/bin/cosmic-quickshot .local/lib/cosmic-quickshot/cosmic-quicks
 done
 for cmd in dam desktop-appearance-manager;do ln -sfn "$base/desktop-appearance-manager" "$bin/$cmd";done
 install -m644 units/dam-scan.* units/dam-dwt.* units/dam-shortcuts.* units/dam-caps.* units/dam-keyboards.* "$units/"
-sed "s|@HOME@|$HOME|g" local.cosmic.Appearance.desktop >"$apps/local.cosmic.Appearance.desktop"
+if [[ ! -x "$base/dam-gui" || ! -e "$apps/local.cosmic.Appearance.desktop" ]]; then
+    sed "s|@HOME@|$HOME|g" local.cosmic.Appearance.desktop >"$apps/local.cosmic.Appearance.desktop"
+fi
 desktop-file-validate "$apps/local.cosmic.Appearance.desktop"
 install -m644 units/dam-performance.* units/dam-batch@.service units/dam-events@.service units/dam-packages.* units/dam-report.* "$units/"
 for builder in cosmic-local-build@ desktop-repair@; do

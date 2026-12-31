@@ -1,5 +1,7 @@
 # 自用的Linux系统及APP优化美化
 
+本仓库侧重 Linux 和应用的配置、适配规则及自动维护。[DAM 配置与命令行](cosmic/) 为桌面外观管理器提供操作接口。COSMIC 专用的 [DAM 图形界面](https://github.com/theonegis/cosmic-extensions/tree/main/cosmic-dam) 和各扩展在 cosmic-extensions 维护。安装后搜索「DAM」或运行 `dam gui`。
+
 **[从 COSMIC 迁移到 GNOME 50](docs/gnome-migration.md)**　针对 Pop!_OS 26.04 的双桌面安装、中文输入、快捷键、悬浮顶栏与 Dock、桌面小组件、扩展选择、验收和回退。优先使用发行版原生设置和用户级扩展，不修改系统源码，不迁移五指手势和自定义隐私监测。
 
 **[Colloid Tabler 图标主题](colloid-tabler-icons/README.md)**　沿用 Colloid 彩色图标，补充 32 枚手绘图标和 212 个 Tabler 单色图标名。四款自研应用及补充图标统一按 56/64 比例居中，支持重装后检查、安装和撤销启动项修正。
