@@ -13,6 +13,8 @@ import sys
 from xml.etree import ElementTree as ET
 
 import launchers
+from normalize import vector_alpha
+from PIL import Image
 import gi
 gi.require_version('Gtk', '4.0')
 from gi.repository import Gio, Gtk
@@ -219,7 +221,13 @@ def build(root, extra):
                       'MinSize=8', 'MaxSize=512', f'Context={context}'])
     (root/'index.theme').write_text('\n'.join(index)+'\n')
     for section, name, data in symbolic():
-        (root/section/'symbolic'/f'{name}-symbolic.svg').write_bytes(data)
+        path = root/section/'symbolic'/f'{name}-symbolic.svg'
+        path.write_bytes(data)
+        # GTK applies a fill to every path in a symbolic SVG, including
+        # Tabler's invisible bounds. Supply its native recolorable mask too.
+        mask = Image.new('RGBA', (96, 96))
+        mask.putalpha(vector_alpha(data).resize(mask.size, Image.Resampling.LANCZOS))
+        mask.save(path.with_suffix('.symbolic.png'))
     drawings = artwork()
     for name, data in drawings.items():
         (root/'apps/scalable'/f'{name}.svg').write_bytes(data)

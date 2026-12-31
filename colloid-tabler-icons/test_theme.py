@@ -28,8 +28,12 @@ class ThemeTests(unittest.TestCase):
         self.assertIn('Inherits=Colloid,Adwaita,hicolor', (self.target/'index.theme').read_text())
         for section, name, data in theme.symbolic():
             path = theme.find(lookup, name+'-symbolic')
-            self.assertEqual(path, self.target/section/'symbolic'/(name+'-symbolic.svg'))
-            self.assertTrue(normalize.vector_alpha(normalize.static_svg(data)).getbbox(), name)
+            svg = self.target/section/'symbolic'/(name+'-symbolic.svg')
+            self.assertEqual(svg.read_bytes(), data)
+            self.assertEqual(path, svg.with_suffix('.symbolic.png'))
+            with Image.open(path) as mask:
+                self.assertEqual(mask.getchannel('A').getextrema(), (0, 255), name)
+                self.assertEqual(mask.convert('RGB').getbbox(), None, name)
         for f in self.target.rglob('*.svg'):
             ElementTree.parse(f)
         self.assertEqual(len({x.read_bytes() for x in self.target.glob('status/symbolic/battery-level-*.svg')}), 33)
