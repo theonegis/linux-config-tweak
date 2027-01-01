@@ -33,7 +33,7 @@ Umbriel 中的文件管理器使用 Luciole，终端使用 Kitty，编辑器常�
 - [浅色“选项”主题](wps-office/theme/)统一了文字、表格和演示的控件间距、圆角和焦点提示，分别使用蓝、绿、橙三种强调色。[查找命令](wps-office/docs/controls.png)的输入区和放大镜共用一个边框，路径框、密码框和数值框按字体行高预留空间。
 - 已逐页检查文字 15 页、[表格](wps-office/docs/spreadsheets.png) 15 页和[演示](wps-office/docs/presentation.png) 10 页。更新后完整退出 WPS 再打开即可生效。字体、段落对话框和自绘色板沿用 WPS 原有样式。
 - [WPS 选项主题与光标维护](wps-office/README.md#升级后维护选项主题与光标)支持升级后检查 WPS 自带的 Qt 接口，按需重新编译，保留已有的主题和光标开关。
-- [WowType 候选窗补丁](wps-office/README.md#wowtype-候选窗缩放)在 X11 报告的 DPI 不超过 96 时，将 WPS 的候选窗放大两倍，同时调整鼠标选词区域。DAM 的 `fcitx-wps` 任务在 Fcitx 5 或相关运行库升级后自动编译、校验并安装匹配版本，下次启动输入法时生效。
+- [WowType 候选窗插件](wps-office/README.md#wowtype-候选窗缩放)使用 Fcitx 5 的公开接口，在 X11 报告的 DPI 不超过 96 时为 WPS 绘制双倍候选窗，支持翻页和鼠标选词。其他应用继续使用原有输入界面。DAM 的 `fcitx-wps` 任务只编译和校验用户插件，无需下载或修改 Fcitx 源码，下次启动输入法时生效。
 
 运行 `wps-office/verify.sh` 可在临时用户目录中验证安装和回退。基础适配由 `wps-office/install.py` 安装，候选窗首次安装见模块说明。
 
