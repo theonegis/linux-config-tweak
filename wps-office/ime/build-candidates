@@ -1,0 +1,10 @@
+#!/bin/bash
+set -euo pipefail
+src="$(dirname "$(realpath "$0")")"
+output=${1:?pass output path}
+deps=(Fcitx5Core cairo-xcb pangocairo xcb-xinerama)
+pkg-config --exists --print-errors "${deps[@]}"
+# shellcheck disable=SC2046
+g++ -I/usr/include/xcb -std=c++20 -O2 -DNDEBUG -fvisibility=hidden -fPIC -shared -Wl,-z,defs \
+    -Wall -Wextra -Werror "$src/candidates.cpp" -o "$output" $(pkg-config --cflags --libs "${deps[@]}")
+nm -D --defined-only "$output" | grep -E ' T fcitx_addon_factory_instance_wpscandidate$' >/dev/null

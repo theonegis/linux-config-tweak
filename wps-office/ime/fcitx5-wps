@@ -12,7 +12,12 @@ case "$version" in
                 export FCITX_ADDON_DIRS="$addon:${FCITX_ADDON_DIRS:-/usr/lib/x86_64-linux-gnu/fcitx5}"
             fi
         }
-        load_addon wps-fcitx5
+        candidate="$lib/wps-fcitx5/candidates/$key"
+        if [ -f "$candidate/libwpscandidate.so" ] && [ -f "$candidate/share/fcitx5/addon/wpscandidate.conf" ] &&
+           (cd "$candidate" && sha256sum --status -c sha256); then
+            export FCITX_ADDON_DIRS="$candidate:${FCITX_ADDON_DIRS:-/usr/lib/x86_64-linux-gnu/fcitx5}"
+            export XDG_DATA_DIRS="$candidate/share:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
+        fi
         config="$lib/wps-fcitx5/integration.conf"
         if [ -f "$config" ]; then
             while IFS='=' read -r kind folder; do

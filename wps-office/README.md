@@ -90,28 +90,31 @@ rm -f ~/.local/lib/wps-xwayland/options.so.disabled
 ## WowType 候选窗缩放
 
 WPS 启动器按 192 DPI 运行，Fcitx 5 的 X11 候选窗独立读取 DPI。
-[Classic UI 补丁](ime/classicui.patch) 在 X11 报告不超过 96 DPI 时，对
+[独立候选窗插件](ime/candidates.cpp) 在 X11 报告不超过 96 DPI 时，对
 `wps`、`et`、`wpp`、`wpspdf`、`wpsoffice` 使用 2 倍绘制，并换算悬停和点击坐标。
-这是针对当前 200% 桌面的固定倍率。切换应用后按输入上下文重新判断，原生 Wayland 绘制路径保持原样。
+这是针对当前 200% 桌面的固定倍率。仅接管 WPS 内置 Fcitx 4 前端中的 WowType，使用浅色圆角外观，支持键盘选词、点击和滚轮翻页。其他应用、原生 Wayland、其他输入法、非 Classic UI 和较高的 Xft DPI 继续使用原有绘制路径。
 
 [Fcitx 5.1.19 的默认配置](https://github.com/fcitx/fcitx5/blob/5.1.19/CMakeLists.txt#L45)对 WPS 关闭了行内预编辑。强制打开时，文字正文和表格单元格收到了拼音却没有绘制，候选窗也不再显示拼音。因此保留正文的默认行为。在[查找和替换的输入框](docs/wowtype-find.png)中切到 WowType，按一次 `Ctrl+Alt+P` 可切换为行内拼音，再按一次恢复。实测关闭查找框后，正文仍按原设置显示拼音。
 
 检查候选窗圆角时，请截取 [COSMIC 合成后的画面](docs/wowtype-cosmic.png)。直接在没有合成器的 Xvfb 中截图，透明的四角可能显示为黑色。测试时可在白色文档上输入 `wo`，检查候选窗四角是否自然透出底色和阴影，再分别验证退格、Esc 取消和空格上屏。
 
-**已有本项目启动器**时，在 [DAM 后端](https://github.com/theonegis/cosmic-extensions/tree/main/cosmic-dam/backend) 目录运行 `./install.sh` 即可接入 DAM。维护页的「WPS 输入法候选窗」监听软件包、补丁和构建脚本的变化，并每 6 小时补查。构建需要 Debian/Ubuntu amd64 的 APT 源码索引、C++20 编译器、make、patch、pkg-config、Wayland 协议及开发工具、Pango、Cairo 和 GdkPixbuf 开发文件。DAM 在临时目录取得与运行库匹配的 Fcitx 和 XCB 开发文件，仅编译 Classic UI 及所需对象。
+**已有本项目启动器**时，在 [DAM 后端](https://github.com/theonegis/cosmic-extensions/tree/main/cosmic-dam/backend) 目录运行 `./install.sh` 即可接入 DAM。维护页的「WPS 输入法候选窗」监听软件包、插件和构建脚本的变化，并每 6 小时补查。DAM 在临时目录获取匹配的 Fcitx、XCB 开发包，只编译用户插件，不再下载或修改 Fcitx 源码。
 
-- `dam patches` 查看下次启动时的加载状态，`dam logs fcitx-wps` 查看日志，`dam run fcitx-wps` 手动重试。
+- `dam logs fcitx-wps` 查看日志，`dam run fcitx-wps` 手动重试。
 - `dam disable fcitx-wps` 暂停自动维护，`dam enable fcitx-wps` 恢复。暂停保留已构建模块。
-- 模块安装在 `~/.local/lib/wps-fcitx5/modules/<版本>/`。入口只加载版本和校验值都匹配的模块。上游源码变化导致构建失败时，未适配的新版本使用系统组件。托盘图标单独校验。构建完成后不打断输入，下次启动 Fcitx 5 或重新登录时生效。
+- 模块安装在 `~/.local/lib/wps-fcitx5/candidates/<版本>/`。入口仅在版本、插件和描述文件校验都通过时加载模块，其他情况使用系统组件。构建完成后不打断输入，下次启动 Fcitx 5 或重新登录时生效。
 
-**首次安装**需要已有用户自启动项 `org.fcitx.Fcitx5.desktop`。在安装了上述依赖及对应 Fcitx 5、XCB 开发包的环境中，从 `wps-office` 目录运行以下命令，`SRC` 指向与已安装的 fcitx5-modules 匹配、带 debian/changelog 的干净源码目录。
+**首次安装**需要已有用户自启动项 `org.fcitx.Fcitx5.desktop`。在 Debian/Ubuntu amd64 上准备 C++20 编译器、pkg-config、binutils 及 Fcitx5Core、Pango、Cairo、XCB Xinerama 开发文件，在 `wps-office` 目录运行以下命令。
 
 ```bash
-./ime/install.sh "$SRC"
+./ime/install.sh
+# 可选，接入 DAM
 (cd ../../cosmic-extensions/cosmic-dam/backend && ./install.sh)
 ```
 
-首次安装会备份自启动项，调整用户自启动和 D-Bus 激活入口，仅为 Fcitx 进程设置插件搜索路径。卸载共享启动器会同时停用候选窗和[托盘图标模块](https://github.com/theonegis/cosmic-extensions/tree/main/cosmic-dam/backend/maintenance/scripts/cosmic-wowtype-settings/)。DAM 将可选的模块目录名和维护单元名登记在 `~/.local/lib/wps-fcitx5/integration.conf`。启动器只加载校验通过的模块，卸载时暂停已登记的任务。没有该文件时可单独使用 WPS 补丁。需要完整回退时运行 `./ime/install.sh --remove` 后重新登录。
+首次安装会备份自启动项，调整用户自启动和 D-Bus 激活入口，仅为 Fcitx 进程设置插件搜索路径。DAM 将可选模块和维护单元名登记在 `~/.local/lib/wps-fcitx5/integration.conf`。运行 `./ime/install.sh --remove` 并重新登录可卸载启动器并暂停已登记的任务。没有该文件时可单独使用 WPS 插件。
+
+在装好 WowType、Xvfb、xauth、xwininfo、libXtst、python3-dbus 和 python3-gi 的环境下，执行 `bash ime/tests/nested.sh` 可用临时用户目录、独立显示与 D-Bus 测试选词、切换焦点及普通应用回退。
 
 ### 升级后维护选项主题与光标
 
