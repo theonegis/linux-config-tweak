@@ -1,3 +1,4 @@
+import configparser
 import tempfile
 import unittest
 from pathlib import Path
@@ -44,12 +45,18 @@ class ThemeTests(unittest.TestCase):
             path = theme.find(lookup, key)
             self.assertTrue(path and path.is_relative_to(self.target), key)
         self.assertIn('Inherits=Colloid,Adwaita,hicolor', (self.target/'index.theme').read_text())
+        index = configparser.ConfigParser(interpolation=None)
+        index.read(self.target/'index.theme')
         for section, name, data in theme.symbolic():
             path = theme.find(lookup, name+'-symbolic')
             svg = self.target/section/'symbolic'/(name+'-symbolic.svg')
             self.assertEqual(svg.read_bytes(), data)
             self.assertEqual(path, svg.with_suffix('.symbolic.png'))
             with Image.open(path) as mask:
+                # GTK 3 scales symbolic PNGs by requested size / directory Size.
+                directory = index[section+'/symbolic']
+                self.assertEqual(directory['Type'], 'Scalable')
+                self.assertEqual(mask.size, (directory.getint('Size'),)*2, name)
                 self.assertEqual(mask.getchannel('A').getextrema(), (0, 255), name)
                 self.assertEqual(mask.convert('RGB').getbbox(), None, name)
         for f in self.target.rglob('*.svg'):

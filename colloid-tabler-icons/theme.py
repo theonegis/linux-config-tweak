@@ -22,6 +22,8 @@ gi.require_version('Gtk', '4.0')
 from gi.repository import Gio, Gtk
 
 NAME = 'Colloid-Tabler'
+# GTK 3 scales a symbolic PNG relative to the directory's declared Size.
+MASK_SIZE = 96
 SRC = Path(__file__).resolve().parent
 TARGET = Path(os.environ.get('XDG_DATA_HOME') or Path.home()/'.local/share') / 'icons' / NAME
 STATE = '.colloid-tabler.json'
@@ -292,7 +294,7 @@ def build(root, extra, variants=(), parent=None):
              'Directories=' + ','.join(folders)]
     for folder, context in folders.items():
         (root/folder).mkdir(parents=True)
-        size = 64 if folder == 'apps/scalable' else 16
+        size = 64 if folder == 'apps/scalable' else MASK_SIZE
         index.extend(['', f'[{folder}]', f'Size={size}', 'Type=Scalable',
                       'MinSize=8', 'MaxSize=512', f'Context={context}'])
     (root/'index.theme').write_text('\n'.join(index)+'\n')
@@ -303,7 +305,7 @@ def build(root, extra, variants=(), parent=None):
         path.write_bytes(data)
         # GTK applies a fill to every path in a symbolic SVG, including
         # Tabler's invisible bounds. Supply its native recolorable mask too.
-        mask = Image.new('RGBA', (96, 96))
+        mask = Image.new('RGBA', (MASK_SIZE, MASK_SIZE))
         mask.putalpha(vector_alpha(data).resize(mask.size, Image.Resampling.LANCZOS))
         mask.save(path.with_suffix('.symbolic.png'))
     drawings = artwork()
