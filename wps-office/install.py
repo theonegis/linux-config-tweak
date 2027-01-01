@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Install the WPS launchers and the optional editor theme and cursor adapter for this user."""
+"""Install the WPS launchers and the optional editor theme and X11 adapters for this user."""
 import argparse
 import hashlib
 import json
@@ -85,9 +85,10 @@ def plan(tmp):
         files[LIB / "options-src" / name] = ((ROOT / "theme" / name).read_bytes(), 0o644)
     files[LIB / "options-theme.so"] = ((tmp / "options-theme.so").read_bytes(), 0o755)
     files[LIB / "options.so"] = (output.read_bytes(), 0o755)
-    cursor = tmp / "cursor.so"
-    subprocess.run(["sh", ROOT / "cursor/build.sh", cursor], check=True)
-    files[LIB / "cursor.so"] = (cursor.read_bytes(), 0o755)
+    for component in ("cursor", "splash"):
+        output = tmp / f"{component}.so"
+        subprocess.run(["sh", ROOT / component / "build.sh", output], check=True)
+        files[LIB / output.name] = (output.read_bytes(), 0o755)
     return files
 
 

@@ -24,9 +24,10 @@ class Upgrade(unittest.TestCase):
 
     def test_unchanged_upgrade_and_failure(self):
         (self.root/'cursor.so.disabled').touch()
+        (self.root/'splash.so.disabled').touch()
         m.maintain()
         m.maintain()
-        self.assertEqual(self.build.call_count, 2)
+        self.assertEqual(self.build.call_count, 3)
         self.inputs.return_value={'version':'2'}
         self.assertFalse(m.ready())
         with patch.object(m,'check',side_effect=ValueError), self.assertRaises(ValueError):
@@ -35,6 +36,10 @@ class Upgrade(unittest.TestCase):
         m.maintain()
         self.assertTrue(m.ready())
         self.assertTrue((self.root/'cursor.so.disabled').exists())
+        self.assertTrue((self.root/'splash.so.disabled').exists())
+        (self.root/'splash.so').write_bytes(b'')
+        self.assertFalse(m.ready())
+        m.maintain()
         (self.root/'options.so').write_bytes(b'')
         self.assertFalse(m.ready())
 

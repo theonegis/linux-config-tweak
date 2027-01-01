@@ -7,6 +7,7 @@ trap 'rm -rf -- "$tmp"' EXIT
 sh -n launch
 sh -n theme/build.sh
 sh -n cursor/build.sh
+sh -n splash/build.sh
 export HOME="$tmp/home" XDG_CONFIG_HOME="$tmp/home/.config" XDG_DATA_HOME="$tmp/home/.local/share"
 mkdir -p "$HOME/Desktop" "$XDG_CONFIG_HOME"
 printf 'XDG_DESKTOP_DIR="$HOME/Desktop"\n' >"$XDG_CONFIG_HOME/user-dirs.dirs"
@@ -26,6 +27,7 @@ grep -qF "Exec=$HOME/.local/bin/wps %U" "$XDG_DATA_HOME/applications/wps-office-
 for app in wps et wpp wpspdf; do
     test "$HOME/.local/bin/$app" -ef "$base/launch"
 done
+nm -D "$base/splash.so" | grep ' T xcb_map_window$'
 nm -D "$base/cursor.so" | grep ' T xcb_create_cursor$'
 nm -DC "$base/options.so" | grep ' T kso_qt::QDialog::exec()'
 nm -D "$base/options-theme.so" | grep ' T applyOptionsTheme$'
@@ -39,6 +41,7 @@ test "${#backups[@]}" = 1
 cmp "/usr/share/applications/$entry" "$HOME/Desktop/$entry"
 test ! -L "$HOME/.local/bin/wps"
 test ! -e "$base/cursor.so"
+test ! -e "$base/splash.so"
 test ! -e "$base/options.so"
 test ! -e "$base/options-theme.so"
 test ! -e "$XDG_DATA_HOME/applications/wps-office-wps.desktop"
