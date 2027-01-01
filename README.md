@@ -1,6 +1,8 @@
 # 自用的Linux系统及APP优化美化
 
-本仓库维护可跨桌面复用的 Linux 和应用配置，包括字体、图标主题、输入法和应用设置。COSMIC 专用的配置、快捷键、组件和补丁统一在 [cosmic-extensions](https://github.com/theonegis/cosmic-extensions) 维护。详见[仓库分工](AGENTS.md#仓库分工)。
+**项目约定**　所有后续改动禁止修改系统、应用和第三方依赖的上游源码。通过原生配置、公开接口和独立扩展实现定制，可以开发、编译和更新自研组件。详见[桌面定制原则](AGENTS.md#桌面定制原则)。
+
+本仓库维护可跨桌面复用的 Linux 和应用配置，包括字体、图标主题、输入法和应用设置。COSMIC 专用的配置、快捷键、组件和扩展统一在 [cosmic-extensions](https://github.com/theonegis/cosmic-extensions) 维护。详见[仓库分工](AGENTS.md#仓库分工)。
 
 [DAM 图形界面与后端](https://github.com/theonegis/cosmic-extensions/tree/main/cosmic-dam) 和 [Kvantum 的 COSMIC 适配](https://github.com/theonegis/cosmic-extensions/tree/main/cosmic-kvantum) 均在扩展仓库维护。已有安装和用户配置路径保持不变。
 
